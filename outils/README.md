@@ -12,7 +12,6 @@ outils/
   verifier-module.php     vérifie une déclaration de module
   epreuves/               les épreuves — voir epreuves/README.md
   langues/                extraction des libellés, construction et vérification des packs
-  publier-version.php     publie une version signée (voir le README, « Publier sur GitHub »)
   bump-version.php        renouvelle les « ?v= » d'index.html (start.sh prod l'appelle)
 ```
 
