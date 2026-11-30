@@ -88,16 +88,39 @@ final class ConnectPiloteCsv extends ConnectPiloteBase
         $larka = dirname(__DIR__, 3);
         $cfg = function_exists('cfg') ? cfg('connect', 'csv_racines') : null;
         $liste = is_array($cfg) && $cfg ? $cfg : ['data/connect/imports'];
+        // ⚠️ FIX ISOLATION (multi-tenant) : les racines étaient COMMUNES à toutes
+        // les organisations. Le gestionnaire d'un client pouvait déclarer une
+        // connexion CSV sur le dossier d'exports d'un AUTRE client (ou sur la
+        // racine entière), en lire les valeurs, et l'écran « Tester » /
+        // « Découvrir » lui en montrait noms de fichiers et repères. Chaque
+        // organisation n'a désormais accès qu'au sous-dossier qui porte sa clé :
+        // <racine>/<clé de l'organisation>/.
+        $org = self::organisation();
         $out = [];
         foreach ($liste as $r) {
             $r = trim((string)$r);
             if ($r === '') continue;
+            if ($org !== null) $r = rtrim($r, '/\\') . '/' . $org;
             $abs = (function_exists('larka_chemin_absolu') && larka_chemin_absolu($r)) ? $r : $larka . '/' . $r;
-            if (str_ends_with(str_replace('\\', '/', $r), 'data/connect/imports')) @mkdir($abs, 0750, true);
+            if (str_contains(str_replace('\\', '/', $r), 'data/connect/imports')) @mkdir($abs, 0750, true);
             $reel = realpath($abs);
             if ($reel !== false && is_dir($reel)) $out[] = $reel;
         }
         return array_values(array_unique($out));
+    }
+
+    /**
+     * Clé de l'organisation dont on lit les fichiers (multi-tenant), ou null en
+     * installation simple. Collecte : posée par ConnectCollecte pour chaque
+     * organisation ; requête web : celle de la session.
+     */
+    private static function organisation(): ?string
+    {
+        if (!class_exists('TenantResolver') || !TenantResolver::isMultiTenant()) return null;
+        $k = (string)($GLOBALS['_larka_connect_organisation'] ?? '');
+        if ($k === '' && class_exists('Connect')) $k = Connect::organisationCourante();
+        $k = preg_replace('/[^A-Za-z0-9_\-]/', '_', $k);
+        return $k !== '' ? $k : 'default';
     }
 
     /** Dossier réel s'il est sous une racine autorisée, sinon [null, raison]. */

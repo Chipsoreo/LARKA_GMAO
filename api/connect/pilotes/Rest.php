@@ -124,6 +124,17 @@ final class ConnectPiloteRest extends ConnectPiloteBase
         if (!preg_match('~^https?://[^\s/?#]+~i', $url)) {
             return ['code' => 0, 'corps' => '', 'erreur' => 'adresse de l\'API invalide (http://… ou https://…)', 'ms' => 0.0];
         }
+        // ⚠️ FIX SÉCURITÉ (SSRF) : l'adresse saisie par un gestionnaire était
+        // appelée telle quelle par le SERVEUR. « http://127.0.0.1/… » joignait
+        // les services du serveur lui-même (Larka compris, qui fait confiance à
+        // la boucle locale pour sa configuration initiale) ; « 169.254.169.254 »
+        // les métadonnées d'un hébergeur cloud (identifiants de la machine), que
+        // « Tester » / « Découvrir » affichaient ensuite. En multi-tenant, c'est
+        // le gestionnaire d'un CLIENT qui sondait le réseau de l'hébergeur.
+        // Le réseau du bâtiment (plages privées) reste joignable : c'est l'usage.
+        [$cible, $refus] = self::cibleAutorisee($url);
+        if ($refus !== null) return ['code' => 0, 'corps' => '', 'erreur' => $refus, 'ms' => 0.0];
+        $this->epingle = $cible;
         $essais = ($reessayer && !$this->sansReessai) ? 2 : 1;
         $r = null;
         for ($i = 0; $i < $essais; $i++) {
@@ -132,6 +143,41 @@ final class ConnectPiloteRest extends ConnectPiloteBase
             if ($i + 1 < $essais) usleep(300000);
         }
         return $r;
+    }
+
+    /** Résolution validée de l'hôte (« hôte:port:ip » pour CURLOPT_RESOLVE), contre le rebinding DNS. */
+    private ?string $epingle = null;
+
+    /**
+     * L'hôte de $url est-il joignable par un connecteur ? [« hôte:port:ip » | null, raison du refus | null].
+     * Refusés : boucle locale, adresses non spécifiées, lien-local (métadonnées cloud). Le Super
+     * Administrateur peut rouvrir la boucle locale (connect.autoriser_boucle_locale, simulateurs).
+     */
+    public static function cibleAutorisee(string $url): array
+    {
+        $p = parse_url($url);
+        $hote = strtolower(trim((string)($p['host'] ?? ''), '[]'));
+        if ($hote === '') return [null, 'adresse de l\'API invalide'];
+        $port = (int)($p['port'] ?? (strtolower((string)($p['scheme'] ?? 'http')) === 'https' ? 443 : 80));
+        $ips = filter_var($hote, FILTER_VALIDATE_IP) ? [$hote] : (@gethostbynamel($hote) ?: []);
+        if (!$ips && !filter_var($hote, FILTER_VALIDATE_IP)) {
+            $aaaa = @dns_get_record($hote, DNS_AAAA) ?: [];
+            foreach ($aaaa as $r) if (!empty($r['ipv6'])) $ips[] = $r['ipv6'];
+        }
+        if (!$ips) return [null, "nom d'hôte « $hote » introuvable"];
+        $boucle = filter_var(Connect::reglage('autoriser_boucle_locale', false), FILTER_VALIDATE_BOOLEAN);
+        foreach ($ips as $ip) {
+            $ipn = strtolower($ip);
+            if (str_starts_with($ipn, '::ffff:')) $ipn = substr($ipn, 7);
+            $local = str_starts_with($ipn, '127.') || $ipn === '::1' || $ipn === 'localhost';
+            $interdit = str_starts_with($ipn, '0.') || $ipn === '::' || str_starts_with($ipn, '169.254.')
+                     || preg_match('/^fe[89ab][0-9a-f]:/', $ipn) || preg_match('/^(22[4-9]|2[3-5]\d)\./', $ipn);
+            if ($interdit) return [null, "adresse $ip refusée (lien-local, multidiffusion ou non spécifiée)"];
+            if ($local && !$boucle) return [null, "adresse $ip refusée : la boucle locale du serveur n'est pas un équipement du bâtiment "
+                . '(le Super Administrateur peut l\'autoriser : connect.autoriser_boucle_locale)'];
+        }
+        $ip = $ips[0];
+        return [$hote . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip), null];
     }
 
     private function httpUneFois(string $methode, string $url, ?string $corps, bool $avecAuth): array
@@ -148,7 +194,12 @@ final class ConnectPiloteRest extends ConnectPiloteBase
                 CURLOPT_FOLLOWLOCATION => false, CURLOPT_SSL_VERIFYPEER => $verif, CURLOPT_SSL_VERIFYHOST => $verif ? 2 : 0,
                 // Équipements du réseau interne : jamais par un mandataire (proxy) Internet.
                 CURLOPT_PROXY => '', CURLOPT_NOPROXY => '*',
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             ]);
+            // Adresse vérifiée par cibleAutorisee() : on s'y tient (pas de seconde résolution DNS).
+            if ($this->epingle !== null && !filter_var(explode(':', $this->epingle, 2)[0], FILTER_VALIDATE_IP)) {
+                curl_setopt($ch, CURLOPT_RESOLVE, [$this->epingle]);
+            }
             if ($corps !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $corps);
             $rep = curl_exec($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);

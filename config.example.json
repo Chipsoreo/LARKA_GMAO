@@ -110,7 +110,7 @@
     },
     "chorus_pro": {
         "_1": "Proxy Chorus Pro. Autres clés : environnement (sandbox | production), client_id, client_secret, technical_login, technical_password, tls_verify (true).",
-        "_2": "ATTENTION — seule section dont les secrets restent EN CLAIR ici : api/routes/chorus.php relit config.json directement (cpro_cfg), ce qui contourne l'injection .env et le déchiffrement. Gardez config.json en chmod 640.",
+        "_2": "Secrets (client_secret, technical_password) : comme les autres, ils sont rangés dans .env (GMAO_CHORUS_CLIENT_SECRET, GMAO_CHORUS_TECHNICAL_PASSWORD) et masqués dans l'interface. Réglage depuis Configuration → Serveur → Chorus Pro.",
         "actif": false
     },
     "_4_non_listees": "Existent aussi, laissées à leur défaut : acces.domaine_email_autorise (restreint les comptes OAuth à un domaine), cors (inutile en mono-domaine, le défaut suit allowed_origin), session (cookie_secure auto-détecté, samesite Strict), documents (4 par catégorie, 25 Mo, pdf/png/jpeg/webp), urgences (photo_max_mo 15, video_max_mo 150 — plafonds des médias des procédures d'urgence ; pensez aussi a upload_max_filesize/post_max_size), oauth_relay (installation sans domaine public). Détail : api/config.php.",

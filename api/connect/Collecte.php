@@ -83,7 +83,9 @@ final class ConnectCollecte
                 }
                 if (!Connect::actifPour($db)) continue;
                 if (class_exists('Journal')) { try { Journal::attacherBase($db->getPdo()); } catch (\Throwable $e) {} }
-                $rapport[] = self::organisation($db, $org, $forcer, $connexion, $fin);
+                $GLOBALS['_larka_connect_organisation'] = (string)$org['cle'];   // dossiers CSV de CETTE organisation
+                try { $rapport[] = self::organisation($db, $org, $forcer, $connexion, $fin); }
+                finally { unset($GLOBALS['_larka_connect_organisation']); }
             }
         } finally {
             $etat = self::lireEtat();

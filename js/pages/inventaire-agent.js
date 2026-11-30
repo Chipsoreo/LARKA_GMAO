@@ -133,7 +133,7 @@ function _renderTabBiens(el) {
           <span style="font-size:12px;color:var(--gray-text);margin-left:8px">${_escIA(b.Famille || '')} ${b.SousFamille ? '› '+_escIA(b.SousFamille) : ''}</span>
         </div>
         <button class="ia-btn-danger" style="padding:5px 12px;font-size:11px;border-radius:6px"
-          onclick="_iaSignalerDepart('${_escIA(b.Numero)}')">
+          onclick="_iaSignalerDepart(${jsArg(b.Numero)})">
           ${lk('upload')} Mouvement / départ
         </button>
       </div>
@@ -244,7 +244,7 @@ function _renderSearchResult(zone, bien) {
           <button class="ia-btn-secondary" onclick="IA_State.searchResult=null;_renderTabDeclarer(document.getElementById('ia_content'))">
             Annuler
           </button>
-          <button class="ia-btn-primary" onclick="_iaEnvoyerDeclaration('presence','${_escIA(bien.Numero)}')">
+          <button class="ia-btn-primary" onclick="_iaEnvoyerDeclaration('presence',${jsArg(bien.Numero)})">
             ${lk('circle-check', 'ok')} Déclarer « J'ai ce bien »
           </button>
         </div>

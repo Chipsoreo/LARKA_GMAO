@@ -386,6 +386,49 @@ if ($action === 'factures') {
     if ($method==='DELETE') { require_role($user, ['Admin','Gestionnaire']); $db->deleteFacture($id, $user['Login']); json_ok('OK'); }
 }
 
+// ── Service fait d'une facture, déduit de ses interventions ──────────────────
+// GET  : état (interventions rattachées, terminées, constatation).
+// POST : constater — { date (AAAA-MM-JJ, défaut aujourd'hui), motif }. Si une
+//        intervention n'est pas terminée, le motif est exigé : Larka avertit,
+//        il ne bloque pas.
+// DELETE : annuler une constatation — motif exigé, tracé.
+// Rien n'est envoyé à Chorus Pro : le traitement de la facture y reste libre.
+if ($action === 'facture_service_fait') {
+    $user = require_auth(); require_role($user, ['Admin','Gestionnaire']);
+    $fid = (int)($_GET['facture_id'] ?? 0);
+    $etat = $fid > 0 ? $db->etatServiceFait($fid) : null;
+    if (!$etat) json_error('Facture introuvable.', 404);
+    $trace = function (string $quoi, string $motif) use ($user, $etat) {
+        if (class_exists('SecurityLog')) SecurityLog::audit('service_fait', ['login' => (string)($user['Login'] ?? ''), 'role' => (string)($user['Role'] ?? ''),
+            'action' => $quoi, 'target_action' => 'facture ' . $etat['numero'] . ' (#' . $etat['facture_id'] . ')', 'reason' => mb_substr($motif, 0, 200), 'success' => true]);
+    };
+    if ($method === 'GET') json_ok($etat);
+    if ($method === 'POST') {
+        $b = get_body();
+        $motif = mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/u', ' ', (string)($b['motif'] ?? ''))), 0, 500);
+        $date = (string)($b['date'] ?? date('Y-m-d'));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) json_error('Date invalide.', 400);
+        if ($date > date('Y-m-d')) json_error('Le service fait ne peut pas être daté dans le futur.', 400);
+        if ($etat['etat'] === 'constate') json_error('Service fait déjà constaté le ' . $etat['date'] . ' par ' . $etat['par'] . '.', 409);
+        if ($etat['etat'] !== 'pret' && $motif === '') {
+            json_error($etat['nb'] === 0
+                ? 'Aucune intervention n\'est rattachée à cette facture : indiquez un motif pour constater le service fait quand même.'
+                : ($etat['nb'] - $etat['terminees']) . ' intervention(s) non terminée(s) : indiquez un motif pour constater le service fait quand même.', 400);
+        }
+        $db->constaterServiceFait($fid, $date, (string)($user['Login'] ?? ''), $motif);
+        $trace('constater', $motif);
+        json_ok($db->etatServiceFait($fid));
+    }
+    if ($method === 'DELETE') {
+        $motif = mb_substr(trim((string)($_GET['motif'] ?? (get_body()['motif'] ?? ''))), 0, 500);
+        if ($motif === '') json_error('Indiquez le motif de l\'annulation.', 400);
+        if ($etat['etat'] !== 'constate') json_error('Aucun service fait constaté sur cette facture.', 400);
+        $db->annulerServiceFait($fid, (string)($user['Login'] ?? ''));
+        $trace('annuler', $motif);
+        json_ok($db->etatServiceFait($fid));
+    }
+}
+
 // Interventions rattachées à une facture (vue détail / regroupement)
 if ($action === 'facture_interventions' && $method === 'GET') {
     // Même périmètre que la route « factures » (identifiant séquentiel :

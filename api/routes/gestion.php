@@ -54,9 +54,16 @@ if ($action === 'utilisateurs_liste' && $method === 'GET') {
 if ($action === 'utilisateurs') {
     $user = require_auth(); require_role($user, ['Admin','Gestionnaire']);
     if ($method==='GET')    json_ok($db->getAllUtilisateurs());
+    // FIX SÉCURITÉ : aucun contrôle de forme sur l'identifiant. Un gestionnaire
+    // de tenant créait « x');code;// » : affiché dans la console Super Admin
+    // (gestion des comptes du tenant), il s'y exécutait — élévation vers le
+    // Super Administrateur. Mêmes caractères que les comptes Super Admin
+    // (superadmin_account_add), plus « + » (adresses de messagerie).
+    $loginValide = static fn(string $l): bool => (bool)preg_match('/^[A-Za-z0-9._@+\-]{1,120}$/', $l);
     if ($method==='POST') {
         $body = get_body();
         $newLogin = trim($body['login'] ?? '');
+        if (!$loginValide($newLogin)) json_error('Identifiant invalide : lettres, chiffres et . _ @ + - uniquement.', 400);
         // Vérification doublon cross-tenant
         if ($newLogin && class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()) {
             $currentTenant = $_SESSION['tenant_key'] ?? 'default';
@@ -66,6 +73,11 @@ if ($action === 'utilisateurs') {
                 $otherNom = $cfg['tenants'][$otherTk]['nom'] ?? $otherTk;
                 json_error("Le login \"{$newLogin}\" existe déjà dans une autre organisation ({$otherNom}). Choisissez un login différent.");
             }
+        }
+        // FIX : un gestionnaire pouvait poser un mot de passe d'un caractère
+        // (« a »), alors que l'utilisateur, lui, ne peut pas descendre sous 8.
+        if (($body['motDePasse'] ?? '') !== '' && strlen((string)$body['motDePasse']) < 8) {
+            json_error('Le mot de passe doit contenir au moins 8 caractères.', 400);
         }
         $newId = $db->addUtilisateur($body);
         // Enregistrer dans le registre centralisé
@@ -81,6 +93,13 @@ if ($action === 'utilisateurs') {
     if ($method==='PUT') {
         $body = get_body();
         $newLogin = trim($body['login'] ?? '');
+        if ($newLogin !== '' && !$loginValide($newLogin)) {
+            $actuel = $id ? $db->fetchOne('SELECT Login FROM Utilisateurs WHERE Id = :id', ['id' => (int)$id]) : null;
+            // Un identifiant ancien qu'on ne change pas reste accepté.
+            if (!$actuel || (string)($actuel['Login'] ?? '') !== $newLogin) {
+                json_error('Identifiant invalide : lettres, chiffres et . _ @ + - uniquement.', 400);
+            }
+        }
         // Vérification doublon cross-tenant lors du changement de login
         if ($newLogin && $id && class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()) {
             $currentTenant = $_SESSION['tenant_key'] ?? 'default';
@@ -103,6 +122,9 @@ if ($action === 'utilisateurs') {
                     TenantResolver::renameLocalAccount($oldLogin, $newLogin, $currentTenant);
                 }
             }
+        }
+        if (($body['motDePasse'] ?? '') !== '' && strlen((string)$body['motDePasse']) < 8) {
+            json_error('Le mot de passe doit contenir au moins 8 caractères.', 400);
         }
         $db->updateUtilisateur($id, $body);
         // Sa propre fiche, mot de passe compris : cette session reste ouverte (les autres tombent).

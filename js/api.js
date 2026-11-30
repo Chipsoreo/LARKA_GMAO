@@ -343,6 +343,9 @@ const ChorusApi = {
   status:     ()              => apiRequest('chorus_status'),
   tokenTest:  ()              => apiRequest('chorus_token_test', 'POST'),
   call:       (path, payload) => apiRequest('chorus_call', 'POST', { path, payload }),
+  recues:        (filtres)    => apiRequest('chorus_recues', 'POST', filtres || {}),
+  recueDetail:   (idFacture)  => apiRequest('chorus_recue_detail', 'POST', { idFacture }),
+  recueImporter: (data)       => apiRequest('chorus_recue_importer', 'POST', data),
 };
 
 // ── France / Légifrance ─────────────────────────────────────────────────────

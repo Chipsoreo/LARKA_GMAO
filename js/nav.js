@@ -243,9 +243,9 @@ async function navigate(page) {
     if (main) {
       main.innerHTML = '<div style="padding:40px;text-align:center;color:#e74c3c">'
         + ('<div style="font-size:32px;margin-bottom:8px">' + lk('triangle-exclamation-point', 'warn') + '</div>')
-        + 'Impossible de charger la page <code>' + page + '</code>.<br>'
-        + '<span style="font-size:12px;color:var(--gray-text)">' + (e?.message || 'Erreur réseau') + '</span><br>'
-        + '<button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="navigate(\'' + page + '\')">Réessayer</button>'
+        + 'Impossible de charger la page <code>' + escHtml(page) + '</code>.<br>'   // FIX : nom de page venu de l'URL (?push_navigate=…)
+        + '<span style="font-size:12px;color:var(--gray-text)">' + escHtml(e?.message || 'Erreur réseau') + '</span><br>'
+        + '<button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="navigate(' + jsArg(page) + ')">Réessayer</button>'
         + '</div>';
     }
     return;
@@ -264,7 +264,7 @@ async function navigate(page) {
     try { fn(); }
     catch (e) {
       console.error('[navigate] erreur dans', fnName, e);
-      if (main) main.innerHTML = '<div style="padding:40px;text-align:center;color:#e74c3c">Erreur d\'exécution de la page : ' + (e?.message || 'inconnue') + '</div>';
+      if (main) main.innerHTML = '<div style="padding:40px;text-align:center;color:#e74c3c">Erreur d\'exécution de la page : ' + escHtml(e?.message || 'inconnue') + '</div>';
     }
   } else {
     console.warn('[navigate] Fonction de rendu introuvable :', fnName, 'pour la page', page);

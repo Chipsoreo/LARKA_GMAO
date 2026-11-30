@@ -429,7 +429,7 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
       if (e === 'Jete/Recycle') return '<span class="badge badge-orange">Jeté/Recyclé</span>';
       if (e === 'Utilise') return '<span class="badge badge-teal">Utilisé</span>';
       if (e === 'Stock') return '<span class="badge badge-gray">Stock</span>';
-      return e ? `<span class="badge badge-gray">${e}</span>` : '—';
+      return e ? `<span class="badge badge-gray">${escHtml(e)}</span>` : '—';
     };
 
     html += `
@@ -458,7 +458,7 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         html += `<tr style="cursor:pointer;${rowStyle}" onclick="${viewFn}(${r.Id})"
           onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
           <td>${r._icon} ${r._type}</td>
-          <td style="font-family:monospace;font-weight:600;font-size:12px">${r._label||'—'}</td>
+          <td style="font-family:monospace;font-weight:600;font-size:12px">${escHtml(r._label||'—')}</td>
           <td style="font-size:12px">${escHtml(r._detail||'—')}</td>
           <td>${etatBadge(r.Etat)}</td>
           <td>${comptaBadge}</td>
@@ -919,7 +919,7 @@ async function voirBienHistorique(id) {
       if (e === 'Jete/Recycle') return ('<span class="badge badge-orange">' + lk('trash') + ' Jeté/Recyclé</span>');
       if (e === 'Utilise') return '<span class="badge badge-teal">Utilisé</span>';
       if (e === 'Stock') return '<span class="badge badge-gray">Stock</span>';
-      return e ? `<span class="badge badge-gray">${e}</span>` : '—';
+      return e ? `<span class="badge badge-gray">${escHtml(e)}</span>` : '—';
     };
 
     openModal(`Bien — ${escHtml(b.Numero||'N/A')}`, `
@@ -996,7 +996,7 @@ async function voirEquipHistorique(id) {
       if (e === 'Jete/Recycle') return ('<span class="badge badge-orange">' + lk('trash') + ' Jeté/Recyclé</span>');
       if (e === 'Utilise') return '<span class="badge badge-teal">Utilisé</span>';
       if (e === 'Stock') return '<span class="badge badge-gray">Stock</span>';
-      return e ? `<span class="badge badge-gray">${e}</span>` : '—';
+      return e ? `<span class="badge badge-gray">${escHtml(e)}</span>` : '—';
     };
 
     openModal(`Équipement — ${escHtml(eq.Numero||'N/A')}`, `

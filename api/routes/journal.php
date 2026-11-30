@@ -200,7 +200,11 @@ if ($action === 'journal_export' && $method === 'GET') {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // BOM : Excel ouvre l'UTF-8 correctement
     if ($rows) fputcsv($out, array_keys($rows[0]), ';');
-    foreach ($rows as $r) fputcsv($out, array_values($r), ';');
+    // FIX (injection de formule) : Message, Route, Login… portent du texte venu
+    // des utilisateurs (log_client est ouvert à tous les comptes). « =… », « +… »,
+    // « @… » devenaient des formules à l'ouverture de l'export dans un tableur.
+    $neutre = static fn($v) => (is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") !== false && !is_numeric($v)) ? "'" . $v : $v;
+    foreach ($rows as $r) fputcsv($out, array_map($neutre, array_values($r)), ';');
     fclose($out);
     exit;
 }
@@ -400,7 +404,11 @@ if ($action === 'presence_effectif' && $method === 'GET') {
     }
 
     // ── Cache ────────────────────────────────────────────────────────────────
-    $cache = rtrim(defined('LOG_PATH') ? LOG_PATH : __DIR__ . '/../../data/logs', '/') . '/.presence-cache.json';
+    // FIX ISOLATION : le cache était COMMUN à toutes les organisations — en
+    // multi-tenant, la première qui le calculait voyait ses chiffres servis
+    // aux autres pendant 60 s. Une entrée par organisation.
+    $cacheTenant = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string)($_SESSION['tenant_key'] ?? $_SESSION['forced_tenant'] ?? 'default'));
+    $cache = rtrim(defined('LOG_PATH') ? LOG_PATH : __DIR__ . '/../../data/logs', '/') . '/.presence-cache-' . $cacheTenant . '.json';
     if (is_file($cache) && (time() - (int)@filemtime($cache)) < 60) {
         $c = json_decode((string)@file_get_contents($cache), true);
         if (is_array($c)) json_ok($c);
@@ -645,9 +653,32 @@ if ($action === 'presence_effectif' && $method === 'GET') {
 // « Sur quelle page l'utilisateur est-il allé » ne se déduit pas des appels
 // API : plusieurs pages tapent les mêmes routes, et certaines n'en appellent
 // aucune. C'est le client qui signale explicitement chaque changement de page.
+
+/**
+ * Quota silencieux des remontées du navigateur : true si dépassé (rien n'est
+ * écrit, sans erreur 429 qui ferait remonter… une nouvelle erreur).
+ */
+if (!function_exists('journal_client_quota_atteint')) {
+function journal_client_quota_atteint(string $cle, int $max, int $fenetre): bool {
+    $dir = __DIR__ . '/../../data/rate_limits';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $fh = @fopen($dir . '/' . sha1($cle) . '.json', 'c+');
+    if (!$fh) return false;
+    flock($fh, LOCK_EX);
+    $t = json_decode(stream_get_contents($fh) ?: '[]', true);
+    $now = time();
+    $t = array_values(array_filter(is_array($t) ? $t : [], fn($x) => is_int($x) && $now - $x < $fenetre));
+    $plein = count($t) >= $max;
+    if (!$plein) { $t[] = $now; ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($t)); }
+    flock($fh, LOCK_UN); fclose($fh);
+    return $plein;
+}
+}
+
 if ($action === 'log_page' && $method === 'POST') {
     $user = require_auth();
     $b    = get_body();
+    if (journal_client_quota_atteint(cle_debit_compte('log_page_', $user), 600, 600)) json_ok(['recu' => false]);
     $page = substr(preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)($b['page'] ?? '')), 0, 40);
     if ($page === '') json_ok(['recu' => false]);
 
@@ -673,6 +704,7 @@ if ($action === 'log_page' && $method === 'POST') {
 //   Activation : clé `journal_interactions` = 1 dans la table Configuration.
 if ($action === 'log_interactions' && $method === 'POST') {
     $user = require_auth();
+    if (journal_client_quota_atteint(cle_debit_compte('log_interactions_', $user), 600, 600)) json_ok(['actif' => false]);
 
     if ($db->getConfig('journal_interactions') !== '1') {
         // Le client cesse d'émettre en recevant actif=false.
@@ -724,8 +756,14 @@ if ($action === 'log_interactions' && $method === 'POST') {
 if ($action === 'log_client' && $method === 'POST') {
     $user = require_auth();
     $b    = get_body();
-
-    $niveau = in_array(($b['niveau'] ?? ''), ['warning', 'error', 'critique'], true) ? $b['niveau'] : 'error';
+    // FIX : aucun quota par compte. N'importe quel utilisateur (Demandeur
+    // compris) écrivait jusqu'à 200 lignes/minute au journal, en niveau
+    // « critique » s'il le demandait — de quoi noyer les vraies alertes et
+    // gonfler la base. 60 remontées par 10 minutes suffisent largement à un
+    // navigateur ; au-delà, on accuse réception sans écrire.
+    if (journal_client_quota_atteint(cle_debit_compte('log_client_', $user), 60, 600)) json_ok(['recu' => false]);
+    // Une erreur JavaScript n'est jamais « critique » pour le serveur.
+    $niveau = in_array(($b['niveau'] ?? ''), ['warning', 'error'], true) ? $b['niveau'] : 'error';
     $msg    = substr(trim((string)($b['message'] ?? 'Erreur JavaScript')), 0, 500);
 
     Journal::log($niveau, 'client', $msg, [

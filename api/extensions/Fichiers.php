@@ -50,7 +50,13 @@ final class ExtFichiers
     /** Racine, hors de la racine web. */
     public static function racine(): string
     {
-        $d = dirname(__DIR__, 2) . '/data/extensions/fichiers';
+        // ⚠️ FIX ISOLATION (multi-tenant) : la racine était COMMUNE à toutes les
+        // organisations. Les fichiers déposés dans le dossier d'un module par un
+        // client étaient listés, téléchargés et supprimables par les utilisateurs
+        // de tout autre client ayant le même module. Mono-tenant : chemin inchangé.
+        require_once __DIR__ . '/Paquet.php';
+        $sous = ExtPaquet::sousCheminTenant();
+        $d = dirname(__DIR__, 2) . '/data/extensions' . $sous . '/fichiers';
         if (!is_dir($d)) @mkdir($d, 0750, true);
         return $d;
     }

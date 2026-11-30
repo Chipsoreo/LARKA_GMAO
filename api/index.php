@@ -867,6 +867,19 @@ function check_rate_limit(string $key, int $maxAttempts = 10, int $windowSeconds
     flock($fh, LOCK_UN); fclose($fh);
 }
 
+/**
+ * Clé de limite de débit propre à un compte.
+ *
+ * FIX (multi-tenant) : les compteurs étaient indexés sur le seul numéro de
+ * compte (« chgpwd_5 »). Les numéros recommencent à 1 dans chaque organisation :
+ * l'utilisateur n° 5 d'un client épuisait les essais de l'utilisateur n° 5 de
+ * tous les autres (changement de mot de passe, profil, assistant…).
+ */
+function cle_debit_compte(string $prefixe, array $user): string {
+    $org = (string)($_SESSION['tenant_key'] ?? $_SESSION['forced_tenant'] ?? '');
+    return $prefixe . ($org !== '' ? $org . ':' : '') . (int)($user['Id'] ?? 0);
+}
+
 /** Note un évènement (typiquement un échec) pour une clé de limite de débit. */
 function rate_limit_noter(string $key): void {
     $dir = __DIR__ . '/../data/rate_limits';
@@ -1065,6 +1078,11 @@ try {
     // FIX SÉCURITÉ (F1) : erreur de config — détail en log, message générique.
     $ref = bin2hex(random_bytes(4));
     error_log('[Larka][' . $ref . '][CFG] ' . $e->getMessage());
+    // STABILITÉ : refus métier levés par Database.php (fiche absente, identifiant
+    // invalide) — ce ne sont pas des erreurs de configuration : 404/400, message clair.
+    $_refusMetier = ['Article de stock introuvable.' => 404, 'Intervention introuvable.' => 404,
+                     'Facture introuvable.' => 404, 'Intervention invalide.' => 400];
+    if (isset($_refusMetier[$e->getMessage()])) json_error($e->getMessage(), $_refusMetier[$e->getMessage()]);
     json_error((defined('DEBUG_ERRORS') && DEBUG_ERRORS)
         ? ('Erreur de configuration : ' . $e->getMessage())
         : ('Erreur de configuration. Référence : ' . $ref), 500);
@@ -1073,6 +1091,16 @@ try {
     $ref = bin2hex(random_bytes(4));
     error_log('[Larka][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage()
         . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    // STABILITÉ : un corps de requête incomplet (champ obligatoire absent)
+    // levait « Undefined array key » au fond de Database.php et répondait 500
+    // « Erreur serveur interne » — une erreur du CLIENT présentée comme une
+    // panne, qui polluait le journal en niveau erreur. Sur une écriture, on
+    // répond désormais 400 en nommant le champ (le détail reste au journal).
+    if ($e instanceof \ErrorException
+        && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'DELETE'], true)
+        && preg_match('/^Undefined (?:array key|index) "?([A-Za-z0-9_]{1,60})"?$/', $e->getMessage(), $_mChamp)) {
+        json_error('Requête incomplète : le champ « ' . $_mChamp[1] . ' » est obligatoire. Référence : ' . $ref, 400);
+    }
     json_error((defined('DEBUG_ERRORS') && DEBUG_ERRORS)
         ? ('Erreur serveur : ' . $e->getMessage())
         : ('Erreur serveur interne. Référence : ' . $ref), 500);

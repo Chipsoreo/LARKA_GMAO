@@ -1080,6 +1080,8 @@ function _renderTabServeur(cfg) {
   const gg = cfg.google_oauth    || {};
   const rl = cfg.oauth_relay     || {};
   const lf = cfg.legifrance      || {};
+  const cp = cfg.chorus_pro      || {};
+  const cpv= (cp.visibility && typeof cp.visibility === 'object') ? cp.visibility : {};
   const cb = cfg.carbone         || {};
   const ce = cfg.carbone_energie || {};
   const ai = cfg.assistant       || {};
@@ -1800,6 +1802,66 @@ Connections</strong>.`)}</div>
       </div>
       <div class="srv-alert srv-alert-warn" style="margin-top:10px">
         ${lk('triangle-exclamation-point', 'warn')} <span>Si tu obtiens une erreur SSL du type <code>self-signed certificate in certificate chain</code>, garde <strong>Vérification TLS</strong> activée et renseigne d’abord un <strong>bundle CA</strong>. Désactive la vérification seulement en test.</span>
+      </div>
+    </div>
+    <div class="srv-section" id="srv-chorus-section">
+      ${sectionTitle(lk('file-text'),'Chorus Pro (factures publiques)')}
+      <div class="srv-alert srv-alert-info" style="margin-bottom:12px">${lk('flask-conical')} <span><strong>Préversion.</strong> L’écran Chorus Pro suit la documentation publique de l’API mais n’a pas encore été validé sur le vrai Chorus Pro. Faites un premier essai en qualification avant de vous y fier. Désactivé par défaut.</span></div>
+      <div class="srv-grid">
+        ${toggle('cp_actif','Service activé', cp.actif,
+          'Active le proxy backend vers l’API Chorus Pro (via PISTE). Réservé aux administrateurs et gestionnaires.')}
+        ${select('cp_env','Environnement', cp.environnement || 'sandbox', ['sandbox','production'],
+          '<strong>sandbox</strong> : qualification PISTE. <strong>production</strong> : Chorus Pro réel. Les URLs sont déduites de ce choix.')}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${field('cp_client','Client ID PISTE', cp.client_id || '',
+          'Identifiant de l’application PISTE abonnée à l’API Chorus Pro.', '060a8171-xxxx-xxxx-xxxx-xxxxxxxxxxxx')}
+        ${field('cp_secret','Client Secret PISTE', cp.client_secret || '',
+          'Secret de l’application PISTE. Stocké dans .env, jamais renvoyé à l’écran.', '', {secret:true, secretPath:'chorus_pro.client_secret', placeholder:'••••••••'})}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${field('cp_login','Login du compte technique', cp.technical_login || '',
+          'Compte technique créé dans Chorus Pro (Espace « Raccordement EDI et API »), rattaché à la structure.', 'TECH_1_xxxx@exemple.fr')}
+        ${field('cp_pass','Mot de passe du compte technique', cp.technical_password || '',
+          'Envoyé dans l’en-tête cpro-account. Stocké dans .env, jamais renvoyé à l’écran.', '', {secret:true, secretPath:'chorus_pro.technical_password', placeholder:'••••••••'})}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${field('cp_oauth','URL OAuth (optionnel)', cp.oauth_url || '',
+          'Laisser vide : déduite de l’environnement.', 'https://sandbox-oauth.piste.gouv.fr/api/oauth/token')}
+        ${field('cp_api','URL API de base (optionnel)', cp.api_base_url || '',
+          'Laisser vide : déduite de l’environnement.', 'https://sandbox-api.piste.gouv.fr')}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${field('cp_domains','Domaines email autorisés', Array.isArray(cpv.allowed_domains) ? cpv.allowed_domains.join(', ') : '',
+          'Optionnel. Séparés par des virgules. Vide : tous les administrateurs et gestionnaires.', 'ville.fr, agglo.fr')}
+        ${toggle('cp_req_ms','Exiger une connexion Microsoft', !!cpv.require_microsoft,
+          'Restreint l’accès aux comptes connectés via Microsoft Entra ID.')}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${field('cp_uid','Identifiant utilisateur Chorus (optionnel)', cp.id_utilisateur_courant || '',
+          'idUtilisateurCourant du compte technique. À renseigner seulement si Chorus Pro le réclame (téléchargement des PDF notamment).', '50467405')}
+        ${field('cp_struct','Identifiant de la structure destinataire (optionnel)', cp.id_structure || '',
+          'idDestinataire : limite les factures reçues à cette structure quand le compte technique en voit plusieurs.', '26073617')}
+      </div>
+      <div class="srv-alert srv-alert-warn" style="margin-top:14px">
+        ${lk('lock')} <span><strong>Larka ne fait que lire dans Chorus Pro.</strong> Le compte technique a les droits du gestionnaire principal de la structure (et de ses autres structures) : Larka refuse donc toute opération qui modifierait Chorus. Le traitement des factures se fait sur le portail. Renseignez l’identifiant de la structure pour ne voir que ses factures.</span>
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${toggle('cp_console','Console technique', !!cp.console_technique,
+          'Écran d’appel brut de l’API, pour le diagnostic. Désactivée par défaut. Lecture seule elle aussi : aucune opération ne peut modifier Chorus.')}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${field('cp_org','Organisation (multi-tenant)', cp.organisation || '',
+          'En multi-tenant : clé de l’organisation qui utilise ce compte Chorus. Les autres organisations n’y ont pas accès. Ignoré en mono-organisation.', 'ville-exemple')}
+      </div>
+      <div class="srv-grid" style="margin-top:14px">
+        ${toggle('cp_tls_verify','Vérification TLS', cp.tls_verify !== false,
+          'À laisser activée. Ne la désactivez qu’en test derrière un proxy à certificat privé.')}
+        ${field('cp_ca_bundle','Chemin bundle CA', cp.ca_bundle_path || '',
+          'Optionnel. Fichier .pem si la chaîne TLS est interceptée ou privée.', '/etc/ssl/certs/ca-certificates.crt')}
+      </div>
+      <div class="srv-alert srv-alert-info" style="margin-top:14px">
+        ${lk('info')} <span>Pour essayer sans compte PISTE : lancez <code>php api/outils/chorus-simulateur.php</code> sur le serveur, puis indiquez <code>http://127.0.0.1:8180/api/oauth/token</code> et <code>http://127.0.0.1:8180</code> comme URL, avec des identifiants quelconques. Videz ces deux URL pour revenir à PISTE.</span>
       </div>
     </div>
     <!-- ── Relay OAuth ───────────────────────────────── -->
@@ -2685,6 +2747,29 @@ async function _sauvegarderServeur() {
   p('legifrance','tls_verify',     'lf_tls_verify', true);
   p('legifrance','ca_bundle_path', 'lf_ca_bundle', '');
 
+// Chorus Pro
+  if (document.getElementById('cp_actif')) {
+    p('chorus_pro','actif',          'cp_actif',  false);
+    p('chorus_pro','environnement',  'cp_env',    'sandbox');
+    p('chorus_pro','client_id',      'cp_client', '');
+    const cps = _readField('cp_secret','');
+    if (!cps.includes('••')) P.push({section:'chorus_pro',cle:'client_secret',valeur:cps});
+    p('chorus_pro','technical_login','cp_login',  '');
+    const cpp = _readField('cp_pass','');
+    if (!cpp.includes('••')) P.push({section:'chorus_pro',cle:'technical_password',valeur:cpp});
+    p('chorus_pro','oauth_url',      'cp_oauth',  '');
+    p('chorus_pro','api_base_url',   'cp_api',    '');
+    p('chorus_pro','tls_verify',     'cp_tls_verify', true);
+    p('chorus_pro','ca_bundle_path', 'cp_ca_bundle', '');
+    p('chorus_pro','id_utilisateur_courant', 'cp_uid', '');
+    p('chorus_pro','id_structure',   'cp_struct', '');
+    p('chorus_pro','organisation',   'cp_org',    '');
+    p('chorus_pro','console_technique','cp_console', false);
+    const cpd = String(_readField('cp_domains','')).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+    P.push({section:'chorus_pro', sous_section:'visibility', cle:'allowed_domains', valeur:cpd});
+    p('chorus_pro','require_microsoft','cp_req_ms', false, 'visibility');
+  }
+
 // SMTP
   p('smtp','actif',     'smtp_actif',     false);
   p('smtp','host',      'smtp_host',      '');
@@ -2949,7 +3034,7 @@ function _renderListesModules() {
             <code style="font-size:11px;color:var(--gray-text);margin-left:6px">${escHtml(cat)}</code>
           </div>
           <button class="btn btn-sm btn-secondary"
-            onclick="modifierListeModule('${escHtml(mod.identifiant)}','${escHtml(cat)}')">
+            onclick="modifierListeModule(${jsArg(mod.identifiant)},${jsArg(cat)})">
             ${lk('settings')} Modifier</button>
         </div>
         <div style="font-size:11px;color:var(--gray-text);margin-bottom:8px;display:flex;gap:12px">
@@ -3213,7 +3298,7 @@ async function _renderTabNotifications() {
   return `
   <div style="padding:0 4px">
     <div style="margin-bottom:20px">
-      <h3 style="margin:0 0 6px;font-size:16px;font-weight:700">${lk('upload')} Envoyer une notification</h3>
+      <h3 style="margin:0 0 6px;font-size:16px;font-weight:700;color:#e8eef6">${lk('upload')} Envoyer une notification</h3>
       <p style="margin:0 0 8px;font-size:13px;color:var(--gray-text)">
         Envoyez une notification push à un groupe de rôles, un service, ou une sélection personnalisée d'utilisateurs.
       </p>

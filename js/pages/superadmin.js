@@ -928,8 +928,8 @@ async function saShowTenantUsers(key) {
       <td style="padding:8px 12px"><span style="background:${rc}22;color:${rc};padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600">${_escSa(u.Role)}</span></td>
       <td style="padding:8px 12px;font-size:12px">${providerIcon} ${_escSa(u.Provider||'local')}</td>
       <td style="padding:8px 12px;text-align:right">
-        <button class="btn btn-sm" onclick="saEditTenantUser('${_escSa(key)}',${u.Id})" style="padding:4px 8px;font-size:11px">${lk('pencil')}</button>
-        <button class="btn btn-sm" onclick="saDeleteTenantUser('${_escSa(key)}',${u.Id},'${_escSa(u.Login)}')" style="padding:4px 8px;font-size:11px;color:var(--red)">${lk('trash')}</button>
+        <button class="btn btn-sm" onclick="saEditTenantUser(${jsArg(key)},${+u.Id})" style="padding:4px 8px;font-size:11px">${lk('pencil')}</button>
+        <button class="btn btn-sm" onclick="saDeleteTenantUser(${jsArg(key)},${+u.Id},${jsArg(u.Login)})" style="padding:4px 8px;font-size:11px;color:var(--red)">${lk('trash')}</button>
       </td>
     </tr>`;
   }).join('');

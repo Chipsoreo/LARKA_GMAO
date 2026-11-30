@@ -259,6 +259,20 @@ final class ExtPaquet
         return $k === '' ? '' : '/tenants/' . $k;
     }
 
+    /**
+     * Fichier des réglages d'un module posés dans l'écran, PROPRE AU CLIENT.
+     *
+     * ⚠️ FIX ISOLATION (multi-tenant) : « data/extensions/<id>.reglages.json »
+     * était commun à toutes les organisations — le gestionnaire d'un client
+     * lisait (ext_reglages GET) et réécrivait (PUT) les réglages du même module
+     * chez tous les autres. En mono-tenant le chemin est inchangé.
+     */
+    public static function fichierReglages(string $identifiant): ?string
+    {
+        if (!preg_match('/^[a-z0-9\-]+\.[a-z0-9\-]+$/', $identifiant)) return null;
+        return self::racineDonnees() . self::sousCheminTenant() . '/' . $identifiant . '.reglages.json';
+    }
+
     /** Les paquets reçus, conservés tels quels (preuve + réinstallation). */
     public static function dossierPaquets(): string
     {

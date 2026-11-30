@@ -42,13 +42,17 @@ async function renderDashboard() {
     // ce qui permet de régler la période (3/6/12/24 mois) et de compter TOUTES les
     // interventions (réalisées incluses), et non plus seulement les planifiées/en cours.
 
+    // ⚠️ FIX SÉCURITÉ (XSS stockée) : l'urgence et le statut étaient insérés
+    // tels quels. Un Demandeur choisit librement l'urgence de SA demande (API
+    // ou synchronisation mobile) : « <img src=x onerror=…> » s'exécutait dans
+    // le tableau de bord de chaque gestionnaire, avec sa session.
     const badgeU = (u) => {
       const c = {Urgente:'red',Haute:'orange',Normale:'blue',Basse:'teal'};
-      return `<span class="badge badge-${c[u]||'blue'}" style="font-size:10px">${u}</span>`;
+      return `<span class="badge badge-${c[u]||'blue'}" style="font-size:10px">${u ? escHtml(u) : '—'}</span>`;
     };
     const badgeS = (s) => {
       const c = {Nouveau:'orange','En cours':'blue','Traité':'teal','Refusé':'red','Relancé':'purple'};
-      return `<span class="badge badge-${c[s]||'gray'}" style="font-size:10px">${s}</span>`;
+      return `<span class="badge badge-${c[s]||'gray'}" style="font-size:10px">${s ? escHtml(s) : '—'}</span>`;
     };
 
     let html = `

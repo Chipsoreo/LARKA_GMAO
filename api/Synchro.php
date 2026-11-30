@@ -243,7 +243,19 @@ final class Synchro
         $k = spl_object_id($pdo);
         if (!array_key_exists($k, self::$actif)) {
             self::$enCours = true;
-            try { self::$actif[$k] = (bool)$pdo->query('SELECT 1 FROM SynchroAppareils WHERE Actif = 1 LIMIT 1')->fetchColumn(); }
+            try {
+                // PostgreSQL : une requête en échec annule toute la transaction
+                // en cours. La table n'existe qu'une fois un appareil relié :
+                // on vérifie donc sa présence sans provoquer d'erreur, sinon la
+                // première écriture d'une transaction (import, facture…) la
+                // ferait échouer sur une base sans appareil.
+                if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+                    && !$pdo->query("SELECT to_regclass('synchroappareils') IS NOT NULL")->fetchColumn()) {
+                    self::$actif[$k] = false;
+                } else {
+                    self::$actif[$k] = (bool)$pdo->query('SELECT 1 FROM SynchroAppareils WHERE Actif = 1 LIMIT 1')->fetchColumn();
+                }
+            }
             catch (\Throwable $e) { self::$actif[$k] = false; }
             finally { self::$enCours = false; }
         }
@@ -911,7 +923,11 @@ final class Synchro
             }
         }
         $d['documents'] = self::regleDocuments($user, $visionneur, $modules);
-        foreach (self::tablesModulesLisibles($db, $user) as $t) $d[$t] = true;
+        // Tables de modules : même périmètre que le moteur déclaratif (ExtMoteur::perimetreLecture) —
+        // un demandeur ne reçoit que les fiches qu'il a créées (il recevait le jeu entier).
+        $siennesModule = ($user['Role'] ?? '') === 'Demandeur'
+            ? ['sql' => 'cree_par = :sl_login', 'p' => ['sl_login' => $login]] : true;
+        foreach (self::tablesModulesLisibles($db, $user) as $t) $d[$t] = $siennesModule;
         return self::$lecture[$k] = $d;
     }
 
@@ -1352,6 +1368,12 @@ final class Synchro
 
         if ($t === 'demandesintervention') {
             if ($op === 'D') return 'Une demande déposée ne se supprime pas depuis un appareil.';
+            // Même règle que le dépôt en ligne (Database::urgenceValide) : une des
+            // quatre urgences de l'écran, rien d'autre (valeur affichée aux gestionnaires).
+            if ($apres !== null && array_key_exists('Urgence', $apres) && (string)($apres['Urgence'] ?? '') !== ''
+                && Database::urgenceValide($apres['Urgence']) !== (string)$apres['Urgence']) {
+                return 'Urgence inconnue : Urgente, Haute, Normale ou Basse.';
+            }
             if ($serveur === null) {
                 // Nouvelle demande : déposée, pas encore traitée.
                 if (!in_array((string)($apresL['Statut'] ?? 'Nouveau'), ['', 'Nouveau'], true)

@@ -244,18 +244,24 @@ if ($action === 'inventaire_agent') {
             // Match exact nom complet (dans les 2 sens : "Dupont Jean" ou "Jean Dupont")
             if ($myFull && ($affN === $myFull || $affN === $normalize("$nom $prenom"))) return true;
 
-            // Match login
-            if ($myLogin && str_contains($affN, $myLogin)) return true;
-
-            // Match nom + prénom séparément (gère "J. Dupont", "Dupont J.", diminutifs)
-            if ($myNom && strlen($myNom) >= 2 && str_contains($affN, $myNom)) {
-                // Le nom de famille est trouvé, vérifier le prénom au moins par initiale
-                if (!$myPrenom) return true;
-                if (str_contains($affN, $myPrenom)) return true;
-                // Initiale du prénom (gère "J. Dupont" ou "J Dupont")
-                if (str_contains($affN, $myPrenom[0] . '.') || str_contains($affN, $myPrenom[0] . ' ')) return true;
-                // Juste le nom de famille seul
-                if ($affN === $myNom) return true;
+            // ⚠️ FIX SÉCURITÉ : la correspondance se faisait par SOUS-CHAÎNE.
+            // « str_contains(affecté, mon nom) » sans prénom suffisait : un
+            // Demandeur qui réglait son profil sur Nom = « an », Prénom vide
+            // (update_profile l'y autorise) recevait ici la fiche COMPLÈTE de
+            // presque tous les biens de l'inventaire (prix, n° de série,
+            // emplacement). De même « Martin » voyait les biens de « Martinez ».
+            // On ne retient plus que des formes ENTIÈRES du nom de la personne.
+            $mots = preg_split('/[\s.,;]+/', $affN, -1, PREG_SPLIT_NO_EMPTY);
+            if ($myLogin && $affN === $myLogin) return true;
+            if ($myNom !== '' && mb_strlen($myNom) >= 2 && in_array($myNom, $mots, true)) {
+                $autres = array_values(array_diff($mots, [$myNom]));
+                // « Dupont » seul : seulement si la fiche n'indique rien d'autre.
+                if ($autres === []) return true;
+                if ($myPrenom === '') return false;
+                // « J. Dupont », « Dupont J », « Jean Dupont » (prénom composé compris).
+                foreach ($autres as $m) {
+                    if ($m === $myPrenom || $m === mb_substr($myPrenom, 0, 1)) return true;
+                }
             }
 
             return false;

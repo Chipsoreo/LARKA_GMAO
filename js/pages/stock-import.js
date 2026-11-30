@@ -39,6 +39,7 @@ const _SI = {
   dedup: 'update', quantites: 'remplacer',
   categories: [], cases: [], nouvellesCases: {},
   items: [], apercu: null, nePasCreer: new Set(), dernierRapport: null,
+  iaDispo: null, exclus: new Set(), selFiltre: 'importables', selRech: '', selPage: 1,
 };
 const _SI_MEMOIRE = 'larka.import.stock.correspondances';
 const _SI_LOT = 500;
@@ -97,6 +98,7 @@ async function openImportStock() {
     headerRowIdx: 0, headers: [], mapping: {}, valueMap: { categorie: {} },
     dedup: 'update', quantites: 'remplacer', nouvellesCases: {},
     items: [], apercu: null, nePasCreer: new Set(), dernierRapport: null,
+    exclus: new Set(), selFiltre: 'importables', selRech: '', selPage: 1,
   });
   try { _SI.categories = ((await ListesApi.getByCategorie('CategorieStock')) || []).map(c => c.Valeur); } catch (_) { _SI.categories = []; }
   try { _SI.cases = (typeof ChampsPerso !== 'undefined' ? await ChampsPerso.charger('stock', true) : []) || []; } catch (_) { _SI.cases = []; }
@@ -338,6 +340,13 @@ function _siMajEntetes() {
       if (lib && st.score === 0) sc.score = Math.floor(sc.score / 2);
       let t = st.score + sc.score; const reasons = [...st.reasons, ...sc.reasons];
       if (souvenir === f.key) { t += 45; reasons.unshift('choisi lors de votre dernier import'); }
+      // « Source » n'accepte que Achat / Contrat (et leurs synonymes). Une
+      // colonne « Origine » ou « Provenance » qui contient un pays, une marque
+      // ou un fournisseur n'est pas proposée : sinon chaque ligne remonte
+      // « source inconnue ». Elle reste assignable à la main.
+      if (f.key === 'source' && samples.length && _siPartSources(samples) < 0.5) {
+        t = 0; reasons.length = 0;
+      }
       if (t > 0) scores[f.key] = { score: t, reasons };
     });
     // Cases des fiches : même nom exact (55) ou choisie au dernier import (+45).
@@ -449,6 +458,18 @@ function _siAllerEtape2() {
   _siPreparerCategories();
   _SI.step = 2;
   _siRender();
+  if (_SI.iaDispo === null && typeof apiRequest === 'function') {
+    _SI.iaDispo = false;
+    apiRequest('assistant_status').then(st => { _SI.iaDispo = !!(st && st.ia_disponible); if (_SI.iaDispo && _SI.step === 2) _siRender(); }).catch(() => {});
+  }
+}
+
+// Part des valeurs qui sont bien « Achat » ou « Contrat » (mêmes synonymes que ImportStock::SYNONYMES_SOURCE).
+const _SI_SOURCES = ['achat', 'achete', 'achetee', 'budget', 'budget propre', 'propre', 'commande', 'acquisition',
+  'contrat', 'fourni par contrat', 'fourni contrat', 'marche', 'prestataire', 'contrat de maintenance'];
+function _siPartSources(valeurs) {
+  const v = valeurs.map(x => _siN(x)).filter(Boolean);
+  return v.length ? v.filter(x => _SI_SOURCES.includes(x)).length / v.length : 0;
 }
 
 function _siManquants() { return _SI_CHAMPS.filter(f => f.required && _siColonne(f.key) === null).map(f => f.label); }
@@ -465,6 +486,19 @@ function _siStep2() {
       + lk('info') + ' Sans colonne <strong>Désignation</strong>, seuls les articles déjà dans Larka seront mis à jour : un nouvel article en exige une.</div>';
   }
   html += '<div style="font-size:13px;color:var(--gray-text);margin-bottom:8px">Vérifiez les correspondances détectées. Les colonnes inutiles peuvent rester sur « Ne pas importer ».</div>';
+  {
+    const total = _SI.headers.length, assignees = _SI.headers.filter(h => _SI.mapping[h.idx]).length;
+    const sures = _SI.headers.filter(h => _SI.mapping[h.idx] && h.score >= 50).length, aVoir = assignees - sures;
+    html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:8px 12px;background:var(--gray-bg);border-radius:8px;font-size:12px;flex-wrap:wrap">'
+      + '<span><span style="font-weight:600">' + assignees + ' / ' + total + '</span> colonnes assignées</span>'
+      + (sures ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p vert') + ' ' + sures + ' sûres</span>' : '')
+      + (aVoir ? '<span style="background:#fef3c7;color:#854d0e;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p jaune') + ' ' + aVoir + ' à vérifier</span>' : '')
+      + '<span style="flex:1"></span>'
+      + '<button onclick="_siMajEntetes();_siPreparerCategories();_siRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>'
+      + (_SI.iaDispo ? '<button id="siBtnIa" onclick="_siProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">' + lk('bot') + ' Proposer avec l\'IA</button>' : '')
+      + '<button onclick="_SI.mapping={};_SI.nouvellesCases={};_SI.headers.forEach(h=>{h.score=0;h.reasons=[]});_siPreparerCategories();_siRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>'
+      + '</div>';
+  }
   const libres = _SI.headers.filter(h => !_SI.mapping[h.idx] && (h.samples || []).length).length;
   if (libres && typeof ChampsPerso !== 'undefined') {
     html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:8px 12px;background:#f5f3ff;border:1px dashed #7c3aed;border-radius:8px;font-size:12px;color:#5b21b6">'
@@ -539,6 +573,36 @@ function _siStep2() {
     + radio('siQte', 'ajouter', _SI.quantites, '<strong>Ajouter</strong> celle du fichier au stock (livraison)', '_SI.quantites') + '</div>'
     + '</div>';
   return html + _siPied('_SI.step=1;_siRender()', '_siAllerEtape3()', !manque.length, 'Aperçu ▶');
+}
+
+/** Correspondances proposées par l'IA (mêmes garde-fous que pour les biens et les interventions). */
+async function _siProposerIa() {
+  const btn = document.getElementById('siBtnIa');
+  if (btn) { btn.disabled = true; btn.textContent = 'L\'IA analyse les colonnes…'; }
+  const cCat = _siColonne('categorie');
+  const distinctes = cCat === null ? [] : [...new Set(_SI.rawRows.slice(_SI.headerRowIdx + 1).map(r => String(r[cCat] == null ? '' : r[cCat]).trim()).filter(Boolean))].slice(0, 40);
+  try {
+    const r = await apiRequest('import_biens_ia', 'POST', {
+      contexte: 'stock',
+      colonnes: _SI.headers.map(h => ({ idx: h.idx, libelle: h.label, exemples: (h.samples || []).filter((v, i, a) => a.indexOf(v) === i).slice(0, 5) })),
+      champs: _SI_CHAMPS.map(f => ({ cle: f.key, libelle: f.label + (f.required ? ' (obligatoire)' : '') })),
+      valeurs: { categorie: { source: distinctes, cibles: _SI.categories } },
+    });
+    let n = 0;
+    (r.correspondances || []).forEach(c => {
+      const h = _SI.headers.find(x => x.idx === c.colonne);
+      if (!h) return;
+      Object.keys(_SI.mapping).forEach(col => { if (_SI.mapping[col] === c.champ && parseInt(col, 10) !== c.colonne) delete _SI.mapping[col]; });
+      if (_SI.mapping[c.colonne] !== c.champ) n++;
+      _SI.mapping[c.colonne] = c.champ;
+      h.score = Math.max(30, Math.min(100, c.confiance));
+      h.reasons = ['proposé par l\'IA (confiance ' + c.confiance + ' %)'];
+    });
+    _siPreparerCategories();
+    (r.valeurs || []).forEach(v => { if (v.champ === 'categorie' && _SI.valueMap.categorie && v.source in _SI.valueMap.categorie) _SI.valueMap.categorie[v.source] = v.cible; });
+    _siRender();
+    toast(n ? `${n} correspondances proposées par l'IA : vérifiez-les avant de continuer.` : 'L\'IA confirme les correspondances détectées.', 'success');
+  } catch (e) { toast(e.message || 'IA indisponible', 'error'); _siRender(); }
 }
 
 // ══════════════ ÉTAPE 3 — Aperçu (serveur) & import ══════════════
@@ -623,6 +687,7 @@ async function _siAnalyser() {
   const r = await _siPost(_siCorps(true, _SI.items));
   if (!r.ok) { _siErreur(r, 'Analyse'); return; }
   _SI.apercu = r.data;
+  _SI.exclus = new Set(); _SI.selFiltre = 'importables'; _SI.selRech = ''; _SI.selPage = 1;
   _siRendreApercu(r.data);
 }
 
@@ -700,23 +765,93 @@ function _siRendreApercu(a) {
           + ' — revenez à l\'étape 2 pour choisir la case existante si c\'est la même.</div>' : '') + '</div>';
   }
 
-  html += '<div style="font-size:13px;font-weight:600;margin-bottom:6px">Aperçu (10 premières lignes) :</div>'
-    + '<div style="max-height:220px;overflow-y:auto;border:1px solid var(--gray-border);border-radius:6px;margin-bottom:14px"><table style="width:100%;font-size:11px;border-collapse:collapse">'
-    + '<tr style="background:var(--gray-bg);font-weight:700"><td style="padding:6px 8px">' + (_SI.orientation === 'colonnes' ? 'Colonne' : 'Ligne') + '</td><td style="padding:6px 8px">Action</td><td style="padding:6px 8px">Référence</td><td style="padding:6px 8px">Désignation</td><td style="padding:6px 8px">Catégorie</td><td style="padding:6px 8px">Quantité</td></tr>';
-  (a.lignes || []).slice(0, 10).forEach(l => {
+  html += '<div id="siSel">' + _siSelHtml() + '</div>';
+  html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">'
+    + '<button class="btn btn-secondary" onclick="_SI.step=2;_siRender()">◀ Retour aux correspondances</button>'
+    + '<button class="btn btn-primary" id="siBtnImporter" onclick="_siImporter()"></button></div>';
+  c.innerHTML = html;
+  _siMajBouton();
+}
+
+// ── Choix des lignes à importer (comme l'import des biens et des interventions) ──
+const _SI_PAGE = 100;
+const _siImportable = l => l.action === 'creer' || l.action === 'maj';
+function _siLignesFiltrees() {
+  const q = _siN(_SI.selRech);
+  return ((_SI.apercu && _SI.apercu.lignes) || []).filter(l => {
+    if (_SI.selFiltre === 'importables' && !_siImportable(l)) return false;
+    if (['creer', 'maj', 'laisse', 'erreur'].includes(_SI.selFiltre) && l.action !== _SI.selFiltre) return false;
+    if (_SI.selFiltre === 'exclues' && !(_siImportable(l) && _SI.exclus.has(String(l.row)))) return false;
+    return !q || _siN([l.reference, l.designation, l.categorie].join(' ')).includes(q);
+  });
+}
+// Clés en chaîne : jsArg() rend une chaîne, l.row peut être un nombre.
+function _siSelectionnees() { return ((_SI.apercu && _SI.apercu.lignes) || []).filter(l => _siImportable(l) && !_SI.exclus.has(String(l.row))); }
+function _siMajBouton() {
+  const b = document.getElementById('siBtnImporter');
+  const n = _siSelectionnees().length;
+  if (b) { b.disabled = !n; b.innerHTML = n ? lk('circle-check', 'ok') + ' Importer (' + n + ' article' + (n > 1 ? 's' : '') + ')' : 'Aucun article sélectionné'; }
+  const k = document.getElementById('siSelCompte');
+  if (k) k.textContent = n + ' / ' + ((_SI.apercu && _SI.apercu.lignes) || []).filter(_siImportable).length;
+}
+function _siSelHtml() {
+  const liste = _siLignesFiltrees();
+  const pages = Math.max(1, Math.ceil(liste.length / _SI_PAGE));
+  _SI.selPage = Math.min(Math.max(1, _SI.selPage), pages);
+  const vue = liste.slice((_SI.selPage - 1) * _SI_PAGE, _SI.selPage * _SI_PAGE);
+  const opt = (v, l) => '<option value="' + v + '" ' + (_SI.selFiltre === v ? 'selected' : '') + '>' + l + '</option>';
+  let html = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:12px">'
+    + '<span style="font-size:13px;font-weight:600">Lignes à importer : <span id="siSelCompte"></span></span><span style="flex:1"></span>'
+    + '<select class="form-control" style="width:auto;font-size:12px;padding:3px 6px" onchange="_SI.selFiltre=this.value;_SI.selPage=1;_siSelRendre()">'
+    + opt('importables', 'Importables') + opt('creer', 'À créer') + opt('maj', 'Mises à jour') + opt('exclues', 'Décochées') + opt('laisse', 'Laissées') + opt('erreur', 'En erreur') + opt('toutes', 'Toutes') + '</select>'
+    + '<input class="form-control" style="width:170px;font-size:12px;padding:3px 6px" placeholder="Référence, désignation…" value="' + _esc(_SI.selRech) + '" oninput="_siSelRecherche(this.value)">'
+    + '<button class="btn btn-ghost btn-sm" onclick="_siSelVisibles(true)">Cocher</button><button class="btn btn-ghost btn-sm" onclick="_siSelVisibles(false)">Décocher</button>'
+    + '</div>'
+    + '<div style="max-height:260px;overflow-y:auto;border:1px solid var(--gray-border);border-radius:6px;margin-bottom:6px"><table style="width:100%;font-size:11px;border-collapse:collapse">'
+    + '<tr style="background:var(--gray-bg);font-weight:700;position:sticky;top:0"><td style="padding:6px 8px;width:24px"></td><td style="padding:6px 8px">' + (_SI.orientation === 'colonnes' ? 'Colonne' : 'Ligne') + '</td><td style="padding:6px 8px">Action</td><td style="padding:6px 8px">Référence</td><td style="padding:6px 8px">Désignation</td><td style="padding:6px 8px">Catégorie</td><td style="padding:6px 8px">Quantité</td></tr>';
+  if (!vue.length) html += '<tr><td colspan="7" style="padding:12px;text-align:center;color:var(--gray-text)">Aucune ligne.</td></tr>';
+  vue.forEach(l => {
     const [lib, coul] = _SI_ACTIONS[l.action] || [l.action, 'gray'];
     const qte = l.quantiteAvant !== null && l.quantiteAvant !== undefined && l.quantiteAvant !== l.quantite ? l.quantiteAvant + ' → ' + l.quantite : String(l.quantite ?? '');
-    html += '<tr style="border-top:1px solid var(--gray-bg)"><td style="padding:4px 8px;color:var(--gray-text)">' + _esc(_siRef(l.row)) + '</td>'
+    const imp = _siImportable(l);
+    html += '<tr style="border-top:1px solid var(--gray-bg);' + (imp && _SI.exclus.has(String(l.row)) ? 'opacity:.55' : '') + '">'
+      + '<td style="padding:4px 8px"><input type="checkbox" ' + (imp ? (_SI.exclus.has(String(l.row)) ? '' : 'checked') : 'disabled') + ' onchange="_siSelLigne(' + jsArg(l.row) + ',this.checked,this)"></td>'
+      + '<td style="padding:4px 8px;color:var(--gray-text)">' + _esc(_siRef(l.row)) + '</td>'
       + '<td style="padding:4px 8px"><span class="badge badge-' + coul + '" style="font-size:10px">' + lib + '</span></td>'
       + '<td style="padding:4px 8px">' + _esc(l.reference) + '</td><td style="padding:4px 8px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + _esc(l.designation) + '">' + _esc(l.designation) + '</td>'
       + '<td style="padding:4px 8px">' + _esc(l.categorie || '—') + '</td><td style="padding:4px 8px;white-space:nowrap">' + _esc(qte) + '</td></tr>';
   });
   html += '</table></div>';
-  html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">'
-    + '<button class="btn btn-secondary" onclick="_SI.step=2;_siRender()">◀ Retour aux correspondances</button>'
-    + (aImporter > 0 ? '<button class="btn btn-primary" onclick="_siImporter()">' + lk('circle-check', 'ok') + ' Importer (' + aImporter + ' article' + (aImporter > 1 ? 's' : '') + ')</button>'
-                     : '<button class="btn btn-primary" disabled>Aucun article à importer</button>') + '</div>';
-  c.innerHTML = html;
+  if (pages > 1) {
+    html += '<div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;font-size:12px">'
+      + '<button class="btn btn-ghost btn-sm" ' + (_SI.selPage <= 1 ? 'disabled' : '') + ' onclick="_SI.selPage--;_siSelRendre()">‹</button>'
+      + '<span>' + _SI.selPage + ' / ' + pages + ' (' + liste.length + ' lignes)</span>'
+      + '<button class="btn btn-ghost btn-sm" ' + (_SI.selPage >= pages ? 'disabled' : '') + ' onclick="_SI.selPage++;_siSelRendre()">›</button></div>';
+  }
+  return html;
+}
+function _siSelRendre() {
+  const z = document.getElementById('siSel');
+  if (!z) return;
+  const champ = z.querySelector('input[oninput]'), focus = document.activeElement === champ, pos = champ ? champ.selectionStart : 0;
+  z.innerHTML = _siSelHtml();
+  if (focus) { const n = z.querySelector('input[oninput]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } }
+  _siMajBouton();
+}
+function _siSelLigne(row, on, el) {
+  if (on) _SI.exclus.delete(String(row)); else _SI.exclus.add(String(row));
+  const tr = el && el.closest('tr'); if (tr) tr.style.opacity = on ? '' : '.55';
+  _siMajBouton();
+}
+function _siSelVisibles(on) {
+  _siLignesFiltrees().filter(_siImportable).forEach(l => { if (on) _SI.exclus.delete(String(l.row)); else _SI.exclus.add(String(l.row)); });
+  _siSelRendre();
+}
+let _siRechMinuterie = null;
+function _siSelRecherche(v) {
+  _SI.selRech = v; _SI.selPage = 1;
+  clearTimeout(_siRechMinuterie);
+  _siRechMinuterie = setTimeout(_siSelRendre, 200);
 }
 
 /** Case d'une catégorie nouvelle : décochée, elle n'est pas ajoutée à la liste (l'article la garde). */
@@ -726,9 +861,11 @@ async function _siImporter() {
   const c = document.getElementById('siApercu');
   if (!c) return;
   // Seules les lignes que l'aperçu annonce à créer ou à mettre à jour partent.
-  const utiles = new Set(((_SI.apercu && _SI.apercu.lignes) || []).filter(l => l.action === 'creer' || l.action === 'maj').map(l => l.row));
+  // … et que l'utilisateur n'a pas décochées.
+  const utiles = new Set(_siSelectionnees().map(l => l.row));
   const items = _SI.items.filter(it => utiles.has(it._row));
   const total = items.length;
+  if (!total) { toast('Aucun article sélectionné.', 'error'); return; }
   const t = { crees: 0, misesAJour: 0, echecs: [], listesAjoutees: 0, casesCreees: 0 };
   let fait = 0;
   for (let i = 0, lot = 1, nLots = Math.ceil(total / _SI_LOT); i < total; i += _SI_LOT, lot++) {

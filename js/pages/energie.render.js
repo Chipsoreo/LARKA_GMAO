@@ -1214,7 +1214,7 @@ async function _renderEnergieStats(type, compteurs, cfg) {
       </div>
 
     </div>
-    </div>
+    <!-- FIX affichage : une balise de fermeture en trop fermait ici la carte des statistiques ; graphiques et détail par compteur sortaient de la carte (texte sombre sur le fond sombre de l'application). -->
 
     <!-- Graphique principal -->
     <div style="padding:16px 20px;border-bottom:1px solid var(--gray-border)">

@@ -1997,8 +1997,12 @@ function _sa_dossiers_fichiers(string $tenantKey): array
 
     // Le sous-chemin par client s'applique aux dossiers isolés.
     $t = '';
-    if (class_exists('TenantResolver') && TenantResolver::isMultiTenant()
-        && $tenantKey !== '' && $tenantKey !== 'default') {
+    // FIX : le client « default » d'une installation multi-tenant était exclu
+    // de cette règle, alors que ses fichiers vivent, comme ceux des autres, sous
+    // tenants/default/ (ExtPaquet::sousCheminTenant). Sa sauvegarde archivait
+    // donc les dossiers ENTIERS — fichiers de tous les clients compris — et sa
+    // restauration les aurait tous écrasés.
+    if (class_exists('TenantResolver') && TenantResolver::isMultiTenant() && $tenantKey !== '') {
         $t = '/tenants/' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $tenantKey);
     }
 
@@ -2137,7 +2141,7 @@ function _sa_archiver_fichiers(string $tenantKey, string $dir, string $baseNom):
         && trim((string)@shell_exec('command -v tar')) !== '') {
         // tar archive des dossiers ENTIERS : en multi-tenant, extensions/config
         // mêlerait les réglages des autres clients — on l'en retire.
-        if (TenantResolver::isMultiTenant() && $tenantKey !== '' && $tenantKey !== 'default') {
+        if (TenantResolver::isMultiTenant() && $tenantKey !== '') {
             $dossiers = array_values(array_filter($dossiers, fn($d) => $d['chemin'] !== 'extensions/config'));
             if ($dossiers === []) return ['fait' => false, 'raison' => 'aucun fichier propre au client'] + $resume;
         }

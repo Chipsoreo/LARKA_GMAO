@@ -133,7 +133,7 @@ function _selectF(pageKey, key, label, optsFn) {
       ${opts.map(o => {
         const v = typeof o === 'object' ? o.value : o;
         const l = typeof o === 'object' ? o.label : o;
-        return `<option value="${v}" ${val===String(v)?'selected':''}>${l}</option>`;
+        return `<option value="${escHtml(v)}" ${val===String(v)?'selected':''}>${escHtml(l)}</option>`;   // FIX XSS : noms de compteurs
       }).join('')}
     </select>
   </div>`;
@@ -151,7 +151,7 @@ function _chipsF(pageKey, key, label, options) {
         const v = typeof o === 'object' ? o.value : o;
         const l = typeof o === 'object' ? o.label : o;
         return `<button class="btn btn-sm ${cur===String(v)?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px"
-          onclick="FiltresEngine._onChange('${pageKey}','${key}','${v}')">${l}</button>`;
+          onclick="FiltresEngine._onChange('${pageKey}','${key}',${jsArg(v)})">${escHtml(l)}</button>`;
       }).join('')}
     </div>
   </div>`;

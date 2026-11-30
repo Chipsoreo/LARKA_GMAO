@@ -173,7 +173,7 @@ async function renderStock() {
       html += `
       <div class="card" style="margin-bottom:16px">
         <div class="card-header">
-          <div class="card-title">${lk('package')} ${cat}</div>
+          <div class="card-title">${lk('package')} ${escHtml(cat)}</div>
           <span style="font-size:12px;color:var(--gray-text)">${items.length} article${items.length>1?'s':''}</span>
         </div>
         <div class="table-wrap"><table><thead><tr>

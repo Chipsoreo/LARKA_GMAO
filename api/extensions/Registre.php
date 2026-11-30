@@ -350,7 +350,9 @@ final class ExtRegistre
      * Réservées au gestionnaire, quel que soit le chemin emprunté pour les
      * atteindre. Voir executerAction().
      */
-    public const ACTIONS_ADMINISTRATION = ['dp_definir_reglages'];
+    // dp_importer : la création en masse reste aux gestionnaires, même sur un
+    // écran où un demandeur crée ses fiches une à une.
+    public const ACTIONS_ADMINISTRATION = ['dp_definir_reglages', 'dp_importer'];
 
     /**
      * Quels rôles voient ce module — décision de l'ADMINISTRATEUR, pas de l'auteur.
@@ -867,8 +869,9 @@ final class ExtRegistre
                 'utilisateur'      => (string)($this->utilisateur['Login'] ?? '?'),
                 'gravite'          => ExtJournalSecurite::CRITIQUE,
             ]);
-            throw new RuntimeException('Le réglage d\'un module revient à son '
-                . 'gestionnaire.');
+            throw new RuntimeException($action === 'dp_importer'
+                ? 'L\'import dans un module revient à son gestionnaire.'
+                : 'Le réglage d\'un module revient à son gestionnaire.');
         }
 
         return $this->executer($man, 'action', $action, $charge);
@@ -908,6 +911,7 @@ final class ExtRegistre
             'dp_enregistrer' => $moteur->enregistrer($jeu, $charge),
             'dp_supprimer'   => $moteur->supprimer($jeu, $charge),
             'dp_exporter'    => $moteur->exporter($jeu, $charge),
+            'dp_importer'    => $moteur->importer($jeu, $charge),
             'dp_ancrage'     => $moteur->ancrage($charge),
             'dp_reglages'    => $moteur->reglages(),
             'dp_definir_reglages' => $moteur->definirReglages((array)($charge['valeurs'] ?? [])),

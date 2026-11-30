@@ -221,6 +221,8 @@ class ConfigCrypto {
             'google_oauth.client_secret',
             'smtp.password',
             'legifrance.client_secret',
+            'chorus_pro.client_secret',
+            'chorus_pro.technical_password',
             'push.vapid_private_pem',
         ];
     }

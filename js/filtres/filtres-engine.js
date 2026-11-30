@@ -146,7 +146,7 @@ const FiltresEngine = {
           opts.forEach(o => {
             const oVal = typeof o === 'object' ? o.value : o;
             const oLbl = typeof o === 'object' ? o.label : o;
-            fieldsHtml += `<option value="${oVal}" ${val===String(oVal)?'selected':''}>${oLbl}</option>`;
+            fieldsHtml += `<option value="${escHtml(oVal)}" ${val===String(oVal)?'selected':''}>${escHtml(oLbl)}</option>`;   // FIX XSS : valeurs issues des données
           });
           fieldsHtml += `</select>`;
           break;

@@ -298,6 +298,7 @@ class Database {
             'NumeroEJ','DateEJ','DateFacture','FactureId','MontantLigne','Libelle',
             'LiaisonId','NbInterventions','TotalVentile','TotalFacture','NbFactures',
             'CbdcFactures','NbInterventionsLiees','AutresInterventions','NbInterv','DateReception',
+            'ChorusId','OrigineSuiviAdmin','DateServiceFait','ServiceFaitPar','ServiceFaitMotif','NbTerminees',
             // FIX : onglets consultables par un demandeur. Sans cette entrée,
             // sous PostgreSQL la colonne revenait en « acceslecture » et la fiche
             // lisait u.AccesLecture = undefined : les cases se réaffichaient
@@ -599,7 +600,11 @@ class Database {
     //       Configuration champs_perso_interventions / champs_perso_stock),
     //       comme celles des biens et des équipements : une colonne du fichier
     //       importé sans champ Larka devient une case de la fiche.
-    private const SCHEMA_VERSION = 23;
+    // v24 : Factures.ChorusId — facture reçue importée de Chorus Pro.
+    // v25 : service fait constaté dans Larka (Factures.DateServiceFait,
+    //       ServiceFaitPar, ServiceFaitMotif), déduit des interventions.
+    // v26 : Interventions.OrigineSuiviAdmin — CBDC/CHMA et prix HT venus de Chorus Pro ou saisis.
+    private const SCHEMA_VERSION = 26;
 
     /**
      * Fichier sentinelle utilisé pour court-circuiter initTables() quand
@@ -1242,6 +1247,19 @@ class Database {
             // … puis des interventions et du stock (v23)
             ["Interventions", "ChampsPerso", "TEXT"],
             ["Stock",         "ChampsPerso", "TEXT"],
+
+            // Facture importée de Chorus Pro (v24) : identifiant Chorus de la
+            // facture reçue — évite le double import, retrouve son PDF.
+            ["Factures", "ChorusId", "TEXT DEFAULT ''"],
+            // Service fait constaté dans Larka (v25) : date, auteur, motif quand il
+            // est constaté avant la fin de toutes les interventions rattachées.
+            ["Factures", "DateServiceFait",  "TEXT"],
+            ["Factures", "ServiceFaitPar",   "TEXT DEFAULT ''"],
+            ["Factures", "ServiceFaitMotif", "TEXT DEFAULT ''"],
+            // Origine des champs du suivi administratif (v26) : JSON
+            // {"TypeBudget": {"source":"chorus","ref":"F-2026-0140"}, …}.
+            // Champ absent = saisie manuelle.
+            ["Interventions", "OrigineSuiviAdmin", "TEXT DEFAULT ''"],
 
             // Archives : colonnes des boîtes ajoutées après coup (elles n'étaient
             // créées que par ensureArchivesBoiteColumns(), propre à SQLite).
@@ -2872,6 +2890,7 @@ public function deleteContrat(int $id): void {
 }
 
 public function updateIntervention(int $id, array $i, string $login=''): void {
+    $avant = $this->fetchOne("SELECT TypeBudget, MontantHT, OrigineSuiviAdmin FROM Interventions WHERE Id = :id", ['id' => $id]);
     $p = $this->mapIntervention($i);
     $p['id'] = $id;
     $p['updatedAt'] = date('Y-m-d H:i:s');
@@ -2884,6 +2903,19 @@ public function updateIntervention(int $id, array $i, string $login=''): void {
     // Le lieu n'est écrit que s'il est envoyé : un écran (ou un import) qui ne le
     // connaît pas ne l'efface pas.
     if (array_key_exists('lieu', $i)) $this->poserLieuIntervention($id, $i['lieu']);
+
+    // Un champ du suivi administratif modifié à la main perd son origine Chorus.
+    if ($avant) {
+        $orig = json_decode((string)($avant['OrigineSuiviAdmin'] ?? ''), true) ?: [];
+        $change = false;
+        foreach (['TypeBudget' => 'typeBudget', 'MontantHT' => 'montantHT'] as $col => $cle) {
+            if (!isset($orig[$col]) || !array_key_exists($cle, $p)) continue;
+            $a = $avant[$col] ?? ''; $n = $p[$cle] ?? '';
+            $egal = $col === 'MontantHT' ? abs((float)$a - (float)$n) < 0.005 && (($a === null || $a === '') === ($n === null || $n === '')) : trim((string)$a) === trim((string)$n);
+            if (!$egal) { unset($orig[$col]); $change = true; }
+        }
+        if ($change) $this->execute("UPDATE Interventions SET OrigineSuiviAdmin = :o WHERE Id = :id", ['o' => $orig ? json_encode($orig, JSON_UNESCAPED_UNICODE) : '', 'id' => $id]);
+    }
 
     // Sync statut demande liée
     $demandeId = $p['demandeId'] ?? null;
@@ -3128,9 +3160,22 @@ private function mapGestionMateriel(array $c): array {
             'contratsAlerte' => $contrats,
         ];
     }
+    /**
+     * Urgence d'une demande : l'une des quatre valeurs de l'écran, sinon « Normale ».
+     *
+     * ⚠️ FIX SÉCURITÉ : la valeur envoyée par le Demandeur était enregistrée
+     * telle quelle et affichée sans échappement dans le tableau de bord des
+     * gestionnaires (XSS stockée, élévation Demandeur → Gestionnaire). Le
+     * rendu est désormais échappé ; on ne stocke plus, en plus, que ce qui a un sens.
+     */
+    public static function urgenceValide($u): string {
+        $u = is_string($u) ? trim($u) : '';
+        return in_array($u, ['Urgente', 'Haute', 'Normale', 'Basse'], true) ? $u : 'Normale';
+    }
+
     public function addDemande(array $d, array $user): int {
         $this->execute("INSERT INTO DemandesIntervention (Titre,Description,Batiment,Bureau,Urgence,Statut,UtilisateurId,NomDeclarant,DateCreation,EmailDemandeur,TelDemandeur,PourAutrui,NomAutrui,EmailAutrui,TelAutrui,TypeLocalisation,ArchiveData) VALUES (:titre,:description,:batiment,:bureau,:urgence,'Nouveau',:uid,:nom,:date,:email,:tel,:pourAutrui,:nomAutrui,:emailAutrui,:telAutrui,:typeLoc,:archData)",
-            ['titre'=>$d['titre']??'','description'=>$d['description']??'','batiment'=>$d['batiment']??'','bureau'=>$d['bureau']??'','urgence'=>$d['urgence']??'Normale','uid'=>$user['Id'],'nom'=>$user['Prenom'].' '.$user['Nom'],'date'=>date('Y-m-d H:i:s'),
+            ['titre'=>$d['titre']??'','description'=>$d['description']??'','batiment'=>$d['batiment']??'','bureau'=>$d['bureau']??'','urgence'=>self::urgenceValide($d['urgence']??null),'uid'=>$user['Id'],'nom'=>$user['Prenom'].' '.$user['Nom'],'date'=>date('Y-m-d H:i:s'),
              'email'=>$d['emailDemandeur']??$user['Login']??'','tel'=>$d['telDemandeur']??'',
              'pourAutrui'=>(int)($d['pourAutrui']??0),'nomAutrui'=>$d['nomAutrui']??'','emailAutrui'=>$d['emailAutrui']??'','telAutrui'=>$d['telAutrui']??'',
              'typeLoc'=>$d['typeLocalisation']??'Standard','archData'=>self::normaliserArchiveData($d['archiveData']??null)]);
@@ -3181,7 +3226,7 @@ private function mapGestionMateriel(array $c): array {
         $params = [
             'statut'      => $d['statut']      ?? 'Nouveau',
             'commentaire' => $d['commentaire'] ?? '',
-            'urgence'     => $d['urgence']     ?? 'Normale',
+            'urgence'     => self::urgenceValide($d['urgence'] ?? null),
             'delai'       => $delai,
             'date'        => date('Y-m-d H:i:s'),
             'id'          => $id,
@@ -3847,9 +3892,84 @@ private function mapGestionMateriel(array $c): array {
         $f = $this->getFactureById($id);
         if ($f) {
             $this->execute("DELETE FROM FactureInterventions WHERE FactureId = :id", ['id' => $id]);
+            // PDF conservé lors d'un import Chorus Pro (sinon orphelin).
+            $this->execute("DELETE FROM Documents WHERE EntiteType = 'Facture' AND EntiteId = :id", ['id' => $id]);
             $this->logSuppression('Factures', $id, $f['Numero'] ?? '', $f['Commentaire'] ?? '', $login);
             $this->execute("DELETE FROM Factures WHERE Id = :id", ['id' => $id]);
         }
+    }
+
+    /**
+     * Remplit le suivi administratif d'une intervention depuis une facture
+     * Chorus Pro, sans écraser une saisie : seuls les champs vides sont posés,
+     * et leur origine est notée. Renvoie la liste des champs remplis.
+     */
+    public function suiviAdminDepuisChorus(int $intervId, string $typeBudget, ?float $montantHT, string $ref, string $login): array {
+        $r = $this->fetchOne("SELECT TypeBudget, MontantHT, OrigineSuiviAdmin FROM Interventions WHERE Id = :id", ['id' => $intervId]);
+        if (!$r) return [];
+        $orig = json_decode((string)($r['OrigineSuiviAdmin'] ?? ''), true) ?: [];
+        $set = []; $p = ['id' => $intervId]; $remplis = [];
+        $source = ['source' => 'chorus', 'ref' => $ref, 'le' => date('Y-m-d')];
+        if (trim((string)($r['TypeBudget'] ?? '')) === '' && $typeBudget !== '') {
+            $set[] = 'TypeBudget = :tb'; $p['tb'] = $typeBudget; $orig['TypeBudget'] = $source; $remplis[] = 'TypeBudget';
+        }
+        if (($r['MontantHT'] === null || $r['MontantHT'] === '' || (float)$r['MontantHT'] == 0.0) && $montantHT !== null && $montantHT != 0.0) {
+            $set[] = 'MontantHT = :ht'; $p['ht'] = round($montantHT, 2); $orig['MontantHT'] = $source; $remplis[] = 'MontantHT';
+        }
+        if (!$set) return [];
+        $set[] = 'OrigineSuiviAdmin = :o'; $p['o'] = json_encode($orig, JSON_UNESCAPED_UNICODE);
+        $set[] = 'UpdatedAt = :u'; $p['u'] = date('Y-m-d H:i:s');
+        $set[] = 'UpdatedBy = :by'; $p['by'] = $login;
+        $this->execute('UPDATE Interventions SET ' . implode(', ', $set) . ' WHERE Id = :id', $p);
+        return $remplis;
+    }
+
+    // ── Service fait ─────────────────────────────────────────────────────────
+    // Une intervention est « terminée » pour le service fait quand elle est
+    // réalisée, validée ou archivée. Le service fait est constaté DANS LARKA
+    // (date, auteur) ; il ne bloque rien et n'est jamais envoyé à Chorus Pro.
+    public const STATUTS_TERMINES = ['Réalisée', 'Validée', 'Archivée'];
+
+    /** État du service fait d'une facture : interventions, terminées, constatation. */
+    public function etatServiceFait(int $factureId): ?array {
+        $f = $this->getFactureById($factureId);
+        if (!$f) return null;
+        $ph = implode(',', array_map(fn($i) => ':s' . $i, array_keys(self::STATUTS_TERMINES)));
+        $p = ['id' => $factureId];
+        foreach (self::STATUTS_TERMINES as $i => $st) $p['s' . $i] = $st;
+        $interv = $this->fetchAll(
+            "SELECT i.Id, i.Numero, i.Statut, i.Description,
+                    CASE WHEN i.Statut IN ($ph) THEN 1 ELSE 0 END AS Terminee
+             FROM FactureInterventions fi JOIN Interventions i ON i.Id = fi.InterventionId
+             WHERE fi.FactureId = :id ORDER BY i.Id", $p);
+        $n = count($interv);
+        $t = count(array_filter($interv, fn($r) => (int)($r['Terminee'] ?? $r['terminee'] ?? 0) === 1));
+        $date = (string)($f['DateServiceFait'] ?? '');
+        return [
+            'facture_id'   => $factureId,
+            'numero'       => (string)($f['Numero'] ?? ''),
+            'etat'         => $date !== '' ? 'constate' : ($n === 0 ? 'sans_intervention' : ($t === $n ? 'pret' : 'en_cours')),
+            'date'         => $date !== '' ? $date : null,
+            'par'          => (string)($f['ServiceFaitPar'] ?? ''),
+            'motif'        => (string)($f['ServiceFaitMotif'] ?? ''),
+            'interventions'=> $interv,
+            'nb'           => $n,
+            'terminees'    => $t,
+        ];
+    }
+
+    public function constaterServiceFait(int $factureId, string $date, string $login, string $motif): void {
+        $this->execute(
+            "UPDATE Factures SET DateServiceFait = :d, ServiceFaitPar = :p, ServiceFaitMotif = :m, UpdatedAt = :u, UpdatedBy = :p WHERE Id = :id",
+            ['d' => $date, 'p' => $login, 'm' => $motif, 'u' => date('Y-m-d H:i:s'), 'id' => $factureId]
+        );
+    }
+
+    public function annulerServiceFait(int $factureId, string $login): void {
+        $this->execute(
+            "UPDATE Factures SET DateServiceFait = NULL, ServiceFaitPar = '', ServiceFaitMotif = '', UpdatedAt = :u, UpdatedBy = :p WHERE Id = :id",
+            ['u' => date('Y-m-d H:i:s'), 'p' => $login, 'id' => $factureId]
+        );
     }
 
     /** Factures rattachées à une intervention (avec la part ventilée de la ligne). */
@@ -3858,6 +3978,8 @@ private function mapGestionMateriel(array $c): array {
         return $this->fetchAll(
             "SELECT fi.Id AS LiaisonId, fi.MontantLigne, fi.Libelle, f.*,
                     (SELECT COUNT(*) FROM FactureInterventions fx WHERE fx.FactureId = f.Id) AS NbInterv,
+                    (SELECT COUNT(*) FROM FactureInterventions fy JOIN Interventions iy ON iy.Id = fy.InterventionId
+                      WHERE fy.FactureId = f.Id AND iy.Statut IN ('Réalisée','Validée','Archivée')) AS NbTerminees,
                     (SELECT $autresConcat FROM FactureInterventions fi3 JOIN Interventions i2 ON i2.Id = fi3.InterventionId WHERE fi3.FactureId = f.Id AND fi3.InterventionId <> fi.InterventionId) AS AutresInterventions
              FROM FactureInterventions fi
              JOIN Factures f ON f.Id = fi.FactureId

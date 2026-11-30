@@ -150,7 +150,9 @@ if ($action === 'ext_reglages') {
     $id = (string)($_GET['extension'] ?? '');
     if (!preg_match('/^[a-z0-9\-]+\.[a-z0-9\-]+$/', $id)) json_error('Identifiant invalide.', 400);
 
-    $fichier = dirname(__DIR__, 2) . '/data/extensions/' . $id . '.reglages.json';
+    require_once __DIR__ . '/../extensions/Paquet.php';
+    $fichier = ExtPaquet::fichierReglages($id);   // propre au client (multi-tenant)
+    if ($fichier === null) json_error('Identifiant invalide.', 400);
     if ($method === 'GET') {
         json_ok(is_file($fichier) ? (json_decode(file_get_contents($fichier), true) ?: []) : []);
     }

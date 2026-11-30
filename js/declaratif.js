@@ -2086,6 +2086,8 @@ const LarkaDeclaratif = (() => {
           ${filtres}
           ${peut('creer') ? `<button id="dp-new" class="btn btn-primary btn-sm">
             + ${esc(jeu.libelle)}</button>` : ''}
+          ${peut('creer') && ['Admin', 'Gestionnaire'].includes(((typeof App !== 'undefined' && App.currentUser) || {}).Role) ? `<button id="dp-import" class="btn btn-secondary btn-sm">
+            ${lk('upload')} Importer</button>` : ''}
           ${peut('exporter') ? `<button id="dp-csv" class="btn btn-secondary btn-sm">
             Exporter</button>` : ''}
           ${peut('exporter') ? `<button id="dp-print" class="btn btn-secondary btn-sm">
@@ -2602,6 +2604,153 @@ const LarkaDeclaratif = (() => {
         URL.revokeObjectURL(a.href);
       } catch (e) { toast(e.message, 'error'); }
     });
+
+    // ── Import d'un fichier (CSV / Excel) ──────────────────────────────────
+    // Lecture dans le worker de l'import des biens (aucune formule évaluée,
+    // seules des chaînes en sortent) ; chaque ligne suit ensuite côté serveur
+    // le chemin d'une création au formulaire (dp_importer).
+    if ($('#dp-import')) $('#dp-import').addEventListener('click', () => ouvrirImport());
+
+    function lireClasseur(fichier) {
+      return fichier.arrayBuffer().then(buf => new Promise((ok, ko) => {
+        let w;
+        try { w = new Worker('js/pages/biens-import.worker.js?v=' + encodeURIComponent((window.PageLoader && window.PageLoader.version) || '1')); }
+        catch (e) { ko(new Error('lecteur indisponible')); return; }
+        const t = setTimeout(() => { w.terminate(); ko(new Error('lecture trop longue : fichier trop lourd ou mal formé.')); }, 60000);
+        w.onmessage = (e) => {
+          clearTimeout(t); w.terminate();
+          const d = e.data;
+          if (!d || d.ok !== true || !Array.isArray(d.feuilles)) { ko(new Error((d && d.message) || 'lecture impossible')); return; }
+          ok(d.feuilles.filter(f => Array.isArray(f) && typeof f[0] === 'string' && Array.isArray(f[1]))
+            .map(f => ({ nom: f[0], lignes: f[1].map(l => Array.isArray(l) ? Array.from(l, c => typeof c === 'string' ? c : '') : []) })));
+        };
+        w.onerror = (e) => { clearTimeout(t); w.terminate(); if (e && e.preventDefault) e.preventDefault(); ko(new Error('lecture impossible')); };
+        w.postMessage({ buf, nom: fichier.name }, [buf]);
+      }));
+    }
+
+    async function ouvrirImport() {
+      const plat = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const st = { champs: [], lot: 500, feuilles: [], feuille: 0, entete: [], lignes: [], mapping: {}, erreurs: [], valides: 0 };
+      openModal('Importer — ' + jeu.libelle_pluriel, '<div id="dpImp">Chargement…</div>', null, null, 'Fermer');
+      const zone = () => document.getElementById('dpImp');
+      try {
+        const r = await api.appel('dp_importer', { jeu: vue.source, lignes: [] });
+        const d = r?.data ?? r;
+        st.champs = d.champs || []; st.lot = d.lot || 500;
+      } catch (e) { zone().innerHTML = `<div style="color:var(--red)">${esc(e.message)}</div>`; return; }
+
+      const modele = () => {
+        const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+        const blob = new Blob(['﻿' + st.champs.map(c => q(c.libelle)).join(';') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = vue.source + '-modele.csv'; a.click(); URL.revokeObjectURL(a.href);
+      };
+      const choisirFeuille = (i) => {
+        st.feuille = i;
+        const brutes = (st.feuilles[i] || {}).lignes || [];
+        const debut = brutes.findIndex(l => l.some(c => String(c).trim() !== ''));
+        st.entete = debut >= 0 ? brutes[debut].map(c => String(c).trim()) : [];
+        st.lignes = debut >= 0 ? brutes.slice(debut + 1).map((l, k) => ({ n: debut + k + 2, l })).filter(x => x.l.some(c => String(c).trim() !== '')) : [];
+        st.mapping = {};
+        const pris = new Set();
+        st.entete.forEach((h, col) => {
+          const c = st.champs.find(c => !pris.has(c.cle) && (plat(c.libelle) === plat(h) || plat(c.cle) === plat(h)));
+          if (c) { st.mapping[col] = c.cle; pris.add(c.cle); }
+        });
+        st.erreurs = []; st.valides = 0;
+        dessiner();
+      };
+      const lignesAEnvoyer = (exclure) => st.lignes.filter(x => !exclure || !exclure.has(x.n)).map(x => {
+        const valeurs = {};
+        Object.entries(st.mapping).forEach(([col, cle]) => { if (cle) valeurs[cle] = String(x.l[col] ?? '').trim(); });
+        return { _ligne: x.n, valeurs };
+      });
+      const envoyer = async (simuler, lignes, progres) => {
+        const tot = { valides: 0, crees: 0, erreurs: [] };
+        for (let i = 0; i < lignes.length; i += st.lot) {
+          if (progres) progres(i, lignes.length);
+          const r = await api.appel('dp_importer', { jeu: vue.source, simuler, lignes: lignes.slice(i, i + st.lot) });
+          const d = r?.data ?? r;
+          tot.valides += d.valides || 0; tot.crees += d.crees || 0; tot.erreurs.push(...(d.erreurs || []));
+        }
+        return tot;
+      };
+      const manquants = () => {
+        const mappes = new Set(Object.values(st.mapping).filter(Boolean));
+        return st.champs.filter(c => c.obligatoire && !mappes.has(c.cle));
+      };
+
+      function dessiner(resultat) {
+        const z = zone(); if (!z) return;
+        let h = `<div style="font-size:13px;color:var(--gray-text);margin-bottom:10px">Fichier CSV ou Excel, une ligne par ${esc(jeu.libelle.toLowerCase())}, la première ligne donnant les titres de colonnes. Un fichier exporté depuis cet écran se réimporte tel quel.</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+            <input type="file" id="dpImpFichier" accept=".csv,.xlsx,.xls,.ods,.txt" class="form-control" style="flex:1;min-width:220px">
+            <button class="btn btn-secondary btn-sm" id="dpImpModele">Modèle CSV</button>
+          </div>`;
+        if (st.feuilles.length > 1) {
+          h += `<div style="margin-bottom:10px;font-size:12px">Feuille : <select class="form-control" id="dpImpFeuille" style="width:auto;display:inline-block">${st.feuilles.map((f, i) => `<option value="${i}" ${i === st.feuille ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select></div>`;
+        }
+        if (st.entete.length) {
+          const m = manquants();
+          h += `<div style="font-size:13px;font-weight:600;margin:6px 0">${st.lignes.length} ligne(s) — correspondance des colonnes</div>`
+            + (m.length ? `<div style="padding:8px 12px;background:#fef9c3;border:1px solid #eab308;border-radius:8px;font-size:12px;margin-bottom:8px">Obligatoire(s) sans colonne : ${m.map(c => esc(c.libelle)).join(', ')}</div>` : '')
+            + `<div style="max-height:240px;overflow:auto;border:1px solid var(--gray-border);border-radius:8px"><table style="width:100%;font-size:12px;border-collapse:collapse">`
+            + st.entete.map((t, col) => {
+                const ex = (st.lignes[0] && st.lignes[0].l[col]) || '';
+                return `<tr style="border-bottom:1px solid var(--gray-bg)"><td style="padding:6px 8px;font-weight:600">${esc(t || '(colonne ' + (col + 1) + ')')}</td>
+                  <td style="padding:6px 8px;color:var(--gray-text);font-style:italic;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ex)}</td>
+                  <td style="padding:4px 8px"><select class="form-control" data-col="${col}" style="font-size:12px;padding:3px 6px"><option value="">— Ne pas importer —</option>
+                  ${st.champs.map(c => `<option value="${esc(c.cle)}" ${st.mapping[col] === c.cle ? 'selected' : ''}>${esc(c.libelle)}${c.obligatoire ? ' *' : ''}</option>`).join('')}</select></td></tr>`;
+              }).join('') + `</table></div>`;
+          if (resultat) {
+            h += `<div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:${st.erreurs.length ? '#fff5f5' : '#f0fdf4'};font-size:13px">${resultat}</div>`;
+            if (st.erreurs.length) {
+              h += `<details style="margin-top:6px" ${st.erreurs.length < 15 ? 'open' : ''}><summary style="cursor:pointer;font-size:12px">${st.erreurs.length} ligne(s) refusée(s)</summary><div style="max-height:160px;overflow:auto;font-size:11px;font-family:monospace;margin-top:4px">`
+                + st.erreurs.slice(0, 300).map(e => `<div>Ligne ${Number(e.ligne)} : ${esc(e.message)}</div>`).join('') + `</div></details>`;
+            }
+          }
+          h += `<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+            <button class="btn btn-secondary" id="dpImpVerifier" ${m.length || !st.lignes.length ? 'disabled' : ''}>Vérifier</button>
+            <button class="btn btn-primary" id="dpImpGo" ${st.valides ? '' : 'disabled'}>Importer ${st.valides ? st.valides + ' ligne(s) valide(s)' : ''}</button></div>`;
+        }
+        z.innerHTML = h;
+        z.querySelector('#dpImpModele').onclick = modele;
+        z.querySelector('#dpImpFichier').onchange = async (ev) => {
+          const f = ev.target.files[0]; if (!f) return;
+          try { st.feuilles = await lireClasseur(f); if (!st.feuilles.length) throw new Error('fichier vide'); choisirFeuille(0); }
+          catch (e) { toast('Lecture du fichier : ' + e.message, 'error'); }
+        };
+        const fs = z.querySelector('#dpImpFeuille'); if (fs) fs.onchange = () => choisirFeuille(parseInt(fs.value, 10) || 0);
+        z.querySelectorAll('select[data-col]').forEach(s => s.onchange = () => {
+          const col = s.dataset.col;
+          Object.keys(st.mapping).forEach(k => { if (st.mapping[k] === s.value && k !== col) delete st.mapping[k]; });
+          if (s.value) st.mapping[col] = s.value; else delete st.mapping[col];
+          st.valides = 0; st.erreurs = []; dessiner();
+        });
+        const bv = z.querySelector('#dpImpVerifier');
+        if (bv) bv.onclick = async () => {
+          bv.disabled = true; bv.textContent = 'Vérification…';
+          try {
+            const t = await envoyer(true, lignesAEnvoyer());
+            st.valides = t.valides; st.erreurs = t.erreurs;
+            dessiner(`<strong>${t.valides}</strong> ligne(s) prête(s) à importer` + (t.erreurs.length ? `, <strong>${t.erreurs.length}</strong> refusée(s) (elles ne seront pas importées)` : '') + '. Rien n\'est encore enregistré.');
+          } catch (e) { toast(e.message, 'error'); dessiner(); }
+        };
+        const bg = z.querySelector('#dpImpGo');
+        if (bg) bg.onclick = async () => {
+          bg.disabled = true;
+          const refusees = new Set(st.erreurs.map(e => Number(e.ligne)));
+          try {
+            const t = await envoyer(false, lignesAEnvoyer(refusees), (i, n) => { bg.textContent = 'Import… ' + Math.round(i / n * 100) + ' %'; });
+            st.erreurs = t.erreurs; st.valides = 0;
+            dessiner(`${lk('circle-check', 'ok')} <strong>${t.crees}</strong> ${esc(jeu.libelle_pluriel.toLowerCase())} créé(e)s` + (t.erreurs.length ? `, ${t.erreurs.length} refusée(s)` : '') + '.');
+            toast(t.crees + ' fiche(s) importée(s)', t.erreurs.length ? 'warning' : 'success');
+            await charger();
+          } catch (e) { toast(e.message, 'error'); dessiner(); }
+        };
+      }
+      dessiner();
+    }
 
     await charger();
   }

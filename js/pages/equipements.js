@@ -55,7 +55,7 @@ async function renderEquipements() {
         { key:'Etat',        label:'État',    render: v => {
           if (v === 'Don/Vendu')     return ('<span class="badge badge-blue">' + lk('upload') + ' Don/Vendu</span>');
           if (v === 'Jete/Recycle')  return ('<span class="badge badge-orange">' + lk('trash') + ' Jeté/Recyclé</span>');
-          return v || '—';
+          return v ? escHtml(v) : '—';   // FIX XSS : valeur libre (import, synchro)
         }},
         { key:'Fournisseur', label:'Fournisseur' },
         { key:'Prix',        label:'Prix',         type:'money' },

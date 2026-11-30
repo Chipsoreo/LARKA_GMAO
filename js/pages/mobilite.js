@@ -227,8 +227,10 @@ function _appliquerFacteurs(liste, source, maj, origine, message, anneeFacteurs)
     var acv  = nombre(maj_.co2Acv, base.co2Acv);
     return {
       id: base.id,
-      label: maj_.label || base.label,
-      cat:   maj_.cat   || base.cat,
+      // FIX XSS : libellés reçus du serveur (référentiel ADEME distant) → échappés ;
+      // les libellés locaux, eux, portent l'icône (HTML de confiance).
+      label: maj_.label ? escHtml(maj_.label) : base.label,
+      cat:   maj_.cat   ? escHtml(maj_.cat)   : base.cat,
       co2Acv:        acv,
       co2HorsConstr: nombre(maj_.co2HorsConstr, base.co2HorsConstr),
       co2Combustion: nombre(maj_.co2Combustion, base.co2Combustion),
@@ -241,10 +243,12 @@ function _appliquerFacteurs(liste, source, maj, origine, message, anneeFacteurs)
   // Modes renvoyés par le serveur mais absents de la table locale → ajoutés.
   liste.forEach(function(f) {
     if (!f || !f.id) return;
+    // FIX XSS : l'identifiant finit dans value="…" et dans le DOM : forme stricte.
+    if (!/^[A-Za-z0-9_\-]{1,64}$/.test(String(f.id))) return;
     if (TRANSPORTS_ADEME.some(function(t){ return t.id === f.id; })) return;
     var acv = nombre(f.co2Acv, 0);
     TRANSPORTS_ADEME.push({
-      id: f.id, label: f.label || f.id, cat: f.cat || 'Autre',
+      id: f.id, label: escHtml(f.label || f.id), cat: escHtml(f.cat || 'Autre'),
       co2Acv: acv,
       co2HorsConstr: nombre(f.co2HorsConstr, 0),
       co2Combustion: nombre(f.co2Combustion, 0),
@@ -255,9 +259,9 @@ function _appliquerFacteurs(liste, source, maj, origine, message, anneeFacteurs)
 
   FACTEURS_SOURCE = {
     origine: origine,
-    libelle: source || 'Valeurs de référence intégrées',
-    maj: maj || null,
-    message: message || '',
+    libelle: source ? escHtml(source) : 'Valeurs de référence intégrées',
+    maj: maj ? escHtml(maj) : null,
+    message: message ? escHtml(message) : '',
     anneeFacteurs: anneeFacteurs || null,
   };
 }
@@ -677,7 +681,7 @@ async function editMobiliteLigne(id) {
         </div>\
         <div class="form-group span-2">\
           <label class="form-label">Commentaire (optionnel)</label>\
-          <input class="form-control" id="mob_comment" value="' + ((ligne.Commentaire || '').replace(/"/g, '&quot;')) + '" placeholder="Ex: Trajet domicile-travail, déplacement chantier…">\
+          <input class="form-control" id="mob_comment" value="' + escHtml(ligne.Commentaire || '') + '" placeholder="Ex: Trajet domicile-travail, déplacement chantier…">\
         </div>\
       </div>\
       <div id="mob_preview" style="padding:14px 16px;background:var(--gray-bg);border-radius:10px;border:1px solid var(--gray-border)"></div>\

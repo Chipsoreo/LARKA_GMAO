@@ -217,7 +217,10 @@ if (str_starts_with($action, 'synchro_')) {
         $morceau = (int)($b['morceau'] ?? 0); $total = max(1, (int)($b['total'] ?? 1));
         $octets = base64_decode((string)($b['contenu'] ?? ''), true);
         if ($octets === false || $morceau < 0 || $morceau >= $total || $total > 2000) json_error('Morceau illisible.', 400);
-        $tmp = dirname(__DIR__, 2) . '/data/run/synchro-' . (int)$appareil['Id'] . '-' . substr(sha1($chemin), 0, 16) . '.part';
+        // Les numéros d'appareil recommencent à 1 dans chaque organisation : sans la
+        // clé de l'organisation, deux envois simultanés du même chemin (deux clients)
+        // écrivaient dans le même fichier temporaire.
+        $tmp = dirname(__DIR__, 2) . '/data/run/synchro-' . preg_replace('/[^A-Za-z0-9_\-]/', '_', (string)$sorg) . '-' . (int)$appareil['Id'] . '-' . substr(sha1($chemin), 0, 16) . '.part';
         @mkdir(dirname($tmp), 0750, true);
         if (file_put_contents($tmp, $octets, $morceau === 0 ? 0 : FILE_APPEND) === false) json_error('Écriture impossible.', 500);
         if ($morceau === $total - 1) {

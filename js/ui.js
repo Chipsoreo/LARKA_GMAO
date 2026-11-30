@@ -944,6 +944,10 @@ function _doExportCSV(data, cols, title) {
 
 function _csvEscape(val, sep) {
   val = String(val).replace(/\r?\n/g, ' ');
+  // FIX (injection de formule) : un titre de demande saisi « =HYPERLINK(…) »
+  // devenait une formule à l'ouverture de l'export dans Excel / LibreOffice.
+  // Les nombres négatifs (« -12,5 ») restent des nombres.
+  if (/^[=+\-@\t\r]/.test(val) && !/^-?\d+([.,]\d+)?$/.test(val.trim())) val = "'" + val;
   if (val.includes(sep) || val.includes('"') || val.includes('\n')) {
     return '"' + val.replace(/"/g, '""') + '"';
   }

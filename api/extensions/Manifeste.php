@@ -212,7 +212,7 @@ final class ExtManifeste
             $m['actions']    = ['dp_lister', 'dp_enregistrer', 'dp_supprimer',
                                 'dp_exporter', 'dp_ancrage', 'dp_cibles',
                                 'dp_reglages', 'dp_definir_reglages',
-                                'dp_suggestions', 'dp_ajouter_valeur'];
+                                'dp_suggestions', 'dp_ajouter_valeur', 'dp_importer'];
             $m['hooks']      = [];
             $m['client']     = [];
             // Ne PAS vider $m['ancrages'] : le schéma vient de les valider.

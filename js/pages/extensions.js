@@ -377,6 +377,10 @@ function _extTableau() {
           <button class="btn btn-sm btn-secondary"
             onclick="extRoles('${_extEsc(e.identifiant)}')"
             title="Qui voit ce module">${lk('users')} Accès</button>` : ''}
+        ${e.installee && e.active ? `
+          <button class="btn btn-sm btn-secondary"
+            onclick="extReglages(${jsArg(e.identifiant)})"
+            title="Réglages déclarés par le module">${lk('settings')} Réglages</button>` : ''}
         ${e.installee && !e.code_modifie && !e.capacites_nouvelles?.length ? `
           <button class="btn btn-sm ${e.active ? 'btn-secondary' : 'btn-primary'}"
             onclick="extBasculer('${_extEsc(e.identifiant)}', ${!e.active})">
@@ -808,6 +812,74 @@ async function extRoles(id) {
       toast('Accès mis à jour.', 'success');
       closeModal();
       renderExtensions();
+    } catch (err) { toast(err.message, 'error'); }
+  }, 'Enregistrer');
+}
+
+/**
+ * Réglages d'un module (couleur, délais, seuils…).
+ *
+ * FIX FONCTIONNEL : les modules déclarent des réglages (« Préalerte (jours) »
+ * et « Note minimale » de Prestataires, « Durée maximale » de Recharge…), le
+ * serveur sait les valider et les enregistrer (dp_definir_reglages), et la
+ * documentation renvoie à « l'écran Modules » — mais AUCUN écran ne les
+ * proposait : seul un fichier JSON déposé à la main sur le serveur
+ * (extensions/config/) permettait de les changer.
+ */
+async function extReglages(id) {
+  let decl = null;
+  try {
+    const rep  = await apiRequest('ext_manifeste', 'GET');
+    const data = rep?.data ?? rep;
+    const ext  = (data?.extensions || []).find(x => x.identifiant === id);
+    decl = ext?.declaration || null;
+  } catch (err) { toast(err.message, 'error'); return; }
+  const declares = decl?.declaration_reglages || {};
+  const valeurs  = decl?.reglages || {};
+  const nom      = decl?.nom || id;
+  const cles     = Object.keys(declares);
+  if (!cles.length) {
+    openModal('Réglages — ' + nom, '<p style="margin:0;color:var(--gray-text)">Ce module ne déclare aucun réglage.</p>', null, null, 'Fermer');
+    return;
+  }
+  const champ = (cle, r) => {
+    const v = valeurs[cle] ?? r.defaut ?? '';
+    const ident = 'extReg_' + cle.replace(/[^A-Za-z0-9_]/g, '_');
+    switch (r.type) {
+      case 'entier':  return `<input type="number" step="1" class="form-control" id="${ident}" value="${escHtml(v)}">`;
+      case 'decimal': return `<input type="number" step="any" class="form-control" id="${ident}" value="${escHtml(v)}">`;
+      case 'couleur': return `<input type="color" class="form-control" id="${ident}" value="${escHtml(/^#[0-9a-f]{6}$/i.test(String(v)) ? v : '#000000')}" style="height:38px;padding:2px">`;
+      case 'booleen': return `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${ident}" ${v ? 'checked' : ''}> Activé</label>`;
+      case 'date':    return `<input type="date" class="form-control" id="${ident}" value="${escHtml(v)}">`;
+      case 'choix':   return `<select class="form-control" id="${ident}">${(r.valeurs || []).map(o =>
+                        `<option value="${escHtml(o)}" ${String(o) === String(v) ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>`;
+      default:        return `<input type="text" class="form-control" id="${ident}" maxlength="500" value="${escHtml(v)}">`;
+    }
+  };
+  openModal('Réglages — ' + nom, `
+    <div class="form-grid cols-1">
+      ${cles.map(cle => {
+        const r = declares[cle] || {};
+        return `<div class="form-group">
+          <label class="form-label">${escHtml(r.libelle || cle)}</label>
+          ${champ(cle, r)}
+          ${r.aide ? `<div style="font-size:12px;color:var(--gray-text);margin-top:3px">${escHtml(r.aide)}</div>` : ''}
+        </div>`;
+      }).join('')}
+      <div style="font-size:12px;color:var(--gray-text)">S'applique à tous les utilisateurs du module${
+        ' '}(un fichier déposé dans extensions/config/ ne fournit plus que les valeurs par défaut).</div>
+    </div>`, async () => {
+    const nouvelles = {};
+    cles.forEach(cle => {
+      const el = document.getElementById('extReg_' + cle.replace(/[^A-Za-z0-9_]/g, '_'));
+      if (!el) return;
+      nouvelles[cle] = (declares[cle]?.type === 'booleen') ? el.checked : el.value;
+    });
+    try {
+      await apiRequest('ext_appel', 'POST', { extension: id, action: 'dp_definir_reglages', charge: { valeurs: nouvelles } });
+      toast('Réglages enregistrés.', 'success');
+      closeModal();
+      if (typeof LarkaExtensions !== 'undefined' && LarkaExtensions.recharger) await LarkaExtensions.recharger();
     } catch (err) { toast(err.message, 'error'); }
   }, 'Enregistrer');
 }

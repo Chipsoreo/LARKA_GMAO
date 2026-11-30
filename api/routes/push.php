@@ -281,6 +281,16 @@ if ($action === 'push_send' && $method === 'POST') {
 if ($action === 'push_generate_vapid' && $method === 'POST') {
     $user = require_auth();
     require_role($user, ['Admin','Gestionnaire']);
+    // ⚠️ FIX ISOLATION (multi-tenant) : la paire de clés VAPID est COMMUNE au
+    // serveur (.env + config.json). Le gestionnaire de n'importe quelle
+    // organisation pouvait la régénérer : les abonnements de TOUTES les autres
+    // organisations devenaient invalides (seuls les siens étaient purgés), et
+    // il réécrivait au passage la configuration du serveur.
+    if (class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()
+        && empty($_SESSION['superadmin']['authenticated'])) {
+        refuser_acces($user, 'vapid_reserve_superadmin',
+            'En mode multi-tenant, les clés de notification sont communes au serveur : seul le Super Administrateur peut les régénérer.');
+    }
 
     require_once __DIR__ . '/../WebPush.php';
     require_once __DIR__ . '/../EnvFile.php';

@@ -539,6 +539,8 @@ async function editInterv(id, options = {}) {
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span style="flex:1;min-width:130px;font-weight:500">${lk('receipt')} ${escHtml(f.Numero||'—')}</span>
         <span class="badge badge-gray" title="CBDC / CHMA de la facture">${escHtml(f.TypeBudget||'—')}</span>
+        ${f.ChorusId?(canEdit()?`<a class="badge badge-blue" style="text-decoration:none" href="api/index.php?action=chorus_facture_pdf&amp;inline=1&amp;facture_id=${Number(f.Id)}" target="_blank" rel="noopener" title="Facture reçue via Chorus Pro (n° ${escHtml(f.ChorusId)}) — ouvrir le PDF">${lk('file-text')} Chorus Pro</a>`:`<span class="badge badge-blue" title="Facture reçue via Chorus Pro">Chorus Pro</span>`):''}
+        <span id="sfBadge_${escHtml(f.LiaisonId)}">${_sfBadgeFacture(f)}</span>
         ${f.NumeroEJ?`<span style="color:var(--gray-text)" title="N° engagement juridique">EJ ${escHtml(f.NumeroEJ)}</span>`:''}
         ${f.DateEJ?`<span style="color:var(--gray-text)" title="Date EJ">${escHtml(_fmtDate(f.DateEJ))}</span>`:''}
         <span style="color:var(--gray-text)" title="Montant total de la facture">Facture TTC: ${fmtMon(f.MontantTTC)}</span>
@@ -547,6 +549,18 @@ async function editInterv(id, options = {}) {
         ${canEdit()?`<button class="icon-btn delete" onclick="detacherFacture(${f.LiaisonId},${id})" title="Détacher cette intervention de la facture">${lk('trash')}</button>`:''}
       </div>
       ${f.AutresInterventions?`<div style="font-size:11px;color:var(--purple,#7c3aed);margin-top:3px">${lk('link')} Cette facture couvre aussi : ${escHtml(f.AutresInterventions)}</div>`:''}
+      ${canEdit() && !f.DateServiceFait ? `
+      <div id="sfPanneau_${escHtml(f.LiaisonId)}" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--gray-border);border-radius:8px;background:var(--card-bg)">
+        <div style="font-size:12px;margin-bottom:8px">${Number(f.NbTerminees)===Number(f.NbInterv)
+          ? `${lk('circle-check','ok')} Toutes les interventions de cette facture (${Number(f.NbInterv)}) sont terminées.`
+          : `${lk('triangle-exclamation-point','warn')} ${Number(f.NbInterv)-Number(f.NbTerminees)} intervention(s) sur ${Number(f.NbInterv)} ne sont pas terminées : indiquez un motif pour constater quand même.`}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
+          <div><label class="form-label" style="font-size:11px">Date</label><input type="date" class="form-control" id="sfDate_${escHtml(f.LiaisonId)}" value="${new Date().toISOString().slice(0,10)}"></div>
+          <div style="flex:1;min-width:180px"><label class="form-label" style="font-size:11px">Motif ${Number(f.NbTerminees)===Number(f.NbInterv)?'(facultatif)':'(obligatoire)'}</label><input class="form-control" id="sfMotif_${escHtml(f.LiaisonId)}"></div>
+          <button class="btn btn-primary btn-sm" onclick="constaterServiceFait(${Number(f.Id)},${Number(f.LiaisonId)})">Constater le service fait</button>
+        </div>
+        <div style="font-size:10px;color:var(--gray-text);margin-top:6px">${lk('lock')} Constaté dans Larka seulement : rien n'est envoyé à Chorus Pro.</div>
+      </div>` : ''}
       ${canEdit()?`
       <div id="editFacture_${escHtml(f.LiaisonId)}" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--gray-border);border-radius:8px;background:var(--card-bg)">
         <div style="font-size:11px;font-weight:600;color:var(--gray-text);margin-bottom:8px">${lk('pencil')} Modifier la facture <span style="font-weight:400">— les champs ci-dessous s'appliquent à toutes les interventions qu'elle couvre</span></div>
@@ -803,16 +817,16 @@ async function editInterv(id, options = {}) {
 
       <div class="form-grid" id="gridSuiviAdmin">
         <div class="form-group">
-          <label class="form-label">CHMA / CBDC</label>
-          <input class="form-control" id="f_typeBudget" value="${escHtml(inv.TypeBudget||'')}" placeholder="Ex: CHMA, CBDC, autre…">
+          <label class="form-label">CHMA / CBDC <span id="orig_TypeBudget">${_origineSuiviAdmin(inv, 'TypeBudget')}</span></label>
+          <input class="form-control" id="f_typeBudget" value="${escHtml(inv.TypeBudget||'')}" placeholder="Ex: CHMA, CBDC, autre…" oninput="_origineModifiee('TypeBudget', this.value)">
         </div>
         <div class="form-group">
           <label class="form-label">Date envoi mail</label>
           <input class="form-control" type="date" id="f_dateEnvoiMail" value="${escHtml(inv.DateEnvoiMail||'')}">
         </div>
         <div class="form-group">
-          <label class="form-label">Prix HT (€)</label>
-          <input class="form-control" type="number" step="0.01" min="0" id="f_montantHT" value="${inv.MontantHT!=null?inv.MontantHT:''}" placeholder="0.00">
+          <label class="form-label">Prix HT (€) <span id="orig_MontantHT">${_origineSuiviAdmin(inv, 'MontantHT')}</span></label>
+          <input class="form-control" type="number" step="0.01" min="0" id="f_montantHT" value="${inv.MontantHT!=null?inv.MontantHT:''}" placeholder="0.00" oninput="_origineModifiee('MontantHT', this.value)">
         </div>
       </div>
 
@@ -1050,9 +1064,27 @@ function toggleSuiviAdmin() {
 
 // Sélection d'une demande : aucun pré-remplissage automatique
 function importerDemande() {
-  // Les champs restent vides — le technicien les renseigne manuellement.
+  // FIX : la fonction était vide. « Créer une intervention depuis une demande »
+  // (fiche de la demande) et le choix d'une demande dans le formulaire ne
+  // reprenaient rien : description et lieu restaient à ressaisir, alors que la
+  // liste porte ces données (data-titre, data-desc, data-bat, data-bur) et que
+  // le formulaire affiche « Importé depuis la demande ». On ne remplit que les
+  // champs encore vides : rien de ce que l'utilisateur a tapé n'est écrasé.
+  const sel  = document.getElementById('f_demandeId');
   const info = document.getElementById('infoImport');
-  if (info) info.style.display = 'none';
+  const opt  = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+  if (!opt || !opt.value) { if (info) info.style.display = 'none'; return; }
+  const titre = opt.dataset.titre || '', desc = opt.dataset.desc || '';
+  const lieu  = [opt.dataset.bat || '', opt.dataset.bur ? 'Bureau ' + opt.dataset.bur : ''].filter(Boolean).join(' / ');
+  let repris = false;
+  const fDesc = document.getElementById('f_description');
+  if (fDesc && !fDesc.value.trim() && (titre || desc)) {
+    fDesc.value = titre && desc && !desc.startsWith(titre) ? titre + '\n' + desc : (desc || titre);
+    repris = true;
+  }
+  const fLieu = document.getElementById('f_lieu');
+  if (fLieu && !fLieu.value.trim() && lieu) { fLieu.value = lieu.slice(0, 120); repris = true; }
+  if (info) info.style.display = repris ? '' : 'none';
 }
 
 async function ajouterDevisLigne(intervId) {
@@ -1155,6 +1187,48 @@ async function lierIntervention(currentIntervId) {
 }
 
 // Affiche/masque le formulaire d'édition d'une ligne de facture.
+// ── Origine du suivi administratif : Chorus Pro ou saisie manuelle ──
+function _origineSuiviAdmin(inv, champ) {
+  let o = {};
+  try { o = JSON.parse(inv.OrigineSuiviAdmin || '{}') || {}; } catch (_) {}
+  const v = inv[champ];
+  const rempli = v !== null && v !== undefined && String(v).trim() !== '' && !(champ === 'MontantHT' && Number(v) === 0);
+  if (o[champ] && o[champ].source === 'chorus') {
+    return `<span class="badge badge-blue" style="font-size:10px;font-weight:600;margin-left:4px" title="Rempli automatiquement depuis la facture Chorus Pro ${escHtml(o[champ].ref || '')}${o[champ].le ? ' le ' + escHtml(o[champ].le) : ''}">${lk('receipt')} Chorus Pro${o[champ].ref ? ' · ' + escHtml(o[champ].ref) : ''}</span>`;
+  }
+  return rempli ? `<span class="badge badge-gray" style="font-size:10px;font-weight:500;margin-left:4px">${lk('pencil')} Saisie manuelle</span>` : '';
+}
+function _origineModifiee(champ, valeur) {
+  const el = document.getElementById('orig_' + champ);
+  if (!el) return;
+  el.innerHTML = String(valeur || '').trim() !== ''
+    ? `<span class="badge badge-gray" style="font-size:10px;font-weight:500;margin-left:4px" title="Enregistrez pour valider : l'origine Chorus Pro sera remplacée">${lk('pencil')} Saisie manuelle</span>` : '';
+}
+
+// ── Service fait d'une facture (déduit des interventions, constaté dans Larka) ──
+function _sfBadgeFacture(f) {
+  const nb = Number(f.NbInterv || 0), t = Number(f.NbTerminees || 0);
+  const clic = canEdit() && !f.DateServiceFait ? ` onclick="toggleServiceFait(${Number(f.LiaisonId)})" style="cursor:pointer;border:none"` : ' style="border:none"';
+  if (f.DateServiceFait) return `<span class="badge badge-teal" title="Service fait constaté par ${escHtml(f.ServiceFaitPar||'?')}${f.ServiceFaitMotif?' — '+escHtml(f.ServiceFaitMotif):''}">${lk('check')} SF ${escHtml(typeof fmtD === 'function' ? fmtD(f.DateServiceFait) : f.DateServiceFait)}</span>`;
+  if (nb && t === nb) return `<button class="badge badge-blue"${clic} title="Toutes les interventions de la facture sont terminées">SF à constater</button>`;
+  return `<button class="badge badge-orange"${clic} title="Interventions terminées / rattachées à la facture">SF : ${t}/${nb} interv.</button>`;
+}
+function toggleServiceFait(liaisonId) {
+  const el = document.getElementById('sfPanneau_' + liaisonId);
+  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+async function constaterServiceFait(factureId, liaisonId) {
+  const date = document.getElementById('sfDate_' + liaisonId)?.value || '';
+  const motif = (document.getElementById('sfMotif_' + liaisonId)?.value || '').trim();
+  try {
+    const r = await apiRequest('facture_service_fait&facture_id=' + Number(factureId), 'POST', { date, motif });
+    const b = document.getElementById('sfBadge_' + liaisonId);
+    if (b) b.innerHTML = _sfBadgeFacture({ DateServiceFait: r.date, ServiceFaitPar: r.par, ServiceFaitMotif: r.motif, LiaisonId: liaisonId });
+    const p = document.getElementById('sfPanneau_' + liaisonId); if (p) p.remove();
+    toast('Service fait constaté', 'success');
+  } catch (e) { toast(e.message || 'Erreur', 'error'); }
+}
+
 function toggleEditFacture(liaisonId) {
   const box = document.getElementById('editFacture_' + liaisonId);
   if (box) box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';

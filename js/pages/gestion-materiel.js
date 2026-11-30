@@ -212,7 +212,7 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Exercice</label>
-            <input class="form-control" id="f_exercice" value="${cp.Exercice || new Date().getFullYear()}">
+            <input class="form-control" id="f_exercice" value="${escHtml(cp.Exercice || new Date().getFullYear())}">
           </div>
           <div class="form-group">
             <label class="form-label">Bon de commande</label>
@@ -220,15 +220,15 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Date d\u2019achat</label>
-            <input class="form-control" type="date" id="f_dateAchat" value="${cp.DateAchat || ''}">
+            <input class="form-control" type="date" id="f_dateAchat" value="${escHtml(cp.DateAchat || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">Date mise en service</label>
-            <input class="form-control" type="date" id="f_dateMES" value="${cp.DateMiseEnService || ''}">
+            <input class="form-control" type="date" id="f_dateMES" value="${escHtml(cp.DateMiseEnService || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">Date bascule</label>
-            <input class="form-control" type="date" id="f_dateBascule" value="${cp.DateBascule || ''}">
+            <input class="form-control" type="date" id="f_dateBascule" value="${escHtml(cp.DateBascule || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">N\u00b0 Mandat</label>
@@ -236,19 +236,19 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Valeur d\u2019achat (\u20ac)</label>
-            <input class="form-control" type="number" id="f_valeurAchat" value="${cp.ValeurAchat || 0}">
+            <input class="form-control" type="number" id="f_valeurAchat" value="${escHtml(cp.ValeurAchat || 0)}">
           </div>
           <div class="form-group">
             <label class="form-label">Valeur v\u00e9nale (\u20ac)</label>
-            <input class="form-control" type="number" id="f_valeurVenale" value="${cp.ValeurVenale || 0}">
+            <input class="form-control" type="number" id="f_valeurVenale" value="${escHtml(cp.ValeurVenale || 0)}">
           </div>
           <div class="form-group">
             <label class="form-label">Dur\u00e9e amortissement (ans)</label>
-            <input class="form-control" type="number" id="f_dureeAmort" value="${cp.DureeAmortissement || 5}">
+            <input class="form-control" type="number" id="f_dureeAmort" value="${escHtml(cp.DureeAmortissement || 5)}">
           </div>
           <div class="form-group">
             <label class="form-label">Montant du march\u00e9 (\u20ac)</label>
-            <input class="form-control" type="number" id="f_montantMarche" value="${cp.MontantDuMarche || 0}">
+            <input class="form-control" type="number" id="f_montantMarche" value="${escHtml(cp.MontantDuMarche || 0)}">
           </div>
         </div>
       </div>
@@ -266,15 +266,15 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Date calcul d\u00e9pr\u00e9ciation</label>
-            <input class="form-control" type="date" id="f_dateCalcDep" value="${cp.DateCalculDepreciation || ''}">
+            <input class="form-control" type="date" id="f_dateCalcDep" value="${escHtml(cp.DateCalculDepreciation || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">User7</label>
-            <input class="form-control" id="f_user7" value="${cp.User7 || ''}">
+            <input class="form-control" id="f_user7" value="${escHtml(cp.User7 || '')}">
           </div>
           <div class="form-group span-2">
             <label class="form-label">Item</label>
-            <input class="form-control" id="f_item" value="${cp.Item || ''}">
+            <input class="form-control" id="f_item" value="${escHtml(cp.Item || '')}">
           </div>
         </div>
         <div class="section-label">Informatique</div>

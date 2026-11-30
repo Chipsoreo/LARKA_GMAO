@@ -69,6 +69,8 @@ class EnvFile {
             'microsoft_oauth.client_secret' => ['env' => 'GMAO_MICROSOFT_CLIENT_SECRET',  'secret' => true],
             'google_oauth.client_secret'    => ['env' => 'GMAO_GOOGLE_CLIENT_SECRET',     'secret' => true],
             'legifrance.client_secret'      => ['env' => 'GMAO_LEGIFRANCE_CLIENT_SECRET', 'secret' => true],
+            'chorus_pro.client_secret'      => ['env' => 'GMAO_CHORUS_CLIENT_SECRET',     'secret' => true],
+            'chorus_pro.technical_password' => ['env' => 'GMAO_CHORUS_TECHNICAL_PASSWORD','secret' => true],
             'smtp.password'                 => ['env' => 'GMAO_SMTP_PASSWORD',            'secret' => true],
             'push.vapid_private_pem'        => ['env' => 'GMAO_VAPID_PRIVATE_KEY',        'secret' => true],
             'assistant.api_key'             => ['env' => 'GMAO_ASSISTANT_API_KEY',        'secret' => true],

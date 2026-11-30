@@ -425,7 +425,7 @@ function _renderEtageList() {
   return _p.etages.sort((a,b) => a.Niveau - b.Niveau).map(et => {
     const active = _p.etage?.Id === et.Id;
     const niv = et.Niveau < 0 ? 'SS'+Math.abs(et.Niveau) : et.Niveau === 0 ? 'RDC' : 'N'+et.Niveau;
-    return `<div class="plan-etage-item ${active?'active':''}" onclick="_planSelectEtage(${et.Id})"><span class="plan-etage-niv">${niv}</span><span class="plan-etage-nom">${_escPlan(et.Nom)}</span>${ed?`<span class="plan-etage-actions"><button class="plan-icon-btn" onclick="event.stopPropagation();_planEditEtage(${et.Id})">${lk('pencil')}</button><button class="plan-icon-btn plan-icon-danger" onclick="event.stopPropagation();_planDeleteEtage(${et.Id},'${_escPlan(et.Nom)}')">${lk('trash')}</button></span>`:''}</div>`;
+    return `<div class="plan-etage-item ${active?'active':''}" onclick="_planSelectEtage(${et.Id})"><span class="plan-etage-niv">${niv}</span><span class="plan-etage-nom">${_escPlan(et.Nom)}</span>${ed?`<span class="plan-etage-actions"><button class="plan-icon-btn" onclick="event.stopPropagation();_planEditEtage(${et.Id})">${lk('pencil')}</button><button class="plan-icon-btn plan-icon-danger" onclick="event.stopPropagation();_planDeleteEtage(${+et.Id},${jsArg(et.Nom)})">${lk('trash')}</button></span>`:''}</div>`;
   }).join('');
 }
 
@@ -448,10 +448,10 @@ function _renderCalqueList() {
     items.forEach(c => {
       const count = _p.elements.filter(e => (e.Calque || 'Plan') === c).length;
       const hidden = !!_p.hiddenCalques[c], active = c === _p.activeCalque;
-      html += `<div class="plan-calque-item ${active?'active':''} ${hidden?'hidden':''}" onclick="_planSelectCalque('${_escPlan(c)}')">
-        <button class="plan-calque-eye" onclick="event.stopPropagation();_planToggleCalque('${_escPlan(c)}')">${hidden ? lk('eye-off') : lk('eye')}</button>
+      html += `<div class="plan-calque-item ${active?'active':''} ${hidden?'hidden':''}" onclick="_planSelectCalque(${jsArg(c)})">
+        <button class="plan-calque-eye" onclick="event.stopPropagation();_planToggleCalque(${jsArg(c)})">${hidden ? lk('eye-off') : lk('eye')}</button>
         <span class="plan-calque-nom">${_escPlan(c)}</span><span class="plan-calque-count">${count}</span>
-        ${ed&&c!=='Plan'?`<span class="plan-calque-actions"><button class="plan-icon-btn" onclick="event.stopPropagation();_planRenameCalque('${_escPlan(c)}')">${lk('pencil')}</button><button class="plan-icon-btn plan-icon-danger" onclick="event.stopPropagation();_planDeleteCalque('${_escPlan(c)}')">${lk('trash')}</button></span>`:''}
+        ${ed&&c!=='Plan'?`<span class="plan-calque-actions"><button class="plan-icon-btn" onclick="event.stopPropagation();_planRenameCalque(${jsArg(c)})">${lk('pencil')}</button><button class="plan-icon-btn plan-icon-danger" onclick="event.stopPropagation();_planDeleteCalque(${jsArg(c)})">${lk('trash')}</button></span>`:''}
       </div>`;
     });
     html += '</div>';

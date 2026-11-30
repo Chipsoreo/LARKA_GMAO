@@ -417,7 +417,7 @@ if ($action === 'reset_password' && $method === 'POST') {
 if ($action === 'change_password' && $method === 'POST') {
     $user = require_auth();
     // Rate limiting
-    check_rate_limit('chgpwd_' . (int)$user['Id'], 5, 600);
+    check_rate_limit(cle_debit_compte('chgpwd_', $user), 5, 600);
     $body = get_body();
     $oldPwd = $body['oldPassword'] ?? '';
     $newPwd = $body['newPassword'] ?? '';
@@ -477,7 +477,7 @@ if ($action === 'change_password' && $method === 'POST') {
 //  - Validation stricte : longueur max, regex sur tél, emails ignorés.
 if ($action === 'update_profile' && $method === 'POST') {
     $user = require_auth();
-    check_rate_limit('updprof_' . (int)$user['Id'], 20, 600);
+    check_rate_limit(cle_debit_compte('updprof_', $user), 20, 600);
     $body = get_body();
     $provider = strtolower($user['Provider'] ?? 'local');
     $isLocal  = ($provider === 'local' || $provider === '');
@@ -523,7 +523,12 @@ if ($action === 'update_profile' && $method === 'POST') {
             json_error("Le champ '$col' contient des caractères invalides.");
         }
         // OK — on ajoute à la mise à jour
-        $updates[] = "\"$col\" = :$col";
+        // FIX BUG (PostgreSQL) : la colonne était entre guillemets (« "Nom" »).
+        // Larka crée ses tables SANS guillemets : sous PostgreSQL les colonnes
+        // sont donc en minuscules, et « "Nom" » n'existe pas — la modification
+        // du profil échouait TOUJOURS (SQLSTATE 42703). $col vient de la liste
+        // blanche ci-dessus : aucun besoin de le citer.
+        $updates[] = "$col = :$col";
         $params[$col] = $val;
     }
 

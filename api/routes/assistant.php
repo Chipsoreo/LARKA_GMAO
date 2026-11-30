@@ -192,7 +192,7 @@ if ($action === 'import_biens_ia') {
     $user = require_auth();
     require_role($user, ['Admin', 'Gestionnaire']);
     if ($method !== 'POST') json_error('Méthode non supportée.', 405);
-    check_rate_limit('import_ia_' . ($user['Id'] ?? 0), 10, 300);
+    check_rate_limit(cle_debit_compte('import_ia_', $user), 10, 300);
     $b = get_body();
     $court = static fn($v, int $n) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$v)), 0, $n);
     $colonnes = [];
@@ -209,7 +209,8 @@ if ($action === 'import_biens_ia') {
     // Import d'interventions : même aide, autre vocabulaire (types, statuts,
     // priorités d'intervention au lieu des statuts et états d'un inventaire).
     $interventions = ($b['contexte'] ?? '') === 'interventions';
-    $clesValeurs = $interventions ? ['type', 'statut', 'priorite'] : ['Statut', 'Etat'];
+    $stock = ($b['contexte'] ?? '') === 'stock';
+    $clesValeurs = $interventions ? ['type', 'statut', 'priorite'] : ($stock ? ['categorie'] : ['Statut', 'Etat']);
     $valeursCibles = [];
     foreach ($clesValeurs as $k) {
         $valeursCibles[$k] = array_values(array_filter(array_map(fn($x) => $court($x, 40), (array)($b['valeurs'][$k]['cibles'] ?? [])), 'strlen'));
@@ -236,7 +237,9 @@ if ($action === 'import_biens_ia') {
     }
     $system = ($interventions
             ? "Tu prépares l'import d'un historique d'interventions de maintenance (préventif, curatif, contrôles réglementaires, dépannages) dans le logiciel de maintenance Larka.\n"
-            : "Tu prépares l'import d'un inventaire (mobilier, informatique, équipements techniques d'un bâtiment) dans le logiciel de maintenance Larka.\n")
+            : ($stock
+                ? "Tu prépares l'import d'un stock de pièces détachées et de consommables (références, désignations, quantités, seuils d'alerte, prix, emplacements, fournisseurs) dans le logiciel de maintenance Larka.\n"
+                : "Tu prépares l'import d'un inventaire (mobilier, informatique, équipements techniques d'un bâtiment) dans le logiciel de maintenance Larka.\n"))
         . "Pour chaque colonne du fichier, choisis le champ Larka qui lui correspond (par sa clé), d'après son libellé ET ses exemples, "
         . "ou ignore-la si aucun champ ne convient. Un champ ne sert qu'une fois. Ne devine pas : une colonne douteuse est ignorée.\n"
         . "confiance : 0 à 100. Pour les valeurs (" . implode(' / ', $clesValeurs) . "), associe chaque valeur du fichier à une valeur autorisée, seulement si le sens est clair.\n"
@@ -349,7 +352,7 @@ if ($action === 'assistant_warmup') {
     if (!in_array($f, AssistantLLM::LOCAL, true) || !(bool)_acfg('prechauffage', true)) {
         json_ok(['skipped' => 'non_local']);
     }
-    check_rate_limit('assistant_warmup_' . ($user['Id'] ?? 0), 10, 300);
+    check_rate_limit(cle_debit_compte('assistant_warmup_', $user), 10, 300);
     if (_assistantMode() === 'fiable' && !_assistantInterpretation()) json_ok(['skipped' => 'moteur_seul']);
     $ctx = _assistantSetup(true);
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
@@ -400,7 +403,7 @@ function _assistantSetup(bool $warmup = false): array {
     if (!$warmup) {
         if ($method !== 'POST') json_error('Méthode non supportée.', 405);
         if (!(bool)_acfg('actif', false)) json_error('L\'assistant IA est désactivé.', 403);
-        check_rate_limit('assistant_' . ($user['Id'] ?? 0), 20, 300);
+        check_rate_limit(cle_debit_compte('assistant_', $user), 20, 300);
     }
 
     $question = ''; $history = [];

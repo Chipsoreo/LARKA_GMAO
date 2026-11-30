@@ -447,7 +447,7 @@ function _renderRecherche() {
       <label class="form-label">${label}</label>
       <select class="form-control" id="rch_${id}">
         <option value="">— Tous —</option>
-        ${options.map(o => `<option value="${o}" ${f[id]===o?'selected':''}>${o}</option>`).join('')}
+        ${options.map(o => `<option value="${_esc_a(o)}" ${f[id]===o?'selected':''}>${_esc_a(o)}</option>`).join('')}
       </select>
     </div>`;
 
@@ -569,7 +569,7 @@ function _formDossier(d = {}) {
       <label class="form-label">${label}${req?'<span class="req"> *</span>':''}</label>
       <select class="form-control" id="${id}">
         <option value="">— Choisir —</option>
-        ${options.map(o => `<option value="${o}" ${(val||'')===(o)?'selected':''}>${o}</option>`).join('')}
+        ${options.map(o => `<option value="${_esc_a(o)}" ${(val||'')===(o)?'selected':''}>${_esc_a(o)}</option>`).join('')}
       </select>
     </div>`;
 
@@ -696,7 +696,7 @@ async function openFicheBoite(id) {
 
   const ligne = (label, val, bold=false) =>
     `<tr><td style="padding:5px 10px;font-size:12px;border:1px solid #ccc;white-space:nowrap;background:#f8faff;font-weight:600;width:220px">${label}</td>
-         <td style="padding:5px 10px;font-size:12px;border:1px solid #ccc;${bold?'font-weight:700':'color:#222'}">${val||'—'}</td></tr>`;
+         <td style="padding:5px 10px;font-size:12px;border:1px solid #ccc;${bold?'font-weight:700':'color:#222'}">${_esc_a(val||'—')}</td></tr>`;
 
   // Tableau feuille 2 — dossiers de la boîte
   const rowsDossiers = dossiers.length === 0
@@ -823,7 +823,7 @@ function _formBoite(b = {}) {
       <label class="form-label">${label}</label>
       <select class="form-control" id="${id}">
         <option value="">— Choisir —</option>
-        ${options.map(o => `<option value="${o}" ${(val||'')===(o)?'selected':''}>${o}</option>`).join('')}
+        ${options.map(o => `<option value="${_esc_a(o)}" ${(val||'')===(o)?'selected':''}>${_esc_a(o)}</option>`).join('')}
       </select>
     </div>`;
 
