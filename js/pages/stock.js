@@ -93,10 +93,10 @@ async function renderStock() {
         <div class="search-input-wrap" style="flex:1;max-width:480px">
           <span class="search-icon">${lk('search')}</span>
           <input class="search-input" type="text" placeholder="Rechercher dans le stock…"
-            value="${App.searchTerm||''}" oninput="App.handleSearch(this.value)" onkeydown="App.handleSearchKey(event)">
+            value="${App.searchTerm||''}" data-lk-input="${_lkN}App.handleSearch(this.value)" data-lk-keydown="${_lkN}App.handleSearchKey(event)">
         </div>
         ${FiltresEngine.renderButton('stock')}
-        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="(e=>{const[k,d]=e.target.value.split(':');App._sortKey=k||null;App._sortDir=d||'asc';App.renderCurrentPage()})(event)">
+        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}appliquerTriListe(this.value)">
           <option value="">↕ Trier par…</option>
           <option value="Reference:asc" ${App._sortKey==='Reference'?'selected':''}>Référence A→Z</option>
           <option value="Designation:asc" ${App._sortKey==='Designation'?'selected':''}>Désignation A→Z</option>
@@ -108,7 +108,7 @@ async function renderStock() {
           <option value="_valeur:desc" ${App._sortKey==="_valeur"?'selected':''}>Valeur stock ↓</option>
         </select>
 
-        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="App.setRowsPerPage(this.value)" title="Lignes par page">
+        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}App.setRowsPerPage(this.value)" title="Lignes par page">
           <option value="10"  ${perPage===10?'selected':''}>10</option>
           <option value="25"  ${perPage===25?'selected':''}>25</option>
           <option value="50"  ${perPage===50?'selected':''}>50</option>
@@ -117,9 +117,9 @@ async function renderStock() {
           <option value="all" ${perPage==='all'?'selected':''}>Tout</option>
         </select>
         <div style="flex:1"></div>
-        ${canEdit() ? `<button class="btn btn-ghost" onclick="ChampsPerso.ouvrirGestion('stock', renderStock)" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">${lk('folders')} Cases des fiches</button>
-        <button class="btn btn-ghost" onclick="openImportStock()" title="Importer des articles depuis un fichier Excel ou CSV">${lk('download')} Importer</button>
-        <button class="btn btn-primary" onclick="editStock(0)">+ Nouvel article</button>` : ''}
+        ${canEdit() ? `<button class="btn btn-ghost" data-lk-click="${_lkN}ouvrirChampsPerso('stock', 'renderStock')" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">${lk('folders')} Cases des fiches</button>
+        <button class="btn btn-ghost" data-lk-click="${_lkN}openImportStock()" title="Importer des articles depuis un fichier Excel ou CSV">${lk('download')} Importer</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}editStock(0)">+ Nouvel article</button>` : ''}
       </div>
       ${FiltresEngine.renderPanel('stock')}
     </div>`;
@@ -129,7 +129,7 @@ async function renderStock() {
       const fmtM = v => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v||0);
       html += `
       <div class="card" style="margin-bottom:16px">
-        <div class="card-header" style="cursor:pointer" onclick="document.getElementById('parcDetail').style.display=document.getElementById('parcDetail').style.display==='none'?'block':'none';this.querySelector('.parc-arrow').textContent=document.getElementById('parcDetail').style.display==='none'?'▶':'▼'">
+        <div class="card-header" style="cursor:pointer" data-lk-click="${_lkN}_stockParcBascule(this)">
           <div class="card-title">${lk('package')} Biens en stock — Vue consolidée</div>
           <span style="display:flex;align-items:center;gap:8px">
             <span style="font-size:12px;color:var(--gray-text)">${biensEnStock.length} biens en stock</span>
@@ -147,7 +147,7 @@ async function renderStock() {
               <td style="font-size:12px;color:var(--gray-text)">${escHtml(g.famille)}</td>
               <td style="text-align:center;font-weight:700;color:var(--blue)">${g.count}</td>
               <td style="text-align:right;font-size:12px">${fmtM(g.totalPrix)}</td>
-              <td><button class="btn btn-ghost btn-sm" style="font-size:11px" onclick="voirBiensEnStock(${jsArg(sf)})">${lk('eye')} Voir</button></td>
+              <td><button class="btn btn-ghost btn-sm" style="font-size:11px" data-lk-click="${_lkN}voirBiensEnStock(${jsArg(sf)})">${lk('eye')} Voir</button></td>
             </tr>
           `).join('')}
           </tbody></table></div>
@@ -195,8 +195,8 @@ async function renderStock() {
           <td style="font-size:12px;color:var(--gray-text)">${escHtml(s.Emplacement||'—')}</td>
           <td><span class="badge badge-${s.Source==='Contrat'?'teal':'blue'}">${escHtml(s.Source||'Achat')}</span></td>
           <td><div class="actions-col">
-            ${canEdit()?`<button class="icon-btn" onclick="editStock(${s.Id})" title="Modifier">${lk('pencil')}</button>`:''}
-            ${canDelete()?`<button class="icon-btn delete" onclick="deleteStock(${s.Id})" title="Supprimer">${lk('trash')}</button>`:''}
+            ${canEdit()?`<button class="icon-btn" data-lk-click="${_lkN}editStock(${s.Id})" title="Modifier">${lk('pencil')}</button>`:''}
+            ${canDelete()?`<button class="icon-btn delete" data-lk-click="${_lkN}deleteStock(${s.Id})" title="Supprimer">${lk('trash')}</button>`:''}
           </div></td>
         </tr>`;
       });
@@ -214,9 +214,9 @@ async function renderStock() {
       <span>${total} <span>${total>1?'articles':'article'}</span> — <span>Affichage</span> ${from}-${to} • <span>Valeur totale filtrée :</span> <strong style="color:var(--blue)">${fmtM(totalValeur)}</strong></span>
       ${totalPages>1 ? `
         <div style="display:flex;align-items:center;gap:8px">
-          <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="App.setPage(${page-1})">←</button>
+          <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}App.setPage(${page-1})">←</button>
           <span style="font-size:12px;color:var(--gray-text)">Page ${page} / ${totalPages}</span>
-          <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="App.setPage(${page+1})">→</button>
+          <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}App.setPage(${page+1})">→</button>
         </div>` : ''}
     </div>`;
 
@@ -307,7 +307,7 @@ async function editStock(id) {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Source</label>
-          <select class="form-control" id="f_source" onchange="toggleContratStock()">
+          <select class="form-control" id="f_source" data-lk-change="${_lkN}toggleContratStock()">
             <option value="Achat"   ${(s.Source||'Achat')==='Achat'  ?'selected':''}>Achat (budget propre)</option>
             <option value="Contrat" ${s.Source==='Contrat'?'selected':''}>Fourni par contrat</option>
           </select>
@@ -415,4 +415,13 @@ async function voirBiensEnStock(sousFamille) {
 
     openModal(`En stock — ${sousFamille}`, body, null, null, 'Fermer', '850px');
   } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _stockParcBascule(entete) {
+  const d = document.getElementById('parcDetail');
+  if (!d) return;
+  d.style.display = d.style.display === 'none' ? 'block' : 'none';
+  const f = entete.querySelector('.parc-arrow');
+  if (f) f.textContent = d.style.display === 'none' ? '▶' : '▼';
 }

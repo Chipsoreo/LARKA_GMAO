@@ -330,14 +330,14 @@ async function renderConfiguration() {
     </div>
 
     <div style="display:flex;border-bottom:2px solid var(--gray-border);background:var(--card-bg);padding:0 18px;margin-bottom:20px;overflow-x:auto">
-      <button class="cfg-tab ${_configTab==='listes'  ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('listes')">${lk('clipboard-list')} Listes</button>
-      <button class="cfg-tab ${_configTab==='comptes' ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('comptes')">${lk('users')} Comptes</button>
-      <button class="cfg-tab ${_configTab==='notes'   ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('notes')">${lk('megaphone')} Notes info</button>
-      <button class="cfg-tab ${_configTab==='notifications' ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('notifications')">${lk('bell')} Notifications</button>
-      <button class="cfg-tab ${_configTab==='inventaire' ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('inventaire')">${lk('package')} Inventaire</button>
-      <button class="cfg-tab ${_configTab==='plans' ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('plans')">${lk('map')} Plans</button>
-      <button class="cfg-tab ${_configTab==='urgences' ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('urgences')">${lk('siren')} Urgences</button>
-      <button class="cfg-tab ${_configTab==='serveur' ? 'cfg-tab-active' : ''}" onclick="switchConfigTab('serveur')" id="cfgTabServeur" style="display:none">${lk('monitor')} Serveur</button>
+      <button class="cfg-tab ${_configTab==='listes'  ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('listes')">${lk('clipboard-list')} Listes</button>
+      <button class="cfg-tab ${_configTab==='comptes' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('comptes')">${lk('users')} Comptes</button>
+      <button class="cfg-tab ${_configTab==='notes'   ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('notes')">${lk('megaphone')} Notes info</button>
+      <button class="cfg-tab ${_configTab==='notifications' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('notifications')">${lk('bell')} Notifications</button>
+      <button class="cfg-tab ${_configTab==='inventaire' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('inventaire')">${lk('package')} Inventaire</button>
+      <button class="cfg-tab ${_configTab==='plans' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('plans')">${lk('map')} Plans</button>
+      <button class="cfg-tab ${_configTab==='urgences' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('urgences')">${lk('siren')} Urgences</button>
+      <button class="cfg-tab ${_configTab==='serveur' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('serveur')" id="cfgTabServeur" style="display:none">${lk('monitor')} Serveur</button>
     </div>
 
     <div id="cfg-tab-body">
@@ -398,7 +398,7 @@ function _renderTabListes(listes, config) {
   let html = `<div style="display:flex;gap:0;border:1px solid var(--gray-border);border-radius:8px;overflow:hidden;margin-bottom:20px;flex-wrap:wrap">`;
   Object.entries(LISTES_TABS).forEach(([key, tab], i, arr) => {
     const active = _listesSubTab === key ? 'background:var(--blue);color:#fff' : 'background:var(--gray-bg);color:var(--gray-text);border-right:1px solid var(--gray-border)';
-    html += `<button style="flex:1;min-width:100px;padding:10px;text-align:center;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .15s;${active}" onclick="_listesSubTab='${key}';renderConfiguration()">${tab.label}</button>`;
+    html += `<button style="flex:1;min-width:100px;padding:10px;text-align:center;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .15s;${active}" data-lk-click="${_lkN}_listesSubTab=${jsArg(key)};renderConfiguration()">${tab.label}</button>`;
   });
   if (_catsModules.length) {
     const actif = _listesSubTab === 'modules'
@@ -406,7 +406,7 @@ function _renderTabListes(listes, config) {
       : 'background:var(--gray-bg);color:var(--gray-text)';
     html += `<button style="flex:1;min-width:100px;padding:10px;text-align:center;
       font-size:12px;font-weight:600;cursor:pointer;border:none;${actif}"
-      onclick="_listesSubTab='modules';renderConfiguration()">${lk('puzzle')} Modules</button>`;
+      data-lk-click="${_lkN}_listesSubTab='modules';renderConfiguration()">${lk('puzzle')} Modules</button>`;
   }
   html += `</div>`;
 
@@ -439,8 +439,8 @@ function _renderTabListes(listes, config) {
       <div class="card-header">
         <div class="card-title">${lk('clipboard-list')} ${label}</div>
         <div style="display:flex;gap:6px;align-items:center">
-          <button class="btn btn-ghost btn-sm" onclick="configurerCategorie(${jsArg(cat)},${jsArg(label)})" title="Configurer la liste">${lk('settings')}</button>
-          <button class="btn btn-primary btn-sm" onclick="ajouterValeur('${cat}')">+ Ajouter</button>
+          <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}configurerCategorie(${jsArg(cat)},${jsArg(label)})" title="Configurer la liste">${lk('settings')}</button>
+          <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}ajouterValeur(${jsArg(cat)})">+ Ajouter</button>
         </div>
       </div>
       <div style="padding:4px 16px;font-size:11px;color:var(--gray-text);display:flex;gap:12px;flex-wrap:wrap">
@@ -468,11 +468,11 @@ function _renderTabListes(listes, config) {
           ${isProtected ? `<span title="Valeur système — non modifiable" style="font-size:11px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px">${lk('lock')} système</span>` : ''}
           ${isInactive
             ? `<span class="badge badge-gray" style="font-size:10.5px">Désactivée</span>
-               <button class="icon-btn" onclick="(async()=>{try{await ListesApi.update(${item.Id},${valArg},${parseInt(item.Ordre,10)||0},1,${parseInt(item.Obligatoire,10)||0},${parseInt(item.SaisieLibre,10)||0});toast('Réactivée.','success');renderConfiguration();}catch(e){toast(e.message,'error');}})()" title="Réactiver">${lk('refresh-cw')}</button>`
+               <button class="icon-btn" data-lk-click="${_lkN}_listeReactiver(${item.Id},${valArg},${parseInt(item.Ordre,10)||0},${parseInt(item.Obligatoire,10)||0},${parseInt(item.SaisieLibre,10)||0})" title="Réactiver">${lk('refresh-cw')}</button>`
             : `<span class="badge badge-teal" style="font-size:10.5px">Active</span>`
           }
-          ${isProtected ? '' : `<button class="icon-btn" onclick="modifierValeur(${item.Id},${jsArg(cat)},${valArg},${parseInt(item.Ordre,10)||0},${parseInt(item.Actif,10)||0},${parseInt(item.Obligatoire,10)||0},${parseInt(item.SaisieLibre,10)||0})" title="Modifier">${lk('pencil')}</button>`}
-          ${!isProtected && !isInactive ? `<button class="icon-btn delete" onclick="desactiverValeur(${item.Id},${valArg})" title="Désactiver">${lk('pause')}</button>` : ''}
+          ${isProtected ? '' : `<button class="icon-btn" data-lk-click="${_lkN}modifierValeur(${item.Id},${jsArg(cat)},${valArg},${parseInt(item.Ordre,10)||0},${parseInt(item.Actif,10)||0},${parseInt(item.Obligatoire,10)||0},${parseInt(item.SaisieLibre,10)||0})" title="Modifier">${lk('pencil')}</button>`}
+          ${!isProtected && !isInactive ? `<button class="icon-btn delete" data-lk-click="${_lkN}desactiverValeur(${item.Id},${valArg})" title="Désactiver">${lk('pause')}</button>` : ''}
         </div>`;
       };
 
@@ -496,7 +496,7 @@ function _renderTabListes(listes, config) {
     <div class="card" style="margin-top:20px">
       <div class="card-header">
         <div class="card-title">${lk('circle-check', 'ok')} Champs obligatoires — formulaire ${LISTES_TABS[_listesSubTab]?.label||_listesSubTab}</div>
-        <button class="btn btn-primary btn-sm" onclick="_sauverChampsOblig()">${lk('save')} Enregistrer</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_sauverChampsOblig()">${lk('save')} Enregistrer</button>
       </div>
       <div style="padding:12px 16px;font-size:12px;color:var(--gray-text);border-bottom:1px solid var(--gray-border)">
         Cochez les champs que l'utilisateur devra obligatoirement renseigner dans le formulaire.
@@ -531,7 +531,7 @@ async function _loadNotes() {
     <div class="card">
       <div class="card-header">
         <div class="card-title">${lk('megaphone')} Notes d'information (banderole demandeur)</div>
-        <button class="btn btn-primary btn-sm" onclick="ajouterNote()">+ Ajouter une note</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}ajouterNote()">+ Ajouter une note</button>
       </div>
       <div style="padding:8px 0;font-size:13px;color:var(--gray-text);padding-left:20px">
         Ces messages apparaissent en haut de la page demandes pour les demandeurs, sous forme de banderole défilante.
@@ -547,8 +547,8 @@ async function _loadNotes() {
           <span style="flex:1;font-size:13px">${_escCfg(n.Message)}</span>
           <span class="badge ${n.Actif==1?'badge-teal':'badge-gray'}" style="font-size:10px">${n.Actif==1?'Active':'Inactive'}</span>
           <span style="font-size:11px;color:var(--gray-text)">${escHtml(n.CreePar||'')}</span>
-          <button class="icon-btn" onclick="modifierNote(${n.Id},${jsArg(n.Message)},${parseInt(n.Actif,10)||0})" title="Modifier">${lk('pencil')}</button>
-          <button class="icon-btn delete" onclick="supprimerNote(${n.Id})" title="Supprimer">${lk('trash')}</button>
+          <button class="icon-btn" data-lk-click="${_lkN}modifierNote(${n.Id},${jsArg(n.Message)},${parseInt(n.Actif,10)||0})" title="Modifier">${lk('pencil')}</button>
+          <button class="icon-btn delete" data-lk-click="${_lkN}supprimerNote(${n.Id})" title="Supprimer">${lk('trash')}</button>
         </div>`;
       });
     }
@@ -563,7 +563,7 @@ async function _loadNotes() {
         <label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px">Durée d'affichage par message (secondes)</label>
         <div style="display:flex;gap:8px;align-items:center">
           <input class="form-control" type="number" id="cfg_bandeau_speed" min="2" max="60" style="width:90px" value="">
-          <button class="btn btn-primary btn-sm" onclick="sauverConfigDemande('bandeau_vitesse','cfg_bandeau_speed')">${lk('save')}</button>
+          <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}sauverConfigDemande('bandeau_vitesse','cfg_bandeau_speed')">${lk('save')}</button>
         </div>
         <div style="font-size:11px;color:var(--gray-text);margin-top:4px">Par défaut : 8 secondes — Valeurs suggérées : 4 (rapide), 8 (normal), 15 (lent).</div>
       </div>
@@ -682,8 +682,8 @@ async function _loadServeurConfig() {
             Aucune modification en attente.
           </span>
           <div style="display:flex;gap:10px">
-            <button class="btn" onclick="_loadServeurConfig()">↩ Annuler</button>
-            <button class="btn btn-primary" onclick="_sauvegarderServeur()">${lk('save')} Enregistrer config.json</button>
+            <button class="btn" data-lk-click="${_lkN}_loadServeurConfig()">↩ Annuler</button>
+            <button class="btn btn-primary" data-lk-click="${_lkN}_sauvegarderServeur()">${lk('save')} Enregistrer config.json</button>
           </div>
         </div>`);
     }
@@ -993,8 +993,8 @@ async function _loadUploadLimits() {
         <span style="opacity:.85">${_escCfg(data.note)}</span>
       </div>
       <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn btn-secondary btn-sm" onclick="_loadUploadLimits()">↩ Recharger</button>
-        <button class="btn btn-primary btn-sm" onclick="_saveUploadLimits()">${lk('save')} Enregistrer .user.ini</button>
+        <button class="btn btn-secondary btn-sm" data-lk-click="${_lkN}_loadUploadLimits()">↩ Recharger</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_saveUploadLimits()">${lk('save')} Enregistrer .user.ini</button>
       </div>
     `;
   } catch(e) {
@@ -1303,9 +1303,9 @@ function _renderTabServeur(cfg) {
       </div>
 
       <div class="db-tabs" id="db-driver-tabs">
-        <button class="db-tab ${drv==='sqlite'?'active':''}"   onclick="_switchDbDriver('sqlite')">${lk('archive')} SQLite</button>
-        <button class="db-tab ${drv==='pgsql'?'active':''}"    onclick="_switchDbDriver('pgsql')">${lk('database')} PostgreSQL</button>
-        <button class="db-tab ${drv==='mariadb'?'active':''}"  onclick="_switchDbDriver('mariadb')">${lk('database')} MariaDB / MySQL</button>
+        <button class="db-tab ${drv==='sqlite'?'active':''}"   data-lk-click="${_lkN}_switchDbDriver('sqlite')">${lk('archive')} SQLite</button>
+        <button class="db-tab ${drv==='pgsql'?'active':''}"    data-lk-click="${_lkN}_switchDbDriver('pgsql')">${lk('database')} PostgreSQL</button>
+        <button class="db-tab ${drv==='mariadb'?'active':''}"  data-lk-click="${_lkN}_switchDbDriver('mariadb')">${lk('database')} MariaDB / MySQL</button>
       </div>
 
       <!-- === Panneau driver actuel : édition normale === -->
@@ -1344,7 +1344,7 @@ function _renderTabServeur(cfg) {
       <!-- MariaDB / MySQL -->
       <div id="db-panel-mariadb" style="display:${drv==='mariadb'?'block':'none'}">
         <div class="srv-alert srv-alert-info" style="margin-bottom:14px">
-          ${lk('info')} Compatible MariaDB 10.3+ et MySQL 8+. Requiert l'extension PHP <code>pdo_mysql</code>.
+          ${lk('info')} Compatible MariaDB 10.4.3+ et MySQL 8.0.13+. Requiert l'extension PHP <code>pdo_mysql</code>.
         </div>
         <div class="srv-grid">
           ${field('db_host_m','Hôte', db.host, 'Adresse IP ou nom d\'hôte du serveur MySQL/MariaDB.','127.0.0.1')}
@@ -1385,7 +1385,7 @@ function _renderTabServeur(cfg) {
           </div>
           <div class="mig-step-body">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              <button class="btn" id="mig-btn-test" onclick="_migUnifiedTest()">${lk('plug')} Tester la connexion</button>
+              <button class="btn" id="mig-btn-test" data-lk-click="${_lkN}_migUnifiedTest()">${lk('plug')} Tester la connexion</button>
               <span id="mig-test-result" style="font-size:12px;color:var(--gray-text)">Remplissez les champs ci-dessus puis testez.</span>
             </div>
             <div id="mig-test-detail" style="margin-top:10px"></div>
@@ -1425,7 +1425,7 @@ function _renderTabServeur(cfg) {
               ${lk('info')} La migration copie <strong>toutes vos données</strong> vers la nouvelle base,
               puis met à jour <code>config.json</code> automatiquement. En cas d'échec, rien n'est modifié.
             </div>
-            <button class="btn btn-primary" id="mig-btn-run" onclick="_migUnifiedRun()"
+            <button class="btn btn-primary" id="mig-btn-run" data-lk-click="${_lkN}_migUnifiedRun()"
               style="background:#1a7a3f;border-color:#1a7a3f">
               ${lk('rocket')} Lancer la migration
             </button>
@@ -1555,7 +1555,7 @@ function _renderTabServeur(cfg) {
         ${field('bk_keep','Sauvegardes conservées', bk.garder, 'Au-delà, les plus anciennes sont supprimées (base et fichiers ensemble).','30')}
         ${field('bk_dossier','Dossier', bk.dossier, 'Sous <code>data/</code> (un autre emplacement se règle par le Super Admin).','data/backups')}
       </div>
-      <div style="margin-top:12px"><button type="button" class="btn" onclick="_srvSauvegarderMaintenant(this)">${lk('save')} Sauvegarder maintenant</button></div>
+      <div style="margin-top:12px"><button type="button" class="btn" data-lk-click="${_lkN}_srvSauvegarderMaintenant(this)">${lk('save')} Sauvegarder maintenant</button></div>
     </div>
 
     <!-- ── Larka Connect (équipements raccordés) ─────────────────────────── -->
@@ -1696,8 +1696,8 @@ Connections</strong>.`)}</div>
           'Laisser activé. À ne désactiver que derrière un proxy interceptant le TLS.')}
       </div>
       <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-        <button class="btn" onclick="_testerCarbone()">${lk('plug')} Tester la connexion</button>
-        <button class="btn" onclick="_purgerCacheCarbone()">${lk('brush-cleaning')} Vider le cache</button>
+        <button class="btn" data-lk-click="${_lkN}_testerCarbone()">${lk('plug')} Tester la connexion</button>
+        <button class="btn" data-lk-click="${_lkN}_purgerCacheCarbone()">${lk('brush-cleaning')} Vider le cache</button>
         <span id="cb_test_result" style="font-size:12px;align-self:center"></span>
       </div>
       <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--gray-border)">
@@ -1712,9 +1712,9 @@ Connections</strong>.`)}</div>
         <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
           <input class="form-control" type="number" id="cb_sync_annee" min="2000" max="2100"
                  value="${new Date().getFullYear()}" style="width:110px;font-family:monospace">
-          <button class="btn" onclick="_figerMillesimeCarbone(false)">${lk('pin')} Figer depuis l’ADEME</button>
-          <button class="btn" onclick="_figerMillesimeCarbone(true)" style="color:#dc2626">${lk('recycle')} Refiger (écrase)</button>
-          <button class="btn" onclick="_ouvrirGrilleCarbone()">${lk('pencil')} Saisir / corriger la grille</button>
+          <button class="btn" data-lk-click="${_lkN}_figerMillesimeCarbone(false)">${lk('pin')} Figer depuis l’ADEME</button>
+          <button class="btn" data-lk-click="${_lkN}_figerMillesimeCarbone(true)" style="color:#dc2626">${lk('recycle')} Refiger (écrase)</button>
+          <button class="btn" data-lk-click="${_lkN}_ouvrirGrilleCarbone()">${lk('pencil')} Saisir / corriger la grille</button>
           <span id="cb_sync_result" style="font-size:12px"></span>
         </div>
         <div class="srv-alert srv-alert-info" style="margin-top:10px">
@@ -1904,7 +1904,7 @@ Connections</strong>.`)}</div>
           'Active ou désactive l\'assistant IA pour tous les utilisateurs.')}
         <div class="srv-field">
           <span class="srv-label">Fournisseur</span>
-          <select class="form-control" id="ai_fournisseur" onchange="_onAiFournisseurChange()">
+          <select class="form-control" id="ai_fournisseur" data-lk-change="${_lkN}_onAiFournisseurChange()">
             ${['anthropic','openai','mistral','gemini','copilot','ollama','lmstudio','local'].map(f =>
               '<option value="'+f+'" '+(((ai.fournisseur||'anthropic')===f)?'selected':'')+'>'+{anthropic:'Anthropic (Claude)',openai:'OpenAI (GPT)',mistral:'Mistral AI',gemini:'Google Gemini',copilot:'Microsoft Copilot (gratuit sur Windows)',ollama:'Ollama (local)',lmstudio:'LM Studio (local)',local:'Autre (OpenAI-compatible, ex. llama.cpp)'}[f]+'</option>'
             ).join('')}
@@ -1999,7 +1999,7 @@ Connections</strong>.`)}</div>
           <div class="srv-desc">Envoie un email de test à l'adresse indiquée pour vérifier la configuration.</div>
           <div style="display:flex;gap:8px;margin-top:6px">
             <input class="form-control" id="smtp_test_email" type="email" placeholder="votre@email.com" style="max-width:300px">
-            <button class="btn btn-primary btn-sm" onclick="testerSmtp()">${lk('mail')} Envoyer un test</button>
+            <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}testerSmtp()">${lk('mail')} Envoyer un test</button>
           </div>
           <div id="smtp_test_result" style="margin-top:6px;font-size:12px"></div>
         </div>
@@ -2069,19 +2069,19 @@ Connections</strong>.`)}</div>
       </div>
       <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center">
         <button class="btn btn-sm" style="background:var(--blue);color:white;border:none;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer"
-          onclick="_pushTestNotif('roles')" title="Simule une vraie demande : envoie aux rôles cochés ci-dessus">${lk('upload')} Tester (rôles configurés)</button>
+          data-lk-click="${_lkN}_pushTestNotif('roles')" title="Simule une vraie demande : envoie aux rôles cochés ci-dessus">${lk('upload')} Tester (rôles configurés)</button>
         <button class="btn btn-sm" style="background:var(--gray-bg);color:var(--text);border:1px solid var(--gray-border);border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer"
-          onclick="_pushTestNotif('me')" title="Envoie uniquement à vos appareils enregistrés">${lk('smartphone')} Tester (moi seul)</button>
+          data-lk-click="${_lkN}_pushTestNotif('me')" title="Envoie uniquement à vos appareils enregistrés">${lk('smartphone')} Tester (moi seul)</button>
         <button class="btn btn-sm" style="background:var(--gray-bg);color:var(--text);border:1px solid var(--gray-border);border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer"
-          onclick="_pushTestNotif('all')" title="Envoie à TOUS les abonnés">${lk('megaphone')} Tester (tous)</button>
+          data-lk-click="${_lkN}_pushTestNotif('all')" title="Envoie à TOUS les abonnés">${lk('megaphone')} Tester (tous)</button>
       </div>
       <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;align-items:center">
         <button class="btn btn-sm" style="background:var(--gray-bg);color:var(--text);border:1px solid var(--gray-border);border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer"
-          onclick="_pushDiagnose()">${lk('search')} Diagnostic VAPID</button>
+          data-lk-click="${_lkN}_pushDiagnose()">${lk('search')} Diagnostic VAPID</button>
         <button class="btn btn-sm" style="background:var(--gray-bg);color:var(--text);border:1px solid var(--gray-border);border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer"
-          onclick="_pushShowSubscriptions()">${lk('clipboard-list')} Voir les abonnements</button>
+          data-lk-click="${_lkN}_pushShowSubscriptions()">${lk('clipboard-list')} Voir les abonnements</button>
         <button class="btn btn-sm" style="background:#fff3cd;color:#856404;border:1px solid #ffc107;border-radius:8px;padding:7px 14px;font-size:12px;cursor:pointer"
-          onclick="if(confirm('Régénérer les clés VAPID supprimera TOUS les abonnements existants. Continuer ?')) _pushRegenVapid()">${lk('key-round')} Régénérer clés VAPID</button>
+          data-lk-click="${_lkN}Lk.siConfirme('Régénérer les clés VAPID supprimera TOUS les abonnements existants. Continuer ?', '_pushRegenVapid')">${lk('key-round')} Régénérer clés VAPID</button>
       </div>
       <div id="push_test_result" style="font-size:12px;margin-top:10px"></div>
       <div id="push_subs_list" style="margin-top:10px"></div>
@@ -2093,12 +2093,12 @@ Connections</strong>.`)}</div>
         <div id="srv-max-photos-wrap">
           ${field('srv_max_photos',(lk('camera') + ' Nombre max de photos par demande'),'',
             'Nombre maximum de photos qu\'un demandeur peut joindre à une demande. Mettre 0 pour désactiver.','4')}
-          <button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="sauverConfigDemande('max_photos_demande','srv_max_photos')">${lk('save')} Enregistrer</button>
+          <button class="btn btn-primary btn-sm" style="margin-top:6px" data-lk-click="${_lkN}sauverConfigDemande('max_photos_demande','srv_max_photos')">${lk('save')} Enregistrer</button>
         </div>
         <div id="srv-items-page-wrap">
           ${field('srv_items_page',(lk('file-text') + ' Nombre d\'éléments par page (demandeur)'),'',
             'Nombre de demandes affichées par page dans la vue demandeur.','25')}
-          <button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="sauverConfigDemande('items_par_page','srv_items_page')">${lk('save')} Enregistrer</button>
+          <button class="btn btn-primary btn-sm" style="margin-top:6px" data-lk-click="${_lkN}sauverConfigDemande('items_par_page','srv_items_page')">${lk('save')} Enregistrer</button>
         </div>
       </div>
     </div>
@@ -2133,7 +2133,7 @@ Connections</strong>.`)}</div>
         <strong>Resynchronisation des séquences PostgreSQL</strong> — Si vous obtenez une erreur "<code>duplicate key value violates unique constraint</code>" lors d'un ajout (par exemple : ajout d'une catégorie de liste), cela signifie que les compteurs d'auto-incrémentation sont désynchronisés. Cela arrive après un import de données depuis SQLite/MariaDB. Cliquez sur le bouton ci-dessous pour réparer.
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <button class="btn btn-primary btn-sm" onclick="_dbResyncSequences()" id="btnResyncSeq">${lk('wrench')} Resynchroniser les séquences</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_dbResyncSequences()" id="btnResyncSeq">${lk('wrench')} Resynchroniser les séquences</button>
         <span id="resyncSeqResult" style="font-size:12px"></span>
       </div>
     </div>
@@ -2141,17 +2141,7 @@ Connections</strong>.`)}</div>
 
   </div>
 
-  <script>
-  // Initialisation des toggle labels — appelé après injection HTML
-  (function() {
-    document.querySelectorAll('.srv-toggle input[type=checkbox]').forEach(cb => {
-      cb.addEventListener('change', function() {
-        const lbl = document.getElementById(this.id + '_lbl');
-        if (lbl) lbl.innerHTML = this.checked ? '${lk('circle-check', 'ok')} Activé' : '${lk('square')} Désactivé';
-      });
-    });
-  })();
-  </script>`;
+  `;   // (ancien <script> du gabarit retiré : jamais exécuté via innerHTML ; voir l'écouteur « change » plus haut)
 }
 
 /* ── Switcher driver DB (unifié config + migration) ── */
@@ -2430,7 +2420,7 @@ async function _migUnifiedRun() {
         <strong>Pas besoin d'enregistrer à nouveau.</strong>
       </div>
       <div style="margin-top:12px;text-align:center">
-        <button class="btn btn-primary" onclick="location.reload()" style="background:#1a7a3f;border-color:#1a7a3f;font-size:14px;padding:10px 28px">
+        <button class="btn btn-primary" data-lk-click="${_lkN}location.reload()" style="background:#1a7a3f;border-color:#1a7a3f;font-size:14px;padding:10px 28px">
           ${lk('refresh-cw')} Recharger la page (après redémarrage du serveur)
         </button>
       </div>`;
@@ -3034,7 +3024,7 @@ function _renderListesModules() {
             <code style="font-size:11px;color:var(--gray-text);margin-left:6px">${escHtml(cat)}</code>
           </div>
           <button class="btn btn-sm btn-secondary"
-            onclick="modifierListeModule(${jsArg(mod.identifiant)},${jsArg(cat)})">
+            data-lk-click="${_lkN}modifierListeModule(${jsArg(mod.identifiant)},${jsArg(cat)})">
             ${lk('settings')} Modifier</button>
         </div>
         <div style="font-size:11px;color:var(--gray-text);margin-bottom:8px;display:flex;gap:12px">
@@ -3279,7 +3269,7 @@ async function _renderTabNotifications() {
   const services = [...new Set(users.map(u => u.Service).filter(Boolean))].sort();
 
   const modeBtn = (id, icon, label) =>
-    `<button onclick="_cfgNotifSwitchMode('${id}')"
+    `<button data-lk-click="${_lkN}_cfgNotifSwitchMode(${jsArg(id)})"
       style="padding:7px 16px;border:1px solid ${_cfgNotifMode===id?'var(--blue)':'var(--gray-border)'};
       background:${_cfgNotifMode===id?'var(--blue)':'white'};
       color:${_cfgNotifMode===id?'white':'var(--text)'};border-radius:6px;cursor:pointer;
@@ -3345,10 +3335,10 @@ async function _renderTabNotifications() {
     <div id="cfgNotifPreview" style="margin-bottom:16px"></div>
 
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <button class="btn" onclick="_cfgNotifPreview()" style="padding:9px 22px;font-size:13px;background:var(--blue);color:white;border:none;border-radius:8px;cursor:pointer">
+      <button class="btn" data-lk-click="${_lkN}_cfgNotifPreview()" style="padding:9px 22px;font-size:13px;background:var(--blue);color:white;border:none;border-radius:8px;cursor:pointer">
         ${lk('eye')} Aperçu
       </button>
-      <button class="btn" onclick="_cfgNotifSend()" style="padding:9px 22px;font-size:13px;background:var(--green,#16a34a);color:white;border:none;border-radius:8px;cursor:pointer">
+      <button class="btn" data-lk-click="${_lkN}_cfgNotifSend()" style="padding:9px 22px;font-size:13px;background:var(--green,#16a34a);color:white;border:none;border-radius:8px;cursor:pointer">
         ${lk('upload')} Envoyer
       </button>
       <div id="cfgNotifSendResult" style="font-size:12px"></div>
@@ -3405,9 +3395,9 @@ function _cfgNotifRenderTargets(users, roles, services) {
       <div style="font-size:13px;color:var(--gray-text);margin-bottom:10px">Cochez les utilisateurs :</div>
       <div style="margin-bottom:10px;display:flex;gap:10px;align-items:center">
         <input class="form-control" id="cfgNotifSearch" placeholder="Rechercher..."
-          oninput="_cfgNotifFilterUsers()" style="max-width:300px;font-size:12px">
-        <button class="btn btn-sm" onclick="_cfgNotifSelectAll(true)" style="font-size:11px;padding:5px 10px">Tout cocher</button>
-        <button class="btn btn-sm" onclick="_cfgNotifSelectAll(false)" style="font-size:11px;padding:5px 10px">Tout décocher</button>
+          data-lk-input="${_lkN}_cfgNotifFilterUsers()" style="max-width:300px;font-size:12px">
+        <button class="btn btn-sm" data-lk-click="${_lkN}_cfgNotifSelectAll(true)" style="font-size:11px;padding:5px 10px">Tout cocher</button>
+        <button class="btn btn-sm" data-lk-click="${_lkN}_cfgNotifSelectAll(false)" style="font-size:11px;padding:5px 10px">Tout décocher</button>
       </div>
       <div id="cfgNotifUserList" style="max-height:300px;overflow:auto;border:1px solid var(--gray-border);border-radius:8px;padding:4px">
         ${_cfgNotifUserListHtml(users, '')}
@@ -3431,9 +3421,9 @@ function _cfgNotifUserListHtml(users, filter) {
     const initiales = ((u.Prenom?.[0]||'')+(u.Nom?.[0]||'')).toUpperCase()||'?';
     const nom = _escCfg(((u.Prenom||'')+' '+(u.Nom||'')).trim() || u.Login);
     return `<label style="display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--gray-border);font-size:13px"
-      onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+      data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
       <input type="checkbox" class="cfgNotif-user-cb" value="${u.Id}" ${checked}
-        onchange="_cfgNotifToggleUser(${u.Id},this.checked)" style="accent-color:var(--blue);flex-shrink:0">
+        data-lk-change="${_lkN}_cfgNotifToggleUser(${u.Id},this.checked)" style="accent-color:var(--blue);flex-shrink:0">
       <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--blue);color:white;font-size:9px;font-weight:700;flex-shrink:0">${initiales}</span>
       <span style="flex:1">${nom}</span>
       <span style="font-size:11px;color:var(--gray-text)">${_escCfg(u.Service||'')}</span>
@@ -3557,7 +3547,7 @@ function _renderTabInventaire(config) {
           <label class="srv-toggle" style="margin:0">
             <input type="checkbox" id="cfg_inventaire_agent" ${actif ? 'checked' : ''}
               ${App.currentUser?.Role !== 'Admin' && App.currentUser?.Role !== 'Gestionnaire' ? 'disabled' : ''}
-              onchange="_cfgSaveInventaireAgent(this.checked)">
+              data-lk-change="${_lkN}_cfgSaveInventaireAgent(this.checked)">
           </label>
         </div>
       </div>
@@ -3567,10 +3557,10 @@ function _renderTabInventaire(config) {
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
           <div style="font-size:14px;font-weight:700">${lk('clipboard-list')} Déclarations des agents</div>
           <div style="display:flex;gap:6px">
-            <button class="decl-filter-btn active" data-filter="en_attente" onclick="_declFilterClick(this)">${lk('hourglass')} En attente</button>
-            <button class="decl-filter-btn" data-filter="valide" onclick="_declFilterClick(this)">${lk('circle-check', 'ok')} Validées</button>
-            <button class="decl-filter-btn" data-filter="refuse" onclick="_declFilterClick(this)">${lk('circle-x', 'ko')} Refusées</button>
-            <button class="decl-filter-btn" data-filter="" onclick="_declFilterClick(this)">Toutes</button>
+            <button class="decl-filter-btn active" data-filter="en_attente" data-lk-click="${_lkN}_declFilterClick(this)">${lk('hourglass')} En attente</button>
+            <button class="decl-filter-btn" data-filter="valide" data-lk-click="${_lkN}_declFilterClick(this)">${lk('circle-check', 'ok')} Validées</button>
+            <button class="decl-filter-btn" data-filter="refuse" data-lk-click="${_lkN}_declFilterClick(this)">${lk('circle-x', 'ko')} Refusées</button>
+            <button class="decl-filter-btn" data-filter="" data-lk-click="${_lkN}_declFilterClick(this)">Toutes</button>
           </div>
         </div>
         <div id="cfg_declarations_list"><div style="text-align:center;padding:20px;color:var(--gray-text)">${lk('hourglass')} Chargement…</div></div>
@@ -3660,7 +3650,7 @@ function _renderTabPlans(config) {
           <label class="srv-toggle" style="margin:0">
             <input type="checkbox" id="cfg_plans_demandeur" ${plansActif ? 'checked' : ''}
               ${canManage ? '' : 'disabled'}
-              onchange="_cfgSavePlansDemandeur(this.checked)">
+              data-lk-change="${_lkN}_cfgSavePlansDemandeur(this.checked)">
           </label>
         </div>
       </div>
@@ -3694,7 +3684,7 @@ function _renderTabPlans(config) {
             Ajoutez ici vos usages internes (ex. « plage fixe » pour une récupération d'heures)
           </div>
         </div>
-        ${canManage ? `<div><button class="btn btn-primary btn-sm" onclick="_cfgSaveMotsPresence()">${lk('save')} Enregistrer les mots-clés</button></div>` : ''}
+        ${canManage ? `<div><button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cfgSaveMotsPresence()">${lk('save')} Enregistrer les mots-clés</button></div>` : ''}
       </div>
     </div>
   </div>`;
@@ -3780,7 +3770,7 @@ async function _loadUrgencesConfig() {
     slot.innerHTML = _renderTabUrgences();
     _urgSetupActionBar();
   } catch(e) {
-    slot.innerHTML = '<div style="padding:30px;text-align:center;color:#e74c3c">Erreur de chargement : ' + (e.message || 'inconnue') + '</div>';
+    slot.innerHTML = '<div style="padding:30px;text-align:center;color:#e74c3c">Erreur de chargement : ' + escHtml(e.message || 'inconnue') + '</div>';
   }
 }
 
@@ -3979,7 +3969,7 @@ function _renderTabUrgences() {
       <div class="urgc-vis-choices">
         <label class="urgc-vis-choice ${actif ? 'selected' : ''}">
           <input type="radio" name="urgc_visibilite" value="tous" ${actif ? 'checked' : ''}
-            ${editable ? '' : 'disabled'} onchange="_urgSetVisibiliteGlobale('tous')">
+            ${editable ? '' : 'disabled'} data-lk-change="${_lkN}_urgSetVisibiliteGlobale('tous')">
           <span class="urgc-vis-choice-txt">
             <span class="urgc-vis-choice-titre">${lk('users')} Tout le monde</span>
             <span class="urgc-vis-choice-desc">
@@ -3991,7 +3981,7 @@ function _renderTabUrgences() {
 
         <label class="urgc-vis-choice ${actif ? '' : 'selected'}">
           <input type="radio" name="urgc_visibilite" value="gestionnaires" ${actif ? '' : 'checked'}
-            ${editable ? '' : 'disabled'} onchange="_urgSetVisibiliteGlobale('gestionnaires')">
+            ${editable ? '' : 'disabled'} data-lk-change="${_lkN}_urgSetVisibiliteGlobale('gestionnaires')">
           <span class="urgc-vis-choice-txt">
             <span class="urgc-vis-choice-titre">${lk('lock')} Gestionnaires uniquement</span>
             <span class="urgc-vis-choice-desc">
@@ -4017,7 +4007,7 @@ function _renderTabUrgences() {
       </div>
 
       ${editable ? `
-        <button class="urgc-add-cat-btn" onclick="_urgAddCategorie()">
+        <button class="urgc-add-cat-btn" data-lk-click="${_lkN}_urgAddCategorie()">
           ${lk('plus')} Ajouter une catégorie personnalisée
         </button>
       ` : ''}
@@ -4043,8 +4033,8 @@ function _urgSetupActionBar() {
   if (!editable) { clearPageActionBar(); return; }
   setPageActionBar(`
     <span class="page-action-info">Les procédures d'urgence ne sont publiées qu'après enregistrement.</span>
-    <button class="btn btn-ghost" onclick="_loadUrgencesConfig()">↺ Annuler les modifications</button>
-    <button class="btn btn-primary" onclick="_urgSave()">${lk('save')} Enregistrer</button>
+    <button class="btn btn-ghost" data-lk-click="${_lkN}_loadUrgencesConfig()">↺ Annuler les modifications</button>
+    <button class="btn btn-primary" data-lk-click="${_lkN}_urgSave()">${lk('save')} Enregistrer</button>
   `);
 }
 
@@ -4099,25 +4089,25 @@ function _urgRenderCategorieEditor(cat, idx, editable) {
     <div class="urgc-cat ${masquee ? 'masquee' : ''}" data-cat-idx="${idx}">
       <div class="urgc-cat-head">
         <button type="button" class="urgc-cat-icone" title="Changer l'icône (Lucide ou emoji)" aria-label="Icône : ${_urgEscapeAttr(_urgLibelleIcone(cat.icon))}" ${disabled}
-          onclick="_urgChoisirIcone(${idx}, this)">${lkValeur(cat.icon, 'circle-question-mark')}</button>
+          data-lk-click="${_lkN}_urgChoisirIcone(${idx}, this)">${lkValeur(cat.icon, 'circle-question-mark')}</button>
         <input type="hidden" class="urgc-cat-icon-input" value="${_urgEscapeAttr(cat.icon || '')}">
         <div class="urgc-cat-fields">
           <input type="text" class="urgc-cat-titre"
             value="${_urgEscapeAttr(cat.titre || '')}"
             placeholder="Titre (ex: Incendie / fumée)"
-            oninput="_urgUpdateCat(${idx}, 'titre', this.value)" ${disabled}>
+            data-lk-input="${_lkN}_urgUpdateCat(${idx}, 'titre', this.value)" ${disabled}>
           <input type="text" class="urgc-cat-desc"
             value="${_urgEscapeAttr(cat.description || '')}"
             placeholder="Description courte (visible par les utilisateurs)"
-            oninput="_urgUpdateCat(${idx}, 'description', this.value)" ${disabled}>
+            data-lk-input="${_lkN}_urgUpdateCat(${idx}, 'description', this.value)" ${disabled}>
         </div>
         ${editable ? `
           <div class="urgc-cat-actions">
-            <button class="urgc-mini-btn" onclick="_urgToggleMasquee(${idx})"
+            <button class="urgc-mini-btn" data-lk-click="${_lkN}_urgToggleMasquee(${idx})"
               title="${masquee ? 'Rendre visible' : 'Masquer cette catégorie'}">
               ${masquee ? lk('eye') : lk('ban', 'ko')}
             </button>
-            <button class="urgc-mini-btn danger" onclick="_urgDeleteCategorie(${idx})"
+            <button class="urgc-mini-btn danger" data-lk-click="${_lkN}_urgDeleteCategorie(${idx})"
               title="Supprimer cette catégorie">${lk('trash')}</button>
           </div>
         ` : ''}
@@ -4126,7 +4116,7 @@ function _urgRenderCategorieEditor(cat, idx, editable) {
       <!-- Visibilité de CETTE catégorie -->
       <div class="urgc-cat-vis">
         <span class="urgc-cat-vis-label">Visible par</span>
-        <select onchange="_urgUpdateCat(${idx}, 'visibilite', this.value); _urgRerenderList()" ${disabled}>
+        <select data-lk-change="${_lkN}_urgUpdateCat(${idx}, 'visibilite', this.value); _urgRerenderList()" ${disabled}>
           <option value="tous"          ${visibilite === 'tous' ? 'selected' : ''}>Tout le monde</option>
           <option value="gestionnaires" ${visibilite === 'gestionnaires' ? 'selected' : ''}>Gestionnaires uniquement</option>
         </select>
@@ -4140,7 +4130,7 @@ function _urgRenderCategorieEditor(cat, idx, editable) {
         <div class="urgc-bloc-titre"><span>${lk('clipboard-list')}</span> Procédure à suivre</div>
         <textarea class="urgc-procedure" rows="5" ${disabled}
           placeholder="Décrivez les gestes à faire, une étape par ligne. Exemple :&#10;1. Déclencher l'alarme la plus proche&#10;2. Évacuer par la sortie la plus proche, sans emprunter l'ascenseur&#10;3. Rejoindre le point de rassemblement (parking nord)&#10;4. Ne jamais retourner dans le bâtiment"
-          oninput="_urgUpdateCat(${idx}, 'procedure', this.value)">${_urgEscapeAttr(cat.procedure || '')}</textarea>
+          data-lk-input="${_lkN}_urgUpdateCat(${idx}, 'procedure', this.value)">${_urgEscapeAttr(cat.procedure || '')}</textarea>
         <div class="urgc-hint">
           Une ligne = une étape. Les lignes commençant par un chiffre ou un tiret sont
           automatiquement mises en forme en liste numérotée pour les utilisateurs.
@@ -4152,10 +4142,10 @@ function _urgRenderCategorieEditor(cat, idx, editable) {
         <div class="urgc-bloc-titre"><span>${lk('image')}</span> Photos et vidéos</div>
         ${editable ? `
           <div class="urgc-media-actions">
-            <button type="button" class="urgc-media-btn" onclick="_urgPickMedia(${idx}, 'photo')">
+            <button type="button" class="urgc-media-btn" data-lk-click="${_lkN}_urgPickMedia(${idx}, 'photo')">
               ${lk('camera')} Ajouter des photos
             </button>
-            <button type="button" class="urgc-media-btn" onclick="_urgPickMedia(${idx}, 'video')">
+            <button type="button" class="urgc-media-btn" data-lk-click="${_lkN}_urgPickMedia(${idx}, 'video')">
               ${lk('clapperboard')} Ajouter des vidéos
             </button>
           </div>
@@ -4174,7 +4164,7 @@ function _urgRenderCategorieEditor(cat, idx, editable) {
       </div>
 
       ${editable ? `
-        <button class="urgc-add-contact-btn" onclick="_urgAddContact(${idx})">
+        <button class="urgc-add-contact-btn" data-lk-click="${_lkN}_urgAddContact(${idx})">
           ${lk('plus')} Ajouter un contact
         </button>
       ` : ''}
@@ -4204,12 +4194,12 @@ function _urgRenderMediaEditor(catIdx, mediaIdx, m, editable) {
       ${apercu}
       ${editable ? `
         <button type="button" class="urgc-media-del"
-          onclick="_urgDeleteMedia(${catIdx}, ${mediaIdx})"
+          data-lk-click="${_lkN}_urgDeleteMedia(${catIdx}, ${mediaIdx})"
           title="Supprimer ce média">${lk('trash')}</button>
       ` : ''}
       <input type="text" class="urgc-media-legende" placeholder="Légende (optionnelle)"
         value="${_urgEscapeAttr(m.legende || '')}"
-        oninput="_urgUpdateMedia(${catIdx}, ${mediaIdx}, 'legende', this.value)" ${disabled}>
+        data-lk-input="${_lkN}_urgUpdateMedia(${catIdx}, ${mediaIdx}, 'legende', this.value)" ${disabled}>
     </div>
   `;
 }
@@ -4220,23 +4210,23 @@ function _urgRenderContactEditor(catIdx, contactIdx, c, editable) {
     <div class="urgc-contact" data-contact-idx="${contactIdx}">
       <input type="text" placeholder="Nom"
         value="${_urgEscapeAttr(c.nom || '')}"
-        oninput="_urgUpdateContact(${catIdx}, ${contactIdx}, 'nom', this.value)" ${disabled}>
+        data-lk-input="${_lkN}_urgUpdateContact(${catIdx}, ${contactIdx}, 'nom', this.value)" ${disabled}>
       <input type="text" placeholder="Fonction"
         value="${_urgEscapeAttr(c.role || '')}"
-        oninput="_urgUpdateContact(${catIdx}, ${contactIdx}, 'role', this.value)" ${disabled}>
+        data-lk-input="${_lkN}_urgUpdateContact(${catIdx}, ${contactIdx}, 'role', this.value)" ${disabled}>
       <input type="tel" placeholder="Téléphone"
         value="${_urgEscapeAttr(c.tel || '')}"
-        oninput="_urgUpdateContact(${catIdx}, ${contactIdx}, 'tel', this.value)" ${disabled}>
+        data-lk-input="${_lkN}_urgUpdateContact(${catIdx}, ${contactIdx}, 'tel', this.value)" ${disabled}>
       <input type="email" placeholder="email@exemple.fr"
         value="${_urgEscapeAttr(c.mail || '')}"
-        oninput="_urgUpdateContact(${catIdx}, ${contactIdx}, 'mail', this.value)" ${disabled}>
+        data-lk-input="${_lkN}_urgUpdateContact(${catIdx}, ${contactIdx}, 'mail', this.value)" ${disabled}>
       ${editable ? `
-        <button class="urgc-mini-btn danger" onclick="_urgDeleteContact(${catIdx}, ${contactIdx})"
+        <button class="urgc-mini-btn danger" data-lk-click="${_lkN}_urgDeleteContact(${catIdx}, ${contactIdx})"
           title="Supprimer ce contact">${lk('trash')}</button>
       ` : '<span></span>'}
       <input type="text" class="urgc-contact-note" placeholder="Note (optionnelle, ex: jours/heures de disponibilité)"
         value="${_urgEscapeAttr(c.note || '')}"
-        oninput="_urgUpdateContact(${catIdx}, ${contactIdx}, 'note', this.value)" ${disabled}>
+        data-lk-input="${_lkN}_urgUpdateContact(${catIdx}, ${contactIdx}, 'note', this.value)" ${disabled}>
     </div>
   `;
 }
@@ -4654,8 +4644,8 @@ function _renderDeclarationsList(container, decls) {
 
       ${d.Statut === 'en_attente' ? `
         <div class="decl-actions">
-          <button class="decl-btn-ok" onclick="_declValider(${d.Id})">${lk('circle-check', 'ok')} Valider</button>
-          <button class="decl-btn-no" onclick="_declRefuser(${d.Id})">${lk('circle-x', 'ko')} Refuser</button>
+          <button class="decl-btn-ok" data-lk-click="${_lkN}_declValider(${d.Id})">${lk('circle-check', 'ok')} Valider</button>
+          <button class="decl-btn-no" data-lk-click="${_lkN}_declRefuser(${d.Id})">${lk('circle-x', 'ko')} Refuser</button>
         </div>
       ` : `
         <div style="margin-top:8px;font-size:11px;color:var(--gray-text)">
@@ -4815,7 +4805,7 @@ async function _loadComptesTab() {
 
     // (Chacun relie ses appareils depuis « Mon profil » ; ici, la liste de tous, pour délier.)
     slot.innerHTML = (canManage && typeof ouvrirAppareilsEtablissement === 'function'
-      ? '<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn btn-ghost" id="btnAppareilsMobilesCfg" onclick="ouvrirAppareilsEtablissement()" title="Appareils mobiles reliés à ce serveur : voir, délier">' + lk('smartphone') + ' Appareils mobiles</button></div>'
+      ? ('<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn btn-ghost" id="btnAppareilsMobilesCfg" data-lk-click="' + _lkN + 'ouvrirAppareilsEtablissement()" title="Appareils mobiles reliés à ce serveur : voir, délier">') + lk('smartphone') + ' Appareils mobiles</button></div>'
       : '') + '<div id="cfg_comptes_table"></div>';
 
     renderTable({
@@ -4883,7 +4873,7 @@ async function _dbResyncSequences() {
     result.innerHTML = html;
     if (typeof toast === 'function') toast(data.message || 'Resync terminé', 'success');
   } catch(e) {
-    result.innerHTML = ('<span style="color:#e74c3c">' + lk('circle-x', 'ko') + ' ') + (e.message || 'Erreur') + '</span>';
+    result.innerHTML = ('<span style="color:#e74c3c">' + lk('circle-x', 'ko') + ' ') + escHtml(e.message || 'Erreur') + '</span>';
     if (typeof toast === 'function') toast(e.message, 'error');
   } finally {
     btn.disabled = false;
@@ -4981,7 +4971,7 @@ async function _ouvrirGrilleCarbone() {
       ${['co2Acv','co2HorsConstr','co2Combustion','co2Seul'].map(champ => `
         <td style="padding:2px 4px">
           <input type="number" step="0.00001" min="0" data-i="${i}" data-champ="${champ}"
-                 value="${l[champ] !== null && l[champ] !== undefined ? l[champ] : ''}"
+                 value="${l[champ] !== null && l[champ] !== undefined ? escHtml(l[champ]) : ''}"
                  class="form-control" style="width:100px;font-family:monospace;font-size:12px;padding:3px 6px">
         </td>`).join('')}
     </tr>`).join('');
@@ -4995,7 +4985,7 @@ async function _ouvrirGrilleCarbone() {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <label class="btn" style="cursor:pointer;margin:0">
           ${lk('file-text')} Importer un CSV
-          <input type="file" accept=".csv,text/csv" style="display:none" onchange="_importerCsvCarbone(this)">
+          <input type="file" accept=".csv,text/csv" style="display:none" data-lk-change="${_lkN}_importerCsvCarbone(this)">
         </label>
         <span style="font-size:11px;color:var(--gray-text)">
           Colonnes : id, co2Acv, co2HorsConstr, co2Combustion, co2Seul
@@ -5128,4 +5118,13 @@ async function _chargerMillesimesEnergie() {
   } catch (e) {
     el.textContent = 'Inventaire indisponible : ' + e.message;
   }
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+async function _listeReactiver(id, valeur, ordre, obligatoire, saisieLibre) {
+  try {
+    await ListesApi.update(id, valeur, ordre, 1, obligatoire, saisieLibre);
+    toast('Réactivée.', 'success');
+    renderConfiguration();
+  } catch (e) { toast(e.message, 'error'); }
 }

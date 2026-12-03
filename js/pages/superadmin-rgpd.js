@@ -93,9 +93,9 @@ function _rgListe() {
         <div style="margin-top:2px">${coord}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-primary" onclick="_rgEditer('org', '${cle}')">${lk('pencil')} Personnaliser</button>
-        <button class="btn btn-sm" onclick="_rgApercuOrg('${cle}')">${lk('eye')} Aperçu</button>
-        ${o.personnalisee || o.mise_a_jour ? `<button class="btn btn-sm" onclick="_rgReinitialiser('org', '${cle}')" title="Effacer la personnalisation et les coordonnées">↺ Modèle commun</button>` : ''}
+        <button class="btn btn-sm btn-primary" data-lk-click="${_lkN}_rgEditer('org', ${jsArg(o.cle)})">${lk('pencil')} Personnaliser</button>
+        <button class="btn btn-sm" data-lk-click="${_lkN}_rgApercuOrg(${jsArg(o.cle)})">${lk('eye')} Aperçu</button>
+        ${o.personnalisee || o.mise_a_jour ? `<button class="btn btn-sm" data-lk-click="${_lkN}_rgReinitialiser('org', ${jsArg(o.cle)})" title="Effacer la personnalisation et les coordonnées">↺ Modèle commun</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -105,7 +105,7 @@ function _rgListe() {
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
         <h2 style="margin:0;font-size:20px;color:var(--navy)">${lk('shield')} Conformité RGPD</h2>
         <div style="flex:1"></div>
-        <button class="btn" onclick="_rgApercuCommun()">${lk('eye')} Politique commune</button>
+        <button class="btn" data-lk-click="${_lkN}_rgApercuCommun()">${lk('eye')} Politique commune</button>
       </div>
       <p style="font-size:13px;color:var(--text-mid);line-height:1.55;margin:0 0 12px">
         La politique de protection des données est <strong>commune</strong> à toutes les organisations : le modèle Larka
@@ -138,8 +138,8 @@ function _rgListe() {
             : 'Le modèle Larka tel quel. Les retouches faites ici valent pour toutes les organisations (sans mention « personnalisé »).'}
         </div>
         <div style="display:flex;gap:6px">
-          <button class="btn btn-sm" onclick="_rgEditer('modele', '')">${lk('pencil')} Modifier le modèle commun</button>
-          ${communRetouche ? `<button class="btn btn-sm" onclick="_rgReinitialiser('modele', '')">↺ Modèle Larka</button>` : ''}
+          <button class="btn btn-sm" data-lk-click="${_lkN}_rgEditer('modele', '')">${lk('pencil')} Modifier le modèle commun</button>
+          ${communRetouche ? `<button class="btn btn-sm" data-lk-click="${_lkN}_rgReinitialiser('modele', '')">↺ Modèle Larka</button>` : ''}
         </div>
       </div>` : ''}
     </div>`;
@@ -182,7 +182,7 @@ async function _rgEditer(portee, cle) {
     const coche = !!o;
     return `<div class="rg-sec" data-rg-sec="${_rgEsc(id)}" style="border:1px solid var(--gray-border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--gray-bg)">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-        <input type="checkbox" class="rg-perso" ${coche ? 'checked' : ''} onchange="_rgBascule(this)">
+        <input type="checkbox" class="rg-perso" ${coche ? 'checked' : ''} data-lk-change="${_lkN}_rgBascule(this)">
         <strong style="color:var(--navy)">${_rgEsc(s.titre)}</strong>
         <span style="font-size:12px;color:var(--gray-text)">— ${portee === 'org' ? 'réécrire pour cette organisation' : 'retoucher pour toutes'}</span>
       </label>
@@ -197,11 +197,11 @@ async function _rgEditer(portee, cle) {
   main.innerHTML = `
     <div style="max-width:1000px;background:var(--card-bg);border:1px solid var(--gray-border);border-radius:14px;padding:18px 20px" id="rgEditeur" data-portee="${_rgEsc(portee)}" data-cle="${_rgEsc(cle)}">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <button class="btn btn-sm" onclick="_rgListe()">← Retour</button>
+        <button class="btn btn-sm" data-lk-click="${_lkN}_rgListe()">← Retour</button>
         <h2 style="margin:0;font-size:18px;color:var(--navy)">${lk('shield')} ${portee === 'org' ? 'Personnaliser — ' + _rgEsc(nom) : 'Modèle commun'}</h2>
         <div style="flex:1"></div>
-        <button class="btn btn-sm" onclick="_rgApercuBrouillon()">${lk('eye')} Aperçu</button>
-        <button class="btn btn-sm btn-primary" onclick="_rgEnregistrer(this)">${lk('save')} Enregistrer</button>
+        <button class="btn btn-sm" data-lk-click="${_lkN}_rgApercuBrouillon()">${lk('eye')} Aperçu</button>
+        <button class="btn btn-sm btn-primary" data-lk-click="${_lkN}_rgEnregistrer(this)">${lk('save')} Enregistrer</button>
       </div>
       <div style="font-size:12.5px;line-height:1.5;padding:10px 12px;border-radius:8px;margin-bottom:14px;${portee === 'org'
         ? ('background:var(--chip-warn-bg);color:var(--chip-warn-fg)">' + lk('pencil') + ' Les sections réécrites ou ajoutées ici seront signalées aux utilisateurs : « Personnalisé par l\'entreprise », avec la date. Les coordonnées seules ne comptent pas comme une personnalisation.')
@@ -218,11 +218,11 @@ async function _rgEditer(portee, cle) {
       ${sections}
       <h3 style="font-size:14px;margin:14px 0 8px;color:var(--navy)">Sections ajoutées</h3>
       <div id="rgAjouts"></div>
-      <button class="btn btn-sm" id="rgAjouter" onclick="_rgAjout()">＋ Ajouter une section</button>
+      <button class="btn btn-sm" id="rgAjouter" data-lk-click="${_lkN}_rgAjout()">＋ Ajouter une section</button>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin:18px 0 30px">
-        <button class="btn" onclick="_rgListe()">Annuler</button>
-        <button class="btn" onclick="_rgApercuBrouillon()">${lk('eye')} Aperçu</button>
-        <button class="btn btn-primary" onclick="_rgEnregistrer(this)">${lk('save')} Enregistrer</button>
+        <button class="btn" data-lk-click="${_lkN}_rgListe()">Annuler</button>
+        <button class="btn" data-lk-click="${_lkN}_rgApercuBrouillon()">${lk('eye')} Aperçu</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}_rgEnregistrer(this)">${lk('save')} Enregistrer</button>
       </div>
     </div>`;
   (perso.ajouts || []).forEach(a => _rgAjout(a));

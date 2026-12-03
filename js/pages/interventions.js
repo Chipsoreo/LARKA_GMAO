@@ -211,10 +211,10 @@ async function renderInterventions() {
         <div class="search-input-wrap" style="flex:1;max-width:480px">
           <span class="search-icon">${lk('search')}</span>
           <input class="search-input" type="text" placeholder="Rechercher (n°, type, CBDC, description…)"
-            value="${App.searchTerm||''}" oninput="liveSearchInterv(this.value)">
+            value="${App.searchTerm||''}" data-lk-input="${_lkN}liveSearchInterv(this.value)">
         </div>
         ${FiltresEngine.renderButton('interventions')}
-        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="(e=>{const[k,d]=e.target.value.split(':');App._sortKey=k||null;App._sortDir=d||'asc';App.renderCurrentPage()})(event)">
+        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}appliquerTriListe(this.value)">
           <option value="">↕ Trier par…</option>
           <option value="Numero:asc" ${App._sortKey==='Numero'&&App._sortDir==='asc'?'selected':''}>N° croissant</option>
           <option value="Numero:desc" ${App._sortKey==='Numero'&&App._sortDir==='desc'?'selected':''}>N° décroissant</option>
@@ -225,7 +225,7 @@ async function renderInterventions() {
           <option value="DateRealisation:asc" ${App._sortKey==='DateRealisation'&&App._sortDir==='asc'?'selected':''}>Date (ancien)</option>
         </select>
 
-        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="App.setRowsPerPage(this.value)" title="Lignes par page">
+        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}App.setRowsPerPage(this.value)" title="Lignes par page">
           <option value="10"  ${perPage===10?'selected':''}>10</option>
           <option value="25"  ${perPage===25?'selected':''}>25</option>
           <option value="50"  ${perPage===50?'selected':''}>50</option>
@@ -234,10 +234,10 @@ async function renderInterventions() {
           <option value="all" ${perPage==='all'?'selected':''}>Tout</option>
         </select>
         <div style="flex:1"></div>
-        <button class="btn btn-ghost" onclick="ouvrirAffichageInterventions()" title="Fond coloré selon l'état, délai demande → réalisation">${lk('palette')} Options d'affichage</button>
-        ${canEdit() ? `<button class="btn btn-ghost" onclick="ChampsPerso.ouvrirGestion('interventions', renderInterventions)" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">${lk('folders')} Cases des fiches</button>
-        <button class="btn btn-ghost" onclick="openImportInterventions('interventions')" title="Importer des interventions depuis un fichier Excel ou CSV">${lk('download')} Importer</button>
-        <button class="btn btn-primary" onclick="editInterv(0)">+ Nouvelle</button>` : ''}
+        <button class="btn btn-ghost" data-lk-click="${_lkN}ouvrirAffichageInterventions()" title="Fond coloré selon l'état, délai demande → réalisation">${lk('palette')} Options d'affichage</button>
+        ${canEdit() ? `<button class="btn btn-ghost" data-lk-click="${_lkN}ouvrirChampsPerso('interventions', 'renderInterventions')" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">${lk('folders')} Cases des fiches</button>
+        <button class="btn btn-ghost" data-lk-click="${_lkN}openImportInterventions('interventions')" title="Importer des interventions depuis un fichier Excel ou CSV">${lk('download')} Importer</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}editInterv(0)">+ Nouvelle</button>` : ''}
       </div>
       ${FiltresEngine.renderPanel('interventions')}
     </div>
@@ -381,8 +381,8 @@ function _buildIntervListBody() {
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;align-items:flex-end">
             <div style="display:flex;gap:6px">
-              ${canEdit()?`<button class="icon-btn" onclick="editInterv(${inv.Id})" title="Modifier">${lk('pencil')}</button>`:''}
-              ${canDelete()?`<button class="icon-btn delete" onclick="deleteInterv(${inv.Id})" title="Supprimer">${lk('trash')}</button>`:''}
+              ${canEdit()?`<button class="icon-btn" data-lk-click="${_lkN}editInterv(${inv.Id})" title="Modifier">${lk('pencil')}</button>`:''}
+              ${canDelete()?`<button class="icon-btn delete" data-lk-click="${_lkN}deleteInterv(${inv.Id})" title="Supprimer">${lk('trash')}</button>`:''}
             </div>
             ${(function(){
               if (!canEdit() || !['En cours','Réalisée'].includes(inv.Statut)) return '';
@@ -404,23 +404,23 @@ function _buildIntervListBody() {
                   title="Clôture impossible — manque : ${manquants.join(', ')}. Modifiez l'intervention pour renseigner ces champs, ou cochez « Pas de suivi administratif » si elle n'en nécessite pas.">${lk('flag')} Clôturer</button>`;
               }
               return `<button class="btn btn-ghost btn-sm" style="color:var(--teal);border-color:var(--teal)"
-                onclick="cloturerIntervention(${inv.Id})" title="${inv.DemandeId ? 'Clôture aussi la demande liée' : 'Clôturer l’intervention'}">${lk('flag')} Clôturer${inv.DemandeId ? ' + demande' : ''}</button>`;
+                data-lk-click="${_lkN}cloturerIntervention(${inv.Id})" title="${inv.DemandeId ? 'Clôture aussi la demande liée' : 'Clôturer l’intervention'}">${lk('flag')} Clôturer${inv.DemandeId ? ' + demande' : ''}</button>`;
             })()}
             ${canEdit() && inv.Statut === 'En cours' ? `
               <button class="btn btn-ghost btn-sm" style="color:var(--orange);border-color:var(--orange);font-size:11px"
-                onclick="deleguerIntervention(${inv.Id})">${lk('refresh-cw')} Déléguer</button>` : ''}
+                data-lk-click="${_lkN}deleguerIntervention(${inv.Id})">${lk('refresh-cw')} Déléguer</button>` : ''}
             ${canEdit() && inv.Statut === 'En cours' && (inv.AgentNom || inv.AgentPrenom) ? `
               <button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red);font-size:11px"
-                onclick="delaissserIntervention(${inv.Id})">${lk('hand')} Délaisser</button>` : ''}
+                data-lk-click="${_lkN}delaissserIntervention(${inv.Id})">${lk('hand')} Délaisser</button>` : ''}
             ${canEdit() && !['Validée','Archivée'].includes(inv.Statut) && !(inv.AgentNom || inv.AgentPrenom) ? `
               <button class="btn btn-ghost btn-sm" style="color:var(--blue);border-color:var(--blue)"
-                onclick="prendreEnChargeIntervention(${inv.Id})">${lk('eye')} Je prends en charge</button>` : ''}
+                data-lk-click="${_lkN}prendreEnChargeIntervention(${inv.Id})">${lk('eye')} Je prends en charge</button>` : ''}
             ${canEdit() && peutArchiver ? `
-              <button class="btn btn-ghost btn-sm" onclick="archiverIntervention(${inv.Id})">${lk('folder')} Archiver</button>` : ''}
+              <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}archiverIntervention(${inv.Id})">${lk('folder')} Archiver</button>` : ''}
             ${canEdit() && peutArchiverManuel ? `
               <button class="btn btn-ghost btn-sm" style="color:var(--gray-text);border-color:var(--gray-border);font-size:11px"
                 title="Archivage anticipé (délai normal : ${7-joursValid}j restant)"
-                onclick="archiverIntervention(${inv.Id}, true)">${lk('folder')} Archiver manuellement</button>` : ''}
+                data-lk-click="${_lkN}archiverIntervention(${inv.Id}, true)">${lk('folder')} Archiver manuellement</button>` : ''}
           </div>
         </div>
       </div>`;
@@ -434,9 +434,9 @@ function _buildIntervListBody() {
         <span>${total} <span>${total>1?'interventions':'intervention'}</span> — <span>Affichage</span> ${from}-${to}</span>
         ${totalPages>1 ? `
           <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="App.setPage(${page-1})">←</button>
+            <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}App.setPage(${page-1})">←</button>
             <span style="font-size:12px;color:var(--gray-text)">Page ${page} / ${totalPages}</span>
-            <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="App.setPage(${page+1})">→</button>
+            <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}App.setPage(${page+1})">→</button>
           </div>` : ''}
       </div>`;
   return html;
@@ -512,7 +512,7 @@ async function editInterv(id, options = {}) {
       <span style="flex:1;font-weight:500">${escHtml(l.Designation||l.Reference)}</span>
       <span style="color:var(--gray-text)">${escHtml(l.Quantite)} × ${fmtMon(l.PrixUnitaire||0)}</span>
       <span style="font-weight:600;min-width:70px;text-align:right">${fmtMon((l.Quantite||0)*(l.PrixUnitaire||0))}</span>
-      ${canEdit()?`<button class="icon-btn delete" onclick="supprimerLigneStock(${l.Id},${id})" title="Retirer">${lk('trash')}</button>`:''}
+      ${canEdit()?`<button class="icon-btn delete" data-lk-click="${_lkN}supprimerLigneStock(${l.Id},${id})" title="Retirer">${lk('trash')}</button>`:''}
     </div>`).join('') :
     `<div style="color:var(--gray-text);font-size:13px;padding:6px 0">Aucune pièce.</div>`;
 
@@ -529,7 +529,7 @@ async function editInterv(id, options = {}) {
       <span style="font-weight:600">TTC: ${fmtMon(d.MontantTTC)}</span>
       <span class="badge badge-${d.Accepte==='Oui'?'teal':d.Accepte==='Non'?'red':'gray'}">${escHtml(d.Accepte||'—')}</span>
       ${d.Raison?`<span style="color:var(--gray-text);font-size:11px" title="${escHtml(d.Raison)}">${lk('message-circle')}</span>`:''}
-      ${canEdit()?`<button class="icon-btn delete" onclick="supprimerDevisLigne(${d.Id},${id})" title="Supprimer">${lk('trash')}</button>`:''}
+      ${canEdit()?`<button class="icon-btn delete" data-lk-click="${_lkN}supprimerDevisLigne(${d.Id},${id})" title="Supprimer">${lk('trash')}</button>`:''}
     </div>`).join('') :
     `<div style="color:var(--gray-text);font-size:13px;padding:6px 0">Aucun devis.</div>`;
 
@@ -545,8 +545,8 @@ async function editInterv(id, options = {}) {
         ${f.DateEJ?`<span style="color:var(--gray-text)" title="Date EJ">${escHtml(_fmtDate(f.DateEJ))}</span>`:''}
         <span style="color:var(--gray-text)" title="Montant total de la facture">Facture TTC: ${fmtMon(f.MontantTTC)}</span>
         <span style="font-weight:600;min-width:90px;text-align:right" title="Montant de cette facture pour cette intervention (peut être négatif : avoir / moins-value)">Pour cette interv. : ${fmtMon(f.MontantLigne)}</span>
-        ${canEdit()?`<button class="icon-btn" onclick="toggleEditFacture(${f.LiaisonId})" title="Modifier cette facture">${lk('pencil')}</button>`:''}
-        ${canEdit()?`<button class="icon-btn delete" onclick="detacherFacture(${f.LiaisonId},${id})" title="Détacher cette intervention de la facture">${lk('trash')}</button>`:''}
+        ${canEdit()?`<button class="icon-btn" data-lk-click="${_lkN}toggleEditFacture(${f.LiaisonId})" title="Modifier cette facture">${lk('pencil')}</button>`:''}
+        ${canEdit()?`<button class="icon-btn delete" data-lk-click="${_lkN}detacherFacture(${f.LiaisonId},${id})" title="Détacher cette intervention de la facture">${lk('trash')}</button>`:''}
       </div>
       ${f.AutresInterventions?`<div style="font-size:11px;color:var(--purple,#7c3aed);margin-top:3px">${lk('link')} Cette facture couvre aussi : ${escHtml(f.AutresInterventions)}</div>`:''}
       ${canEdit() && !f.DateServiceFait ? `
@@ -557,7 +557,7 @@ async function editInterv(id, options = {}) {
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
           <div><label class="form-label" style="font-size:11px">Date</label><input type="date" class="form-control" id="sfDate_${escHtml(f.LiaisonId)}" value="${new Date().toISOString().slice(0,10)}"></div>
           <div style="flex:1;min-width:180px"><label class="form-label" style="font-size:11px">Motif ${Number(f.NbTerminees)===Number(f.NbInterv)?'(facultatif)':'(obligatoire)'}</label><input class="form-control" id="sfMotif_${escHtml(f.LiaisonId)}"></div>
-          <button class="btn btn-primary btn-sm" onclick="constaterServiceFait(${Number(f.Id)},${Number(f.LiaisonId)})">Constater le service fait</button>
+          <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}constaterServiceFait(${Number(f.Id)},${Number(f.LiaisonId)})">Constater le service fait</button>
         </div>
         <div style="font-size:10px;color:var(--gray-text);margin-top:6px">${lk('lock')} Constaté dans Larka seulement : rien n'est envoyé à Chorus Pro.</div>
       </div>` : ''}
@@ -576,8 +576,8 @@ async function editInterv(id, options = {}) {
           <div class="form-group"><label class="form-label">Montant pour cette intervention (€)</label><input class="form-control" type="number" step="0.01" id="ef_part_${escHtml(f.LiaisonId)}" value="${f.MontantLigne!=null?f.MontantLigne:''}"></div>
         </div>
         <div style="margin-top:8px;display:flex;gap:8px">
-          <button class="btn btn-primary btn-sm" onclick="enregistrerFacture(${f.LiaisonId}, ${f.Id}, ${id})">${lk('save')} Enregistrer</button>
-          <button class="btn btn-ghost btn-sm" onclick="toggleEditFacture(${f.LiaisonId})">Annuler</button>
+          <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}enregistrerFacture(${f.LiaisonId}, ${f.Id}, ${id})">${lk('save')} Enregistrer</button>
+          <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}toggleEditFacture(${f.LiaisonId})">Annuler</button>
         </div>
       </div>`:''}
     </div>`).join('') :
@@ -612,7 +612,7 @@ async function editInterv(id, options = {}) {
       style="position:sticky;top:0;z-index:1;display:flex;flex-flow:row nowrap;overflow-x:auto;scrollbar-width:thin;gap:4px;padding:6px 0 8px;margin:-10px 0 -6px;background:var(--white);border-bottom:1px solid var(--gray-border)">
       ${[['fi_general', 'Général'], ['fi_dates', 'Dates'], ['fi_liaisons', 'Liaisons'], ...(_cpDefs.length ? [['fi_cases', 'Compléments']] : []),
          ['fi_notes', 'Notes'], ['fi_devis', 'Devis'], ['fi_admin', 'Suivi admin.'], ['fi_pieces', 'Pièces'], ['fi_docs', 'Documents'], ['fi_agent', 'Créateur']]
-        .map(([cible, l]) => `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 9px;font-size:11.5px;white-space:nowrap;flex:0 0 auto" onclick="_intervAllerSection('${cible}')">${l}</button>`).join('')}
+        .map(([cible, l]) => `<button type="button" class="btn btn-ghost btn-sm" style="padding:2px 9px;font-size:11.5px;white-space:nowrap;flex:0 0 auto" data-lk-click="${_lkN}_intervAllerSection(${jsArg(cible)})">${l}</button>`).join('')}
     </nav>
 
     <!-- Informations générales : ce qu'est l'intervention -->
@@ -623,7 +623,7 @@ async function editInterv(id, options = {}) {
           <label class="form-label">${reqLabel("Numéro","Numero",rf)}</label>
           <div style="display:flex;gap:6px">
             <input class="form-control" id="f_numero" value="${escHtml(inv.Numero||autoNumero)}" placeholder="Auto-généré si vide">
-            ${isNew?`<button class="btn btn-ghost btn-sm" onclick="genererNumero()" title="Générer">${lk('refresh-cw')}</button>`:''}
+            ${isNew?`<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}genererNumero()" title="Générer">${lk('refresh-cw')}</button>`:''}
           </div>
         </div>
         <div class="form-group">
@@ -633,7 +633,7 @@ async function editInterv(id, options = {}) {
         <div class="form-group">
           <label class="form-label">${reqLabel("Type","Type",rf)}</label>
           <select class="form-control" id="f_type" ${natureFixe ? 'disabled title="Passage préventif ou contrôle réglementaire : son type ne change pas"' : ''}>${opts(typesChoix, natureFixe || inv.Type)}</select>
-          ${inv.PlanId ? `<div style="font-size:11px;color:var(--gray-text);margin-top:2px">Passage d'un plan : <a href="#" onclick="closeModal();navigate('${INTERV_PAGE_NATURE[inv.Type] || 'preventif'}');return false">voir le plan</a></div>` : ''}
+          ${inv.PlanId ? `<div style="font-size:11px;color:var(--gray-text);margin-top:2px">Passage d'un plan : <a href="#" data-lk-click="${_lkN}closeModal();navigate(${jsArg(INTERV_PAGE_NATURE[inv.Type] || 'preventif')});return false">voir le plan</a></div>` : ''}
         </div>
         <div class="form-group">
           <label class="form-label">${reqLabel("Priorité","Priorite",rf)}</label>
@@ -647,7 +647,7 @@ async function editInterv(id, options = {}) {
         </div>
         <div class="form-group span-2">
           <label class="form-label">Suite à une demande ?</label>
-          <select class="form-control" id="f_demandeId" onchange="importerDemande()">${optsDemandes}</select>
+          <select class="form-control" id="f_demandeId" data-lk-change="${_lkN}importerDemande()">${optsDemandes}</select>
         </div>
         <div class="form-group span-2">
           <label class="form-label">${reqLabel("Description","Description",rf)}</label>
@@ -667,7 +667,7 @@ async function editInterv(id, options = {}) {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Date de demande</label>
-          <input class="form-control" type="date" id="f_dateDemande" onchange="_intervMajDelai()" value="${escHtml(inv.DateDemande||'')}">
+          <input class="form-control" type="date" id="f_dateDemande" data-lk-change="${_lkN}_intervMajDelai()" value="${escHtml(inv.DateDemande||'')}">
         </div>
         <div class="form-group">
           <label class="form-label" title="Date à laquelle l'intervention est prévue : elle la range dans « Prévues » ou « En retard » au tableau de bord">Date prévue</label>
@@ -675,7 +675,7 @@ async function editInterv(id, options = {}) {
         </div>
         <div class="form-group">
           <label class="form-label">${reqLabel("Date réalisation","DateRealisation",rf)}</label>
-          <input class="form-control" type="date" id="f_dateRealisation" onchange="_intervMajDelai()" value="${escHtml(inv.DateRealisation||'')}">
+          <input class="form-control" type="date" id="f_dateRealisation" data-lk-change="${_lkN}_intervMajDelai()" value="${escHtml(inv.DateRealisation||'')}">
         </div>
         ${_affFiche.delai ? `<div class="form-group">
           <label class="form-label" title="Calculé d'après la date de demande et la date de réalisation (jours calendaires)">Délai demande → réalisation</label>
@@ -742,7 +742,7 @@ async function editInterv(id, options = {}) {
         <div class="form-group span-2">
           <label class="form-label" style="display:flex;align-items:center;gap:8px">
             Notes / Suivi libre
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:14px;line-height:1" onclick="ajouterNoteLine()" title="Ajouter une note">＋</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:14px;line-height:1" data-lk-click="${_lkN}ajouterNoteLine()" title="Ajouter une note">＋</button>
           </label>
           <div id="f_notesContainer">
             ${(function(){
@@ -752,7 +752,7 @@ async function editInterv(id, options = {}) {
               return notes.map((n,i) => '<div class="note-line" style="display:flex;gap:6px;align-items:center;margin-bottom:6px" data-idx="'+i+'">'
                 +'<input class="form-control note-text" value="'+escHtml(n.texte||'')+'" placeholder="Texte libre" style="flex:1;font-size:12px">'
                 +'<input class="form-control note-date" type="date" value="'+escHtml(n.date||'')+'" style="width:145px;font-size:12px">'
-                +('<button type="button" class="icon-btn delete" onclick="supprimerNoteLine(this)" title="Supprimer" style="flex-shrink:0">' + lk('trash') + '</button>')
+                +(('<button type="button" class="icon-btn delete" data-lk-click="' + _lkN + 'supprimerNoteLine(this)" title="Supprimer" style="flex-shrink:0">') + lk('trash') + '</button>')
                 +'</div>').join('');
             })()}
           </div>
@@ -794,7 +794,7 @@ async function editInterv(id, options = {}) {
           <label class="form-label" style="font-size:11px">Raison (si refusé)</label>
           <input class="form-control" id="f_newDevisRaison" placeholder="Motif" style="font-size:12px">
         </div>
-        <button class="btn btn-primary btn-sm" onclick="ajouterDevisLigne(${id})">+ Ajouter</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}ajouterDevisLigne(${id})">+ Ajouter</button>
       </div>` : !isNew ? '' : `<div style="font-size:12px;color:var(--gray-text)">${lk('lightbulb')} Sauvegardez d'abord pour ajouter des devis.</div>`}
     </div>
 
@@ -803,7 +803,7 @@ async function editInterv(id, options = {}) {
       <div class="section-label">Suivi administratif</div>
 
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;padding:8px 10px;background:var(--gray-bg);border-radius:6px;margin-bottom:8px">
-        <input type="checkbox" id="f_sansSuiviAdmin" ${inv.SansSuiviAdmin?'checked':''} onchange="toggleSuiviAdmin()">
+        <input type="checkbox" id="f_sansSuiviAdmin" ${inv.SansSuiviAdmin?'checked':''} data-lk-change="${_lkN}toggleSuiviAdmin()">
         Cette intervention ne nécessite pas de suivi administratif
         <span style="font-weight:400;color:var(--gray-text)">— ni CBDC/CHMA, ni dates</span>
       </label>
@@ -818,7 +818,7 @@ async function editInterv(id, options = {}) {
       <div class="form-grid" id="gridSuiviAdmin">
         <div class="form-group">
           <label class="form-label">CHMA / CBDC <span id="orig_TypeBudget">${_origineSuiviAdmin(inv, 'TypeBudget')}</span></label>
-          <input class="form-control" id="f_typeBudget" value="${escHtml(inv.TypeBudget||'')}" placeholder="Ex: CHMA, CBDC, autre…" oninput="_origineModifiee('TypeBudget', this.value)">
+          <input class="form-control" id="f_typeBudget" value="${escHtml(inv.TypeBudget||'')}" placeholder="Ex: CHMA, CBDC, autre…" data-lk-input="${_lkN}_origineModifiee('TypeBudget', this.value)">
         </div>
         <div class="form-group">
           <label class="form-label">Date envoi mail</label>
@@ -826,7 +826,7 @@ async function editInterv(id, options = {}) {
         </div>
         <div class="form-group">
           <label class="form-label">Prix HT (€) <span id="orig_MontantHT">${_origineSuiviAdmin(inv, 'MontantHT')}</span></label>
-          <input class="form-control" type="number" step="0.01" min="0" id="f_montantHT" value="${inv.MontantHT!=null?inv.MontantHT:''}" placeholder="0.00" oninput="_origineModifiee('MontantHT', this.value)">
+          <input class="form-control" type="number" step="0.01" min="0" id="f_montantHT" value="${inv.MontantHT!=null?inv.MontantHT:''}" placeholder="0.00" data-lk-input="${_lkN}_origineModifiee('MontantHT', this.value)">
         </div>
       </div>
 
@@ -839,8 +839,8 @@ async function editInterv(id, options = {}) {
         <div id="facturesLignesContainer" style="margin-bottom:10px">${facturesHtml}</div>
         ${!isNew && canEdit() ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" style="border-color:var(--teal);color:var(--teal)" onclick="toggleAjoutFacturation()">+ Ajouter une facturation</button>
-          <button class="btn btn-ghost btn-sm" style="border-color:var(--purple,#7c3aed);color:var(--purple,#7c3aed)" onclick="toggleAjoutIntervention()">+ Ajouter une intervention</button>
+          <button class="btn btn-ghost btn-sm" style="border-color:var(--teal);color:var(--teal)" data-lk-click="${_lkN}toggleAjoutFacturation()">+ Ajouter une facturation</button>
+          <button class="btn btn-ghost btn-sm" style="border-color:var(--purple,#7c3aed);color:var(--purple,#7c3aed)" data-lk-click="${_lkN}toggleAjoutIntervention()">+ Ajouter une intervention</button>
         </div>
 
         <!-- Formulaire A : nouvelle facturation -->
@@ -851,13 +851,13 @@ async function editInterv(id, options = {}) {
             <div class="form-group"><label class="form-label">N° engagement juridique (EJ)</label><input class="form-control" id="f_factNumeroEJ" placeholder="N° EJ"></div>
             <div class="form-group"><label class="form-label">Date EJ</label><input class="form-control" type="date" id="f_factDateEJ"></div>
             <div class="form-group"><label class="form-label">Date facture</label><input class="form-control" type="date" id="f_factDateFacture"></div>
-            <div class="form-group"><label class="form-label">Montant TTC (€)</label><input class="form-control" type="number" step="0.01" id="f_factMontantTTC" placeholder="0.00" oninput="syncMontantImpute()"></div>
+            <div class="form-group"><label class="form-label">Montant TTC (€)</label><input class="form-control" type="number" step="0.01" id="f_factMontantTTC" placeholder="0.00" data-lk-input="${_lkN}syncMontantImpute()"></div>
             <div class="form-group"><label class="form-label">Montant HT (€) <span style="color:var(--gray-text);font-weight:400">— option.</span></label><input class="form-control" type="number" step="0.01" id="f_factMontantHT" placeholder="0.00"></div>
             <div class="form-group"><label class="form-label">N° facture <span style="color:var(--gray-text);font-weight:400">— auto si vide</span></label><input class="form-control" id="f_factNumero" placeholder="Réf. fournisseur"></div>
             <div class="form-group span-2"><label class="form-label">Fournisseur</label><input class="form-control" id="f_factFournisseur" placeholder="Nom du prestataire"></div>
-            <div class="form-group span-2"><label class="form-label">Montant pour cette intervention (€)</label><input class="form-control" type="number" step="0.01" id="f_factMontantLigne" value="${inv.MontantHT!=null&&inv.MontantHT!==''?inv.MontantHT:''}" placeholder="0.00" oninput="this.dataset.touched='1'"><div style="font-size:10px;color:var(--gray-text);margin-top:3px">Se cale sur le montant TTC. Peut être négatif (avoir / moins-value). À diminuer si la facture couvre plusieurs interventions.</div></div>
+            <div class="form-group span-2"><label class="form-label">Montant pour cette intervention (€)</label><input class="form-control" type="number" step="0.01" id="f_factMontantLigne" value="${inv.MontantHT!=null&&inv.MontantHT!==''?inv.MontantHT:''}" placeholder="0.00" data-lk-input="${_lkN}this.dataset.touched='1'"><div style="font-size:10px;color:var(--gray-text);margin-top:3px">Se cale sur le montant TTC. Peut être négatif (avoir / moins-value). À diminuer si la facture couvre plusieurs interventions.</div></div>
           </div>
-          <div><button class="btn btn-primary btn-sm" onclick="ajouterFacturation(${id})">Créer la facturation</button></div>
+          <div><button class="btn btn-primary btn-sm" data-lk-click="${_lkN}ajouterFacturation(${id})">Créer la facturation</button></div>
         </div>
 
         <!-- Formulaire B : rattacher une intervention à une facturation existante -->
@@ -865,11 +865,11 @@ async function editInterv(id, options = {}) {
           <div style="font-size:12px;font-weight:600;color:var(--gray-text)">${lk('link')} Rattacher une intervention à une facturation</div>
           ${optsFacturesPures ? `
           <div class="form-grid">
-            <div class="form-group span-2"><label class="form-label">Facturation</label><select class="form-control" id="f_linkFacture" onchange="syncLinkMontant()">${optsFacturesPures}</select></div>
+            <div class="form-group span-2"><label class="form-label">Facturation</label><select class="form-control" id="f_linkFacture" data-lk-change="${_lkN}syncLinkMontant()">${optsFacturesPures}</select></div>
             <div class="form-group span-2"><label class="form-label">Intervention à rattacher</label><select class="form-control" id="f_linkInterv">${optsInterventions}</select><div style="font-size:10px;color:var(--gray-text);margin-top:3px">Par défaut l'intervention courante. Choisissez-en une autre pour la rattacher à cette facturation.</div></div>
             <div class="form-group span-2"><label class="form-label">Montant pour cette intervention (€)</label><input class="form-control" type="number" step="0.01" id="f_linkMontant" placeholder="0.00"></div>
           </div>
-          <div><button class="btn btn-primary btn-sm" onclick="lierIntervention(${id})">Rattacher</button></div>
+          <div><button class="btn btn-primary btn-sm" data-lk-click="${_lkN}lierIntervention(${id})">Rattacher</button></div>
           ` : `<div style="font-size:12px;color:var(--gray-text)">Aucune facturation existante : créez-en une d'abord avec « + Ajouter une facturation ».</div>`}
         </div>
         ` : !isNew ? '' : `<div style="font-size:12px;color:var(--gray-text)">${lk('lightbulb')} Sauvegardez d'abord l'intervention pour pouvoir gérer sa facturation.</div>`}
@@ -884,7 +884,7 @@ async function editInterv(id, options = {}) {
       <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
         <div style="flex:2;min-width:180px">
           <label class="form-label" style="font-size:11px">Article</label>
-          <select class="form-control" id="sel_stock" style="font-size:12px" onchange="prefillPrixStock()">${optsStock}</select>
+          <select class="form-control" id="sel_stock" style="font-size:12px" data-lk-change="${_lkN}prefillPrixStock()">${optsStock}</select>
         </div>
         <div style="width:70px">
           <label class="form-label" style="font-size:11px">Qté</label>
@@ -894,7 +894,7 @@ async function editInterv(id, options = {}) {
           <label class="form-label" style="font-size:11px">Prix/u (€)</label>
           <input class="form-control" type="number" step="0.01" id="sel_prix" value="0">
         </div>
-        <button class="btn btn-primary btn-sm" onclick="${isNew ? 'ajouterLigneStockPending()' : `ajouterLigneStock(${id})`}">+ Ajouter</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}${isNew ? 'ajouterLigneStockPending()' : `ajouterLigneStock(${+id})`}">+ Ajouter</button>
       </div>` : ''}
       ${canEdit() && stockDispo.length === 0 ? `
       <div style="font-size:12px;color:var(--gray-text);background:var(--gray-bg);border:1px dashed var(--gray-border);border-radius:8px;padding:8px 12px">
@@ -1208,7 +1208,7 @@ function _origineModifiee(champ, valeur) {
 // ── Service fait d'une facture (déduit des interventions, constaté dans Larka) ──
 function _sfBadgeFacture(f) {
   const nb = Number(f.NbInterv || 0), t = Number(f.NbTerminees || 0);
-  const clic = canEdit() && !f.DateServiceFait ? ` onclick="toggleServiceFait(${Number(f.LiaisonId)})" style="cursor:pointer;border:none"` : ' style="border:none"';
+  const clic = canEdit() && !f.DateServiceFait ? ` data-lk-click="${_lkN}toggleServiceFait(${Number(f.LiaisonId)})" style="cursor:pointer;border:none"` : ' style="border:none"';
   if (f.DateServiceFait) return `<span class="badge badge-teal" title="Service fait constaté par ${escHtml(f.ServiceFaitPar||'?')}${f.ServiceFaitMotif?' — '+escHtml(f.ServiceFaitMotif):''}">${lk('check')} SF ${escHtml(typeof fmtD === 'function' ? fmtD(f.DateServiceFait) : f.DateServiceFait)}</span>`;
   if (nb && t === nb) return `<button class="badge badge-blue"${clic} title="Toutes les interventions de la facture sont terminées">SF à constater</button>`;
   return `<button class="badge badge-orange"${clic} title="Interventions terminées / rattachées à la facture">SF : ${t}/${nb} interv.</button>`;
@@ -1281,7 +1281,7 @@ function ajouterNoteLine() {
   div.dataset.idx = idx;
   div.innerHTML = `<input class="form-control note-text" value="" placeholder="Texte libre" style="flex:1;font-size:12px">
     <input class="form-control note-date" type="date" value="" style="width:145px;font-size:12px">
-    <button type="button" class="icon-btn delete" onclick="supprimerNoteLine(this)" title="Supprimer" style="flex-shrink:0">${lk('trash')}</button>`;
+    <button type="button" class="icon-btn delete" data-lk-click="${_lkN}supprimerNoteLine(this)" title="Supprimer" style="flex-shrink:0">${lk('trash')}</button>`;
   container.appendChild(div);
   div.querySelector('.note-text').focus();
 }
@@ -1396,10 +1396,10 @@ function _renderPendingStockLignes() {
   for (var i = 0; i < _pendingStockLignes.length; i++) {
     var l = _pendingStockLignes[i];
     html += '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #bfdbfe;font-size:12px">';
-    html += '<span style="flex:1;font-weight:500">' + l.nom + '</span>';
+    html += '<span style="flex:1;font-weight:500">' + escHtml(l.nom) + '</span>';
     html += '<span style="color:var(--gray-text)">' + l.quantite + ' × ' + fmtMon(l.prixUnitaire) + '</span>';
     html += '<span style="font-weight:600;min-width:60px;text-align:right">' + fmtMon(l.quantite * l.prixUnitaire) + '</span>';
-    html += '<button class="icon-btn delete" onclick="retirerLigneStockPending(' + i + (')" title="Retirer" style="font-size:12px">' + lk('trash') + '</button>');
+    html += ('<button class="icon-btn delete" data-lk-click="' + _lkN + 'retirerLigneStockPending(') + i + (')" title="Retirer" style="font-size:12px">' + lk('trash') + '</button>');
     html += '</div>';
   }
   var total = _pendingStockLignes.reduce(function(s,l){ return s + l.quantite * l.prixUnitaire; }, 0);
@@ -1487,7 +1487,7 @@ async function deleguerIntervention(id) {
     <div class="form-grid">
       <div class="form-group" style="grid-column:span 2">
         <label class="form-label">Déléguer à *</label>
-        <select class="form-control" id="del_user" onchange="_delFillFromUser(this)">
+        <select class="form-control" id="del_user" data-lk-change="${_lkN}_delFillFromUser(this)">
           <option value="">— Sélectionner un agent —</option>
           ${optsUsers}
           <option value="__manual__">Autre (saisir manuellement)</option>

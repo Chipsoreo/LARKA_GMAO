@@ -91,22 +91,22 @@ async function _pmRender(nature) {
         <div class="search-input-wrap" style="flex:1 1 260px;min-width:220px;max-width:420px">
           <span class="search-icon">${lk('search')}</span>
           <input class="search-input" type="text" id="pmRecherche" placeholder="Rechercher un plan (titre, n°, lieu, bien, prestataire…)"
-            value="${escHtml(_pmEtat.recherche || '')}" oninput="_pmEtat.recherche=this.value;_pmEtat.plansPage=1;_pmPeindre()">
+            value="${escHtml(_pmEtat.recherche || '')}" data-lk-input="${_lkN}_pmEtat.recherche=this.value;_pmEtat.plansPage=1;_pmPeindre()">
         </div>
         <label style="font-size:13px;color:var(--gray-text);display:flex;align-items:center;gap:6px">Année
-          <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="_pmEtat.annee=parseInt(this.value);_pmPeindre()">${optsAnnees}
+          <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}_pmChoisirAnnee(this.value)">${optsAnnees}
             <option value="0" ${_pmEtat.annee === 0 ? 'selected' : ''}>Toutes</option>
           </select>
         </label>
         ${_pmSelectLieu(_pmEtat.plans.map(_pmLieuPlan), _pmEtat.lieu, "_pmEtat.lieu=this.value;_pmEtat.plansPage=1;_pmPeindre()")}
         <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer">
-          <input type="checkbox" ${_pmEtat.voirClos ? 'checked' : ''} onchange="_pmEtat.voirClos=this.checked;_pmPeindre()"> Plans clos
+          <input type="checkbox" ${_pmEtat.voirClos ? 'checked' : ''} data-lk-change="${_lkN}_pmEtat.voirClos=this.checked;_pmPeindre()"> Plans clos
         </label>
         ${_pmSelectLignes('plans', '_pmPlansParPage', 25)}
         <div style="flex:1"></div>
-        ${canEdit() ? `<button class="btn btn-ghost" onclick="openImportInterventions('${nature === 'Préventive' ? 'preventif' : 'controles'}')" title="Importer un historique de passages depuis un fichier Excel ou CSV (ils iront dans « Hors plan »)">${lk('download')} Importer</button>
-        <button class="btn btn-ghost" onclick="editInterv(0, { type: '${nature.replace(/'/g, "\\'")}' })" title="Une intervention seule, sans plan">＋ Passage ponctuel</button>
-        <button class="btn btn-primary" onclick="_pmEditer(0)">＋ Nouveau plan</button>` : ''}
+        ${canEdit() ? `<button class="btn btn-ghost" data-lk-click="${_lkN}openImportInterventions(${jsArg(nature === 'Préventive' ? 'preventif' : 'controles')})" title="Importer un historique de passages depuis un fichier Excel ou CSV (ils iront dans « Hors plan »)">${lk('download')} Importer</button>
+        <button class="btn btn-ghost" data-lk-click="${_lkN}editInterv(0, { type: ${jsArg(nature)} })" title="Une intervention seule, sans plan">＋ Passage ponctuel</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}_pmEditer(0)">＋ Nouveau plan</button>` : ''}
       </div>
     </div>
     <div id="pmCorps"></div>`;
@@ -152,7 +152,7 @@ function _pmPeindre() {
   if (!plans.length) {
     html += `<div class="card" style="padding:36px;text-align:center;color:var(--gray-text)">
       Aucun plan${_pmEtat.annee ? ' en ' + _pmEtat.annee : ''}.
-      ${canEdit() ? `<div style="margin-top:12px"><button class="btn btn-primary" onclick="_pmEditer(0)">＋ Créer ${escHtml(cfg.unPlan)}</button></div>` : ''}
+      ${canEdit() ? `<div style="margin-top:12px"><button class="btn btn-primary" data-lk-click="${_lkN}_pmEditer(0)">＋ Créer ${escHtml(cfg.unPlan)}</button></div>` : ''}
     </div>`;
   } else {
     const dp = _pmDecouper(plans, 'plansPage', 'plans', 25);
@@ -201,7 +201,7 @@ function _pmCarte(p) {
     const retard = coul === 'red';
     const titre = `${x.Numero || ''} — ${x.Statut}${retard ? ' (en retard)' : ''}${parseFloat(x.MontantHT) ? ' — ' + _pmEur(x.MontantHT) + ' HT' : ''}`;
     return `<button type="button" class="badge badge-${coul}" style="border:0;cursor:${canEdit() ? 'pointer' : 'default'};font-size:12px;padding:4px 9px"
-        title="${escHtml(titre)}" ${canEdit() ? `onclick="editInterv(${parseInt(x.Id)})"` : ''}>${PM_FAITS.includes(x.Statut) ? '✓ ' : (retard ? (lk('triangle-exclamation-point', 'warn') + ' ') : '')}${_pmDate(x.DateIntervention)}</button>`;
+        title="${escHtml(titre)}" ${canEdit() ? `data-lk-click="${_lkN}editInterv(${parseInt(x.Id)})"` : ''}>${PM_FAITS.includes(x.Statut) ? '✓ ' : (retard ? (lk('triangle-exclamation-point', 'warn') + ' ') : '')}${_pmDate(x.DateIntervention)}</button>`;
   }).join(' ');
   return `
   <div class="card" style="padding:14px 18px${p.Statut === 'Clos' ? ';opacity:.7' : ''}">
@@ -230,9 +230,9 @@ function _pmCarte(p) {
         <div style="display:flex;gap:6px;flex-wrap:wrap">${puces || '<span style="font-size:12px;color:var(--gray-text)">Aucun passage.</span>'}</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
-        ${canEdit() ? `<button class="icon-btn" onclick="_pmEditer(${parseInt(p.Id)})" title="Modifier le plan">${lk('pencil')}</button>
-        <button class="icon-btn" onclick="_pmEditer(${parseInt(p.Id)}, true)" title="Reconduire l'année suivante">↻</button>` : ''}
-        ${canDelete() && canEdit() ? `<button class="icon-btn delete" onclick="_pmSupprimer(${parseInt(p.Id)})" title="Supprimer le plan">${lk('trash')}</button>` : ''}
+        ${canEdit() ? `<button class="icon-btn" data-lk-click="${_lkN}_pmEditer(${parseInt(p.Id)})" title="Modifier le plan">${lk('pencil')}</button>
+        <button class="icon-btn" data-lk-click="${_lkN}_pmEditer(${parseInt(p.Id)}, true)" title="Reconduire l'année suivante">↻</button>` : ''}
+        ${canDelete() && canEdit() ? `<button class="icon-btn delete" data-lk-click="${_lkN}_pmSupprimer(${parseInt(p.Id)})" title="Supprimer le plan">${lk('trash')}</button>` : ''}
       </div>
     </div>
   </div>`;
@@ -294,9 +294,9 @@ function _pmPager(total, totalTout, d, fnPage) {
     <span><span style="font-weight:600">${total}</span> <span>${total > 1 ? 'résultats' : 'résultat'}</span> <span>sur</span> ${totalTout}${diffLabel} — <span>Affichage</span> ${debut + 1}-${fin}</span>
     ${pages > 1 ? `
       <div style="display:flex;align-items:center;gap:8px">
-        <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="${fnPage}(${page - 1})">←</button>
+        <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}${fnPage}(${page - 1})">←</button>
         <span style="font-size:12px;color:var(--gray-text)">Page ${page} / ${pages}</span>
-        <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="${fnPage}(${page + 1})">→</button>
+        <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}${fnPage}(${page + 1})">→</button>
       </div>` : ''}
   </div>`;
 }
@@ -304,7 +304,7 @@ function _pmPager(total, totalTout, d, fnPage) {
 /** Le choix « 25 lignes », tel qu'il figure dans la barre de recherche des autres listes. */
 function _pmSelectLignes(liste, fn, defaut) {
   const pp = _pmParPage(liste, defaut);
-  return `<select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="${fn}(this.value)" title="Lignes par page">
+  return `<select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}${fn}(this.value)" title="Lignes par page">
     ${[10, 25, 50, 100, 200].map(n => `<option value="${n}" ${pp === n ? 'selected' : ''}>${n} lignes</option>`).join('')}
     <option value="all" ${pp === 'all' ? 'selected' : ''}>Tout</option>
   </select>`;
@@ -430,7 +430,7 @@ function _pmSelectLieu(valeurs, courant, onchange) {
   if (m.size < 2 && !courant) return '';
   const opts = [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr', { numeric: true }))
     .map(([k, v]) => `<option value="${escHtml(k)}" ${k === courant ? 'selected' : ''}>${escHtml(v)}</option>`).join('');
-  return `<select class="form-control" style="font-size:13px;width:auto;max-width:220px;padding:6px 10px" title="Lieu / bâtiment" onchange="${onchange}">
+  return `<select class="form-control" style="font-size:13px;width:auto;max-width:220px;padding:6px 10px" title="Lieu / bâtiment" data-lk-change="${_lkN}${onchange}">
     <option value="">Tous les lieux</option>${opts}</select>`;
 }
 
@@ -530,7 +530,7 @@ function _pmHorsPlan() {
   const e = _pmEtat, vue = e.hpVue || 'passages';
   const filtre = 'style="font-size:13px;width:auto;max-width:220px;padding:6px 10px"';
   const actifs = [e.hpRecherche, e.hpAnnee, e.hpStatut, e.hpPresta, e.hpDu, e.hpAu, e.hpLieu].filter(Boolean).length;
-  const onglet = (v, l) => `<button type="button" class="btn btn-sm ${vue === v ? 'btn-primary' : 'btn-ghost'}" onclick="_pmEtat.hpVue='${v}';_pmEtat.hpPage=1;_pmHpPeindre();this.parentNode.querySelectorAll('button').forEach(b=>b.className='btn btn-sm btn-ghost');this.className='btn btn-sm btn-primary'">${l}</button>`;
+  const onglet = (v, l) => `<button type="button" class="btn btn-sm ${vue === v ? 'btn-primary' : 'btn-ghost'}" data-lk-click="${_lkN}_pmHpChoisirVue(${jsArg(v)}, this)">${l}</button>`;
   return `
   <div class="card" style="margin-top:16px">
     <div class="card-header" style="flex-wrap:wrap;gap:8px">
@@ -544,27 +544,27 @@ function _pmHorsPlan() {
         <span class="search-icon">${lk('search')}</span>
         <input class="search-input" type="text" id="pmHpRecherche" placeholder="Rechercher : matériel, lieu, prestataire, équipement, n°, commentaire…"
           title="Tous les mots doivent se trouver, accents ignorés, une faute de frappe tolérée.&#10;« entre guillemets » : expression exacte — -mot : exclure (extincteur -auto)"
-          value="${escHtml(e.hpRecherche || '')}" oninput="_pmHpFiltre('hpRecherche', this.value)">
+          value="${escHtml(e.hpRecherche || '')}" data-lk-input="${_lkN}_pmHpFiltre('hpRecherche', this.value)">
       </div>
       ${_pmSelectLieu(_pmEtat.horsPlan.map(_pmHpLieu), e.hpLieu, "_pmHpFiltre('hpLieu', this.value)")}
-      <select class="form-control" ${filtre} title="Année (réalisation, sinon prévue)" onchange="_pmHpFiltre('hpAnnee', this.value)">
+      <select class="form-control" ${filtre} title="Année (réalisation, sinon prévue)" data-lk-change="${_lkN}_pmHpFiltre('hpAnnee', this.value)">
         <option value="">Toutes les années</option>${annees.map(a => `<option value="${a}" ${sel(e.hpAnnee, a)}>${a}</option>`).join('')}
       </select>
       <span style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--gray-text)">du
-        <input type="date" class="form-control" style="font-size:12px;width:140px;padding:5px 8px" value="${escHtml(e.hpDu || '')}" onchange="_pmHpFiltre('hpDu', this.value)">
-        au <input type="date" class="form-control" style="font-size:12px;width:140px;padding:5px 8px" value="${escHtml(e.hpAu || '')}" onchange="_pmHpFiltre('hpAu', this.value)"></span>
-      <select class="form-control" ${filtre} onchange="_pmHpFiltre('hpStatut', this.value)">
+        <input type="date" class="form-control" style="font-size:12px;width:140px;padding:5px 8px" value="${escHtml(e.hpDu || '')}" data-lk-change="${_lkN}_pmHpFiltre('hpDu', this.value)">
+        au <input type="date" class="form-control" style="font-size:12px;width:140px;padding:5px 8px" value="${escHtml(e.hpAu || '')}" data-lk-change="${_lkN}_pmHpFiltre('hpAu', this.value)"></span>
+      <select class="form-control" ${filtre} data-lk-change="${_lkN}_pmHpFiltre('hpStatut', this.value)">
         <option value="">Tous les statuts</option>
         <option value="_faits" ${sel(e.hpStatut, '_faits')}>Faits (réalisés, terminés)</option>
         <option value="_afaire" ${sel(e.hpStatut, '_afaire')}>À faire (planifiés, en cours)</option>
         ${statuts.map(x => `<option value="${escHtml(x)}" ${sel(e.hpStatut, x)}>${escHtml(x === 'Validée' ? 'Terminée' : x)}</option>`).join('')}
       </select>
-      ${prestas.length > 1 ? `<select class="form-control" ${filtre} onchange="_pmHpFiltre('hpPresta', this.value)">
+      ${prestas.length > 1 ? `<select class="form-control" ${filtre} data-lk-change="${_lkN}_pmHpFiltre('hpPresta', this.value)">
         <option value="">Tous les prestataires</option>${prestas.map(([k, x]) => `<option value="${escHtml(k)}" ${sel(e.hpPresta, k)}>${escHtml(x)}</option>`).join('')}
       </select>` : ''}
       ${_pmSelectLignes('horsplan', '_pmHpParPage', 25)}
-      ${actifs ? `<button class="btn btn-ghost btn-sm" onclick="_pmHpEffacer()" title="Effacer la recherche et les filtres">${lk('x')} Effacer</button>` : ''}
-      <button class="btn btn-ghost btn-sm" onclick="_pmHpExporter()" title="Les passages affichés (recherche et filtres appliqués), en CSV pour Excel">${lk('download')} CSV</button>
+      ${actifs ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_pmHpEffacer()" title="Effacer la recherche et les filtres">${lk('x')} Effacer</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_pmHpExporter()" title="Les passages affichés (recherche et filtres appliqués), en CSV pour Excel">${lk('download')} CSV</button>
     </div>
     <div id="pmHpCorps"></div>
   </div>`;
@@ -576,7 +576,7 @@ function _pmHpPeindre() {
   const toutes = _pmHpFiltres();
   if (!toutes.length) {
     el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--gray-text);font-size:13px">Aucun passage ne correspond.'
-      + ' <button class="btn btn-ghost btn-sm" onclick="_pmHpEffacer()">Effacer les filtres</button></div>';
+      + (' <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_pmHpEffacer()">Effacer les filtres</button></div>');
     return;
   }
   el.innerHTML = (_pmEtat.hpVue === 'materiels' ? _pmHpMateriels(toutes) : _pmHpPassages(toutes));
@@ -587,7 +587,7 @@ function _pmHpPassages(toutes) {
   const d = _pmDecouper(toutes, 'hpPage', 'horsplan', 25);
   const statutCoul = { Planifiée: 'blue', 'En cours': 'orange', 'Réalisée': 'cyan', Validée: 'teal' };
   const [tc, ts] = (_pmEtat.hpTri || 'date:desc').split(':');
-  const th = (col, l) => `<th style="cursor:pointer;user-select:none;white-space:nowrap" onclick="_pmHpTrier('${col}')" title="Trier">${l}${tc === col ? (ts === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
+  const th = (col, l) => `<th style="cursor:pointer;user-select:none;white-space:nowrap" data-lk-click="${_lkN}_pmHpTrier(${jsArg(col)})" title="Trier">${l}${tc === col ? (ts === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   const total = toutes.reduce((s, i) => s + (parseFloat(i.MontantHT) || 0), 0);
   return `
     <div style="padding:6px 16px;font-size:12px;color:var(--gray-text)">${toutes.length} passage${toutes.length > 1 ? 's' : ''}${toutes.length < _pmEtat.horsPlan.length ? ' sur ' + _pmEtat.horsPlan.length : ''}${total ? ' · ' + _pmEur(total) + ' HT' : ''}</div>
@@ -607,7 +607,7 @@ function _pmHpPassages(toutes) {
       <td style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_pmHpPresta(i) ? _pmSurligner(_pmHpPresta(i), req) : '—'}</td>
       <td style="font-size:12px;color:var(--gray-text);white-space:nowrap">${_pmDate(_pmHpDate(i))}</td>
       <td>${parseFloat(i.MontantHT) ? _pmEur(i.MontantHT) : '—'}</td>
-      <td style="text-align:right">${canEdit() ? `<button class="icon-btn" onclick="editInterv(${parseInt(i.Id)})" title="Ouvrir">${lk('pencil')}</button>` : ''}</td>
+      <td style="text-align:right">${canEdit() ? `<button class="icon-btn" data-lk-click="${_lkN}editInterv(${parseInt(i.Id)})" title="Ouvrir">${lk('pencil')}</button>` : ''}</td>
     </tr>`;
     }).join('')}
     </tbody></table></div>
@@ -643,7 +643,7 @@ function _pmHpMateriels(toutes) {
   return `
     <div style="padding:6px 16px;font-size:12px;color:var(--gray-text)">${groupes.length} matériel${groupes.length > 1 ? 's' : ''} · ${toutes.length} passage${toutes.length > 1 ? 's' : ''} — cliquez un matériel pour voir ses passages</div>
     <div class="table-wrap"><table><thead><tr><th>Matériel</th><th>Lieu / bâtiment</th><th>Passages</th><th>Dernier fait</th><th>Prestataire</th><th>Prochain prévu</th></tr></thead><tbody>
-    ${d.lignes.map((g, j) => `<tr style="cursor:pointer" onclick="_pmHpVoirMateriel(${d.debut + j})" title="Voir ses passages">
+    ${d.lignes.map((g, j) => `<tr style="cursor:pointer" data-lk-click="${_lkN}_pmHpVoirMateriel(${Number(d.debut + j)})" title="Voir ses passages">
       <td style="max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_pmSurligner(g.description, req)}</td>
       <td style="font-size:12px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${g.lieu ? _pmSurligner(g.lieu, req) : '<span style="color:var(--gray-text)">—</span>'}</td>
       <td style="font-size:12px">${g.n}</td>
@@ -751,11 +751,11 @@ async function _pmEditer(id, reconduire = false) {
         <div class="form-group"><label class="form-label">Premier passage</label>
           <div style="display:flex;gap:6px">
             <input class="form-control" type="date" id="pm_premier" value="${escHtml(premier)}">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="_pmGenererDates()" title="Remplit la liste d'après la fréquence">${lk('settings')} Générer</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_pmGenererDates()" title="Remplit la liste d'après la fréquence">${lk('settings')} Générer</button>
           </div></div>
       </div>
       <div id="pm_dates" style="margin-top:6px"></div>
-      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="_pmAjouterDate()">＋ Ajouter un passage</button>
+      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" data-lk-click="${_lkN}_pmAjouterDate()">＋ Ajouter un passage</button>
       <div style="font-size:11px;color:var(--gray-text);margin-top:6px">Un passage commencé, réalisé ou terminé ne se déplace ni ne se retire depuis le plan : ouvrez-le pour le modifier.</div>
     </div>
 
@@ -764,15 +764,15 @@ async function _pmEditer(id, reconduire = false) {
       <div style="display:flex;flex-direction:column;gap:6px">
         ${Object.entries(PM_MODES).map(([k, m]) => `
         <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px">
-          <input type="radio" name="pm_mode" value="${k}" ${p.ModePrix === k ? 'checked' : ''} onchange="_pmMajPrix()" style="margin-top:3px">
+          <input type="radio" name="pm_mode" value="${k}" ${p.ModePrix === k ? 'checked' : ''} data-lk-change="${_lkN}_pmMajPrix()" style="margin-top:3px">
           <span><strong>${m.libelle}</strong> <span style="color:var(--gray-text)">— ${m.aide}</span></span>
         </label>`).join('')}
       </div>
       <div class="form-grid" style="margin-top:8px">
         <div class="form-group" id="pm_zonePassage"><label class="form-label">Prix d'un passage (€ HT)</label>
-          <input class="form-control" type="number" step="0.01" min="0" id="pm_prixPassage" value="${parseFloat(p.PrixPassage) || ''}" oninput="_pmMajPrix()" placeholder="0.00"></div>
+          <input class="form-control" type="number" step="0.01" min="0" id="pm_prixPassage" value="${parseFloat(p.PrixPassage) || ''}" data-lk-input="${_lkN}_pmMajPrix()" placeholder="0.00"></div>
         <div class="form-group" id="pm_zoneGlobal"><label class="form-label">Prix de l'année (€ HT)</label>
-          <input class="form-control" type="number" step="0.01" min="0" id="pm_prixGlobal" value="${parseFloat(p.PrixGlobal) || ''}" oninput="_pmMajPrix()" placeholder="0.00"></div>
+          <input class="form-control" type="number" step="0.01" min="0" id="pm_prixGlobal" value="${parseFloat(p.PrixGlobal) || ''}" data-lk-input="${_lkN}_pmMajPrix()" placeholder="0.00"></div>
       </div>
       <div id="pm_apercu" style="font-size:12px;color:var(--teal);font-weight:600;margin-top:2px"></div>
     </div>
@@ -826,9 +826,9 @@ function _pmPeindreDates() {
     return `<div style="display:flex;align-items:center;gap:4px;border:1px solid var(--gray-border);border-radius:6px;padding:3px 6px">
       <span style="font-size:11px;color:var(--gray-text);min-width:18px">${i + 1}.</span>
       <input class="form-control" type="date" data-i="${i}" value="${escHtml(d.date)}" ${fige ? 'disabled' : ''}
-        style="width:140px;font-size:12px;padding:3px 6px" onchange="_pmLireDates();_pmMajPrix()">
+        style="width:140px;font-size:12px;padding:3px 6px" data-lk-change="${_lkN}_pmLireDates();_pmMajPrix()">
       ${fige ? `<span class="badge badge-${PM_FAITS.includes(d.statut) ? 'teal' : 'orange'}" style="font-size:10px">${escHtml(d.statut === 'Validée' ? 'Terminée' : d.statut)}</span>`
-             : `<button type="button" class="icon-btn delete" style="padding:2px 4px" onclick="_pmRetirerDate(${i})" title="Retirer ce passage">✕</button>`}
+             : `<button type="button" class="icon-btn delete" style="padding:2px 4px" data-lk-click="${_lkN}_pmRetirerDate(${i})" title="Retirer ce passage">✕</button>`}
     </div>`;
   }).join('') + `</div>`;
   _pmMajPrix();
@@ -961,4 +961,16 @@ function _pmSupprimer(id) {
   }, 'Supprimer');
   const b = document.getElementById('modalSaveBtn');
   if (b) { b.classList.remove('btn-primary'); b.classList.add('btn-danger'); }
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _pmChoisirAnnee(v) { _pmEtat.annee = parseInt(v, 10); _pmPeindre(); }
+function _pmHpChoisirVue(vue, bouton) {
+  _pmEtat.hpVue = vue;
+  _pmEtat.hpPage = 1;
+  _pmHpPeindre();
+  if (bouton && bouton.parentNode) {
+    bouton.parentNode.querySelectorAll('button').forEach(b => { b.className = 'btn btn-sm btn-ghost'; });
+    bouton.className = 'btn btn-sm btn-primary';
+  }
 }

@@ -104,10 +104,10 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         <div class="search-input-wrap" style="flex:1;min-width:200px">
           <span class="search-icon">${lk('search')}</span>
           <input class="search-input" type="text" placeholder="Rechercher…"
-            value="${App.searchTerm||''}" oninput="App.handleSearch(this.value)" onkeydown="App.handleSearchKey(event)">
+            value="${App.searchTerm||''}" data-lk-input="${_lkN}App.handleSearch(this.value)" data-lk-keydown="${_lkN}App.handleSearchKey(event)">
         </div>
         ${FiltresEngine.renderButton('historique')}
-        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="App.setRowsPerPage(this.value,'historique')" title="Lignes par page">
+        <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}App.setRowsPerPage(this.value,'historique')" title="Lignes par page">
           <option value="10"  ${perPage===10?'selected':''}>10</option>
           <option value="25"  ${perPage===25?'selected':''}>25</option>
           <option value="50"  ${perPage===50?'selected':''}>50</option>
@@ -117,29 +117,29 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         </select>
         ${isManager ? `
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none">
-          <input type="checkbox" id="chkSup" ${st.showSuppressions?'checked':''} onchange="toggleHisto('sup',this.checked)" style="width:15px;height:15px">
+          <input type="checkbox" id="chkSup" ${st.showSuppressions?'checked':''} data-lk-change="${_lkN}toggleHisto('sup',this.checked)" style="width:15px;height:15px">
           <span>${lk('trash')} Suppressions</span>
           <span style="background:var(--gray-border);border-radius:10px;padding:1px 8px;font-size:11px">${suppressions.length}</span>
         </label>` : ''}
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none">
-          <input type="checkbox" id="chkDem" ${st.showDemandes?'checked':''} onchange="toggleHisto('dem',this.checked)" style="width:15px;height:15px">
+          <input type="checkbox" id="chkDem" ${st.showDemandes?'checked':''} data-lk-change="${_lkN}toggleHisto('dem',this.checked)" style="width:15px;height:15px">
           <span>${lk('folder')} Demandes clôturées</span>
           <span style="background:var(--gray-border);border-radius:10px;padding:1px 8px;font-size:11px">${demandes.length}</span>
         </label>
         ${isManager ? `
         ${_HISTO_GROUPES_INTERV.map(g => `
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none">
-          <input type="checkbox" id="chk_${g.cle}" ${st[g.etat]?'checked':''} onchange="toggleHisto('${g.cle}',this.checked)" style="width:15px;height:15px">
+          <input type="checkbox" id="chk_${g.cle}" ${st[g.etat]?'checked':''} data-lk-change="${_lkN}toggleHisto(${jsArg(g.cle)},this.checked)" style="width:15px;height:15px">
           <span>${g.case}</span>
           <span style="background:var(--gray-border);border-radius:10px;padding:1px 8px;font-size:11px">${interventionsArchivees.filter(g.garde).length}</span>
         </label>`).join('')}
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none">
-          <input type="checkbox" id="chkCompta" ${st.showComptaClotures?'checked':''} onchange="toggleHisto('compta',this.checked)" style="width:15px;height:15px">
+          <input type="checkbox" id="chkCompta" ${st.showComptaClotures?'checked':''} data-lk-change="${_lkN}toggleHisto('compta',this.checked)" style="width:15px;height:15px">
           <span>${lk('lock')} Fiches compta clôturées</span>
           <span style="background:var(--gray-border);border-radius:10px;padding:1px 8px;font-size:11px">${comptaClotures.length}</span>
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none">
-          <input type="checkbox" id="chkSorties" ${st.showSorties?'checked':''} onchange="toggleHisto('sorties',this.checked)" style="width:15px;height:15px">
+          <input type="checkbox" id="chkSorties" ${st.showSorties?'checked':''} data-lk-change="${_lkN}toggleHisto('sorties',this.checked)" style="width:15px;height:15px">
           <span>${lk('clipboard-list')} Inventaire complet</span>
           <span style="background:var(--gray-border);border-radius:10px;padding:1px 8px;font-size:11px">${tousBiens.length + tousEquipements.length}</span>
         </label>` : ''}
@@ -194,8 +194,8 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
       pageRowsInterv.forEach(r => {
         const coutTotal = (parseFloat(r.MontantPieces)||0) + (parseFloat(r.MontantMainOeuvre)||0) + (parseFloat(r.Montant)||0) + (parseFloat(r.MontantHT)||0);
         const color = typeColors[r.Type] || 'gray';
-        html += `<tr style="cursor:pointer" onclick="voirInterventionArchivee(${r.Id})"
-          onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+        html += `<tr style="cursor:pointer" data-lk-click="${_lkN}voirInterventionArchivee(${r.Id})"
+          data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td style="font-family:monospace;font-size:12px">${escHtml(r.Numero||'—')}</td>
           <td><span class="badge badge-${color}">${escHtml(r.Type||'—')}</span></td>
           <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.Description||'—')}${r.PlanNumero ? `<div style="font-size:11px;color:var(--gray-text)" title="Plan">${lk('calendar-days')} ${escHtml(r.PlanNumero)}${r.PlanTitre ? ' — ' + escHtml(r.PlanTitre) : ''}</div>` : ''}</td>
@@ -216,9 +216,9 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         <span>${totalInterv} <span>${totalInterv>1?'enregistrements':'enregistrement'}</span> — <span>Affichage</span> ${fromInterv}-${toInterv}</span>
         ${totalPagesInterv>1 ? `
           <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="App.setPage(${pageInterv-1},'${keyInterv}')">←</button>
+            <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}App.setPage(${pageInterv-1},${jsArg(keyInterv)})">←</button>
             <span style="font-size:12px;color:var(--gray-text)">Page ${pageInterv} / ${totalPagesInterv}</span>
-            <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="App.setPage(${pageInterv+1},'${keyInterv}')">→</button>
+            <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}App.setPage(${pageInterv+1},${jsArg(keyInterv)})">→</button>
           </div>` : ''}
       </div>
     </div>`;
@@ -266,8 +266,8 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
       };
       pageRowsSup.forEach(r => {
         const color = modColors[r.TableSource] || 'gray';
-        html += `<tr style="cursor:pointer" onclick="voirSuppression(${r.Id})"
-          onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+        html += `<tr style="cursor:pointer" data-lk-click="${_lkN}voirSuppression(${r.Id})"
+          data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td><span class="badge badge-${color}">${escHtml(r.TableSource||'—')}</span></td>
           <td style="font-family:monospace;font-size:12px">${escHtml(r.Numero||'—')}</td>
           <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.Description||'—')}</td>
@@ -286,9 +286,9 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         <span>${totalSup} <span>${totalSup>1?'enregistrements':'enregistrement'}</span> — <span>Affichage</span> ${fromSup}-${toSup}</span>
         ${totalPagesSup>1 ? `
           <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="App.setPage(${pageSup-1},'${keySup}')">←</button>
+            <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}App.setPage(${pageSup-1},${jsArg(keySup)})">←</button>
             <span style="font-size:12px;color:var(--gray-text)">Page ${pageSup} / ${totalPagesSup}</span>
-            <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="App.setPage(${pageSup+1},'${keySup}')">→</button>
+            <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}App.setPage(${pageSup+1},${jsArg(keySup)})">→</button>
           </div>` : ''}
       </div>
     </div>`;
@@ -336,8 +336,8 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
     } else {
       pageRowsDem.forEach(d => {
         const lieu = [d.Batiment ? escHtml(d.Batiment) : null, d.Bureau?`Bureau ${escHtml(d.Bureau||'')}`:null].filter(Boolean).join(' · ') || '—';
-        html += `<tr style="cursor:pointer" onclick="voirDemandeHistorique(${d.Id})"
-          onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+        html += `<tr style="cursor:pointer" data-lk-click="${_lkN}voirDemandeHistorique(${d.Id})"
+          data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td style="font-weight:500;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(d.Titre||'')}</td>
           <td>${bU(d.Urgence)}</td>
           <td>${bS(d.Statut)}</td>
@@ -358,9 +358,9 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         <span>${totalDem} <span>${totalDem>1?'enregistrements':'enregistrement'}</span> — <span>Affichage</span> ${fromDem}-${toDem}</span>
         ${totalPagesDem>1 ? `
           <div style="display:flex;align-items:center;gap:8px">
-            <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="App.setPage(${pageDem-1},'${keyDem}')">←</button>
+            <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}App.setPage(${pageDem-1},${jsArg(keyDem)})">←</button>
             <span style="font-size:12px;color:var(--gray-text)">Page ${pageDem} / ${totalPagesDem}</span>
-            <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="App.setPage(${pageDem+1},'${keyDem}')">→</button>
+            <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}App.setPage(${pageDem+1},${jsArg(keyDem)})">→</button>
           </div>` : ''}
       </div>
     </div>`;
@@ -392,7 +392,7 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
       rows.forEach(r => {
         const asset = `${r.AssetType === 'Bien' ? lk('building-complex') : lk('settings')} ${escHtml(r.AssetNumero||'')} ${escHtml(r.AssetLabel||'')}`.trim();
         const amort = r.DureeAmortissement ? `${r.DureeAmortissement} ans` : '—';
-        html += `<tr style="cursor:pointer" onclick="voirFicheComptaCloture(${r.Id})" onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+        html += `<tr style="cursor:pointer" data-lk-click="${_lkN}voirFicheComptaCloture(${r.Id})" data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td style="font-weight:600;font-size:12px;font-family:monospace">${escHtml(r.NumeroImmo||'—')}</td>
           <td style="font-size:13px">${asset||'—'}</td>
           <td style="font-size:12px;color:var(--gray-text)">${escHtml(r.CompteImmo||'—')}</td>
@@ -455,8 +455,8 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
         const comptaBadge = r._compta
           ? ('<span class="badge badge-teal" style="font-size:10px">' + lk('circle-check', 'ok') + ' Oui</span>')
           : ('<span class="badge badge-red" style="font-size:10px">' + lk('triangle-exclamation-point', 'warn') + ' Non</span>');
-        html += `<tr style="cursor:pointer;${rowStyle}" onclick="${viewFn}(${r.Id})"
-          onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+        html += `<tr style="cursor:pointer;${rowStyle}" data-lk-click="${_lkN}${viewFn}(${r.Id})"
+          data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td>${r._icon} ${r._type}</td>
           <td style="font-family:monospace;font-weight:600;font-size:12px">${escHtml(r._label||'—')}</td>
           <td style="font-size:12px">${escHtml(r._detail||'—')}</td>
@@ -466,7 +466,7 @@ function _renderHistorique(c, suppressions, demandes, interventionsArchivees, co
           <td style="font-size:12px;color:var(--gray-text)">${escHtml(r.Batiment||'—')}</td>
           <td style="font-size:11px;color:var(--gray-text)">${escHtml(r.CreatedBy||'—')}</td>
           <td style="font-size:11px;color:var(--gray-text)">${escHtml(r.UpdatedBy||'—')}</td>
-          <td><button class="icon-btn" onclick="event.stopPropagation();${viewFn}(${r.Id})" title="Consulter la fiche">${lk('eye')}</button></td>
+          <td><button class="icon-btn" data-lk-click="${_lkN}event.stopPropagation();${viewFn}(${r.Id})" title="Consulter la fiche">${lk('eye')}</button></td>
         </tr>`;
       });
     }

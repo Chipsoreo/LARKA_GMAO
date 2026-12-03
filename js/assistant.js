@@ -85,20 +85,20 @@ function initAssistant() {
             <li>« Stock de plomberie en alerte »</li>
           </ul>`;
   const _suggestions = _isDemandeur
-    ? `<button class="assistant-suggestion" onclick="_askSuggestion(this)">Qui contacter ?</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Ma dernière demande</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Catégories disponibles</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Les rôles Larka</button>`
-    : `<button class="assistant-suggestion" onclick="_askSuggestion(this)">Interventions préventives</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Contrats qui expirent</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Stock en alerte</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Chercher un document</button>
-        <button class="assistant-suggestion" onclick="_askSuggestion(this)">Bilan énergie</button>`;
+    ? `<button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Qui contacter ?</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Ma dernière demande</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Catégories disponibles</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Les rôles Larka</button>`
+    : `<button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Interventions préventives</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Contrats qui expirent</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Stock en alerte</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Chercher un document</button>
+        <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Bilan énergie</button>`;
 
   const _rgpdNotice = '<div style="margin-top:8px;padding:6px 10px;background:rgba(26,179,148,.08);border:1px solid rgba(26,179,148,.2);border-radius:8px;font-size:10.5px;color:var(--gray-text);line-height:1.5">'
     + (lk('lock') + ' <strong>RGPD</strong> : Les données personnelles (noms, emails, téléphones) sont anonymisées avant envoi à l\'IA. ')
     + 'Aucune conversation n\'est stockée côté serveur. '
-    + '<a href="#" onclick="event.preventDefault();_showRgpdDetail()" style="color:var(--teal);text-decoration:underline">En savoir plus</a>'
+    + ('<a href="#" data-lk-click="' + _lkN + 'event.preventDefault();_showRgpdDetail()" style="color:var(--teal);text-decoration:underline">En savoir plus</a>')
     + '</div>';
 
   const panel = document.createElement('div');
@@ -113,15 +113,15 @@ function initAssistant() {
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:4px">
-        <button id="assistantResetBtn" onclick="resetAssistant()"
+        <button id="assistantResetBtn" data-lk-click="${_lkN}resetAssistant()"
                 title="Effacer la conversation et recommencer"
                 aria-label="Réinitialiser la conversation"
                 style="background:none;border:none;color:white;font-size:16px;cursor:pointer;padding:6px 8px;border-radius:6px;opacity:.85;line-height:1"
-                onmouseover="this.style.background='rgba(255,255,255,.12)';this.style.opacity='1'"
-                onmouseout="this.style.background='none';this.style.opacity='.85'">
+                data-lk-mouseover="${_lkN}this.style.background='rgba(255,255,255,.12)';this.style.opacity='1'"
+                data-lk-mouseout="${_lkN}this.style.background='none';this.style.opacity='.85'">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
         </button>
-        <button onclick="toggleAssistant()" style="background:none;border:none;color:white;font-size:20px;cursor:pointer;padding:4px">✕</button>
+        <button data-lk-click="${_lkN}toggleAssistant()" style="background:none;border:none;color:white;font-size:20px;cursor:pointer;padding:4px">✕</button>
       </div>
     </div>
     <div id="assistantMessages">
@@ -140,8 +140,8 @@ function initAssistant() {
       </div>
       <div style="display:flex;gap:8px">
         <input type="text" id="assistantInput" placeholder="Posez votre question…"
-          onkeydown="if(event.key==='Enter')askAssistant()">
-        <button id="assistantSendBtn" onclick="_assistantBusy ? stopAssistant() : askAssistant()" title="Envoyer">
+          data-lk-keydown="${_lkN}if(event.key==='Enter')askAssistant()">
+        <button id="assistantSendBtn" data-lk-click="${_lkN}_assistantBoutonEnvoi()" title="Envoyer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         </button>
       </div>
@@ -845,7 +845,7 @@ function _formatReply(text) {
   // ── Liens modules : [MODULE:identifiant:libellé] → écran du module.
   //    L'identifiant est contraint (a-z0-9.-) : rien d'autre n'entre dans l'onclick.
   html = html.replace(/\[MODULE:([a-z0-9\-]+\.[a-z0-9\-]+):([^\]]+)\]/g, (_, id, label) =>
-    `<a href="#" onclick="event.preventDefault();_assistantOpenModule('${id}')" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:6px;font-size:12px;text-decoration:none;color:var(--blue);font-weight:500;margin:2px 0">${lk('puzzle')} ${_escAttr(label)}</a>`);
+    `<a href="#" data-lk-click="${_lkN}event.preventDefault();_assistantOpenModule(${jsArg(id)})" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:6px;font-size:12px;text-decoration:none;color:var(--blue);font-weight:500;margin:2px 0">${lk('puzzle')} ${_escAttr(label)}</a>`);
 
   // ── Liens fiches : trois formats supportés
   //    [FICHE:type:id:label]                  → fiche simple ou plan sans sélection
@@ -864,7 +864,7 @@ function _formatReply(text) {
   const pagesAutorisees = { connect: lk('satellite-dish'), connect_alarmes: lk('bell'), connect_config: lk('plug'), energie: lk('zap') };
   html = html.replace(/\[PAGE:([a-z_]+):([^\]]+)\]/g, (_, page, label) => {
     if (!Object.prototype.hasOwnProperty.call(pagesAutorisees, page)) return _escAttr(label);
-    return `<a href="#" onclick="event.preventDefault();toggleAssistant();navigate('${page}')" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:6px;font-size:12px;text-decoration:none;color:var(--blue);font-weight:500;margin:2px 0">${pagesAutorisees[page]} ${_escAttr(label)}</a>`;
+    return `<a href="#" data-lk-click="${_lkN}event.preventDefault();toggleAssistant();navigate(${jsArg(page)})" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:6px;font-size:12px;text-decoration:none;color:var(--blue);font-weight:500;margin:2px 0">${pagesAutorisees[page]} ${_escAttr(label)}</a>`;
   });
 
   // Regex unifiée qui capture les trois formats : type, id principal, segment optionnel (id ou liste avec virgules+espaces tolérés), label.
@@ -896,7 +896,7 @@ function _formatReply(text) {
       if (!action) return _escAttr(label);
       actionCall = action(safeId);
     }
-    return `<a href="#" onclick="event.preventDefault();toggleAssistant();${actionCall}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:6px;font-size:12px;text-decoration:none;color:var(--blue);font-weight:500;margin:2px 0">${icon} ${safeLabel}</a>`;
+    return `<a href="#" data-lk-click="${_lkN}event.preventDefault();toggleAssistant();${actionCall}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:6px;font-size:12px;text-decoration:none;color:var(--blue);font-weight:500;margin:2px 0">${icon} ${safeLabel}</a>`;
   });
 
   // Markdown basique
@@ -1308,3 +1308,6 @@ function _showRgpdDetail() {
     <strong>Droit d'accès :</strong> Contactez votre administrateur Larka pour exercer vos droits (accès, rectification, suppression).
   </div>`);
 }
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _assistantBoutonEnvoi() { if (_assistantBusy) stopAssistant(); else askAssistant(); }

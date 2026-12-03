@@ -181,14 +181,14 @@ function _renderDocCard(d, entiteType, entiteId) {
   if (isSP) {
     // Lien SharePoint : icône SP distinctive, clic = aperçu intégré
     const spKind = isImg ? 'image' : isPdf ? 'pdf' : 'other';
-    thumbHtml = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#e8f4f8;border-radius:6px 6px 0 0;cursor:pointer" onclick="_spPreviewSPDoc(${d.Id},'${spKind}',${nomArg})" title="Cliquer pour prévisualiser">
+    thumbHtml = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#e8f4f8;border-radius:6px 6px 0 0;cursor:pointer" data-lk-click="${_lkN}_spPreviewSPDoc(${d.Id},${jsArg(spKind)},${nomArg})" title="Cliquer pour prévisualiser">
       <span style="font-size:28px">${lk('pin')}</span>
       <span style="font-size:8px;color:#0078d4;font-weight:700;margin-top:2px;letter-spacing:.3px">SHAREPOINT</span>
     </div>`;
   } else if (isImg) {
-    thumbHtml = `<img src="${previewUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:6px 6px 0 0;cursor:pointer" onclick="previewDocModal(${d.Id},'image',${nomArg})" loading="lazy" alt="${nomTxt}">`;
+    thumbHtml = `<img src="${previewUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:6px 6px 0 0;cursor:pointer" data-lk-click="${_lkN}previewDocModal(${d.Id},'image',${nomArg})" loading="lazy" alt="${nomTxt}">`;
   } else if (isPdf) {
-    thumbHtml = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fef2f2;border-radius:6px 6px 0 0;cursor:pointer" onclick="previewDocModal(${d.Id},'pdf',${nomArg})" title="Cliquer pour prévisualiser">
+    thumbHtml = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fef2f2;border-radius:6px 6px 0 0;cursor:pointer" data-lk-click="${_lkN}previewDocModal(${d.Id},'pdf',${nomArg})" title="Cliquer pour prévisualiser">
       <span style="font-size:32px">${lk('file-text')}</span>
       <span style="font-size:9px;color:var(--red);font-weight:600;margin-top:2px">PDF</span>
     </div>`;
@@ -200,23 +200,23 @@ function _renderDocCard(d, entiteType, entiteId) {
   let actionBtn;
   if (isSP) {
     actionBtn = `<span style="display:inline-flex;gap:8px;align-items:center">
-      <button onclick="ouvrirDocSharePoint(${d.Id})" style="background:none;border:none;cursor:pointer;font-size:14px;padding:0" title="Ouvrir dans SharePoint">${lk('link')}</button>
-      ${_spLectureSeule ? `<span style="font-size:12px;opacity:.5" title="Consultation seule — téléchargement désactivé">${lk('eye')}</span>` : `<button data-sp-dl onclick="_spTelecharger(${d.Id},${nomArg},${aCopie})" style="background:none;border:none;cursor:pointer;font-size:14px;padding:0" title="Télécharger">${lk('arrow-down')}</button>`}
+      <button data-lk-click="${_lkN}ouvrirDocSharePoint(${d.Id})" style="background:none;border:none;cursor:pointer;font-size:14px;padding:0" title="Ouvrir dans SharePoint">${lk('link')}</button>
+      ${_spLectureSeule ? `<span style="font-size:12px;opacity:.5" title="Consultation seule — téléchargement désactivé">${lk('eye')}</span>` : `<button data-sp-dl data-lk-click="${_lkN}_spTelecharger(${d.Id},${nomArg},${aCopie})" style="background:none;border:none;cursor:pointer;font-size:14px;padding:0" title="Télécharger">${lk('arrow-down')}</button>`}
     </span>`;
   } else {
-    actionBtn = `<button onclick="DocumentsApi.download(${d.Id},${nomArg})" style="background:none;border:none;cursor:pointer;font-size:14px;padding:0" title="Télécharger">${lk('arrow-down')}</button>`;
+    actionBtn = `<button data-lk-click="${_lkN}DocumentsApi.download(${d.Id},${nomArg})" style="background:none;border:none;cursor:pointer;font-size:14px;padding:0" title="Télécharger">${lk('arrow-down')}</button>`;
   }
 
   return `
   <div style="width:130px;border:1px solid ${isSP?'#0078d4':'var(--gray-border)'};border-radius:8px;overflow:hidden;background:white;flex-shrink:0">
     <div style="width:100%;height:90px;overflow:hidden;position:relative">
       ${thumbHtml}
-      ${canEdit() ? `<button onclick="event.stopPropagation();supprimerDoc(${d.Id},'${entiteType}',${entiteId})" style="position:absolute;top:4px;right:4px;background:rgba(220,53,69,.85);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Supprimer">×</button>` : ''}
+      ${canEdit() ? `<button data-lk-click="${_lkN}event.stopPropagation();supprimerDoc(${d.Id},${jsArg(entiteType)},${entiteId})" style="position:absolute;top:4px;right:4px;background:rgba(220,53,69,.85);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Supprimer">×</button>` : ''}
     </div>
     <div style="padding:6px 8px">
       <div style="font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${nomTxt}">${nomTxt || '—'}</div>
       <div style="font-size:10px;color:var(--gray-text);display:flex;justify-content:space-between;align-items:center;margin-top:2px">
-        <span>${isSP ? `${lk('pin')} SP${aCopie ? ` <button onclick="_spMenuCopie(${d.Id},${nomArg},${jsArg(d.CopieLocaleMime || '')},${jsArg(d.CopieLocaleDate || '')})" style="background:none;border:none;cursor:pointer;font-size:12px;padding:0" title="${copieTip}">${lk('save')}</button>` : ''}` : fmtTaille(d.Taille)}</span>
+        <span>${isSP ? `${lk('pin')} SP${aCopie ? ` <button data-lk-click="${_lkN}_spMenuCopie(${d.Id},${nomArg},${jsArg(d.CopieLocaleMime || '')},${jsArg(d.CopieLocaleDate || '')})" style="background:none;border:none;cursor:pointer;font-size:12px;padding:0" title="${copieTip}">${lk('save')}</button>` : ''}` : fmtTaille(d.Taille)}</span>
         ${actionBtn}
       </div>
     </div>
@@ -231,7 +231,7 @@ function _renderPendingCard(p, idx, pendingKey) {
     <div style="width:100%;height:90px;overflow:hidden;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center">
       <span style="font-size:30px">${lk('pin')}</span>
       <span style="font-size:9px;color:#0078d4;font-weight:700">SHAREPOINT${p.copie ? ' + COPIE' : ''}</span>
-      <button onclick="event.stopPropagation();removePendingDoc('${pendingKey}',${idx})" style="position:absolute;top:4px;right:4px;background:rgba(220,53,69,.85);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Retirer">×</button>
+      <button data-lk-click="${_lkN}event.stopPropagation();removePendingDoc(${jsArg(pendingKey)},${idx})" style="position:absolute;top:4px;right:4px;background:rgba(220,53,69,.85);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Retirer">×</button>
       <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,120,212,.85);color:white;text-align:center;font-size:9px;font-weight:600;padding:2px 0">LIÉ À L'ENREGISTREMENT</div>
     </div>
     <div style="padding:6px 8px">
@@ -249,9 +249,9 @@ function _renderPendingCard(p, idx, pendingKey) {
 
   let thumbHtml;
   if (isImg && p._blobUrl) {
-    thumbHtml = `<img src="${p._blobUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:6px 6px 0 0;cursor:pointer" onclick="previewPendingDoc('${pendingKey}',${idx})" loading="lazy">`;
+    thumbHtml = `<img src="${p._blobUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:6px 6px 0 0;cursor:pointer" data-lk-click="${_lkN}previewPendingDoc(${jsArg(pendingKey)},${idx})" loading="lazy">`;
   } else if (isPdf) {
-    thumbHtml = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff3cd;border-radius:6px 6px 0 0;cursor:pointer" onclick="previewPendingDoc('${pendingKey}',${idx})" title="Cliquer pour prévisualiser">
+    thumbHtml = `<div style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff3cd;border-radius:6px 6px 0 0;cursor:pointer" data-lk-click="${_lkN}previewPendingDoc(${jsArg(pendingKey)},${idx})" title="Cliquer pour prévisualiser">
       <span style="font-size:32px">${lk('file-text')}</span>
       <span style="font-size:9px;color:var(--orange);font-weight:600;margin-top:2px">PDF</span>
     </div>`;
@@ -263,7 +263,7 @@ function _renderPendingCard(p, idx, pendingKey) {
   <div style="width:130px;border:1px dashed var(--orange);border-radius:8px;overflow:hidden;background:#fffbeb;flex-shrink:0">
     <div style="width:100%;height:90px;overflow:hidden;position:relative">
       ${thumbHtml}
-      <button onclick="event.stopPropagation();removePendingDoc('${pendingKey}',${idx})" style="position:absolute;top:4px;right:4px;background:rgba(220,53,69,.85);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Retirer">×</button>
+      <button data-lk-click="${_lkN}event.stopPropagation();removePendingDoc(${jsArg(pendingKey)},${idx})" style="position:absolute;top:4px;right:4px;background:rgba(220,53,69,.85);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Retirer">×</button>
       <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(245,158,11,.85);color:white;text-align:center;font-size:9px;font-weight:600;padding:2px 0">EN ATTENTE</div>
     </div>
     <div style="padding:6px 8px">
@@ -290,10 +290,10 @@ function _renderUploadZones(counts, entiteType, entiteId, pendingKey) {
     html += `
     <label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px dashed ${plein?'var(--gray-border)':'var(--blue)'};border-radius:6px;font-size:12px;cursor:${plein?'not-allowed':'pointer'};color:${plein?'var(--gray-text)':'var(--blue)'};background:${plein?'var(--gray-bg)':'white'};transition:background .15s"
       title="${plein?'Limite atteinte':'Ajouter un fichier'}"
-      onmouseover="if(!this.querySelector('input').disabled)this.style.background='var(--gray-bg)'" onmouseout="this.style.background='${plein?'var(--gray-bg)':'white'}'">
+      data-lk-mouseover="${_lkN}_docSurvol(this)" data-lk-mouseout="${_lkN}this.style.background=${jsArg(plein?'var(--gray-bg)':'white')}">
       ${cat.icon} + ${cat.label} <span style="font-size:11px;color:var(--gray-text)">${count}/${limite}</span>
       <input type="file" accept="${cat.accept}" ${plein?'disabled':''} style="display:none"
-        onchange="${isExisting ? `uploaderDoc(this,'${entiteType}',${entiteId},'${cat.key}')` : `addPendingDoc(this,'${pendingKey}','${cat.key}')`}">
+        data-lk-change="${_lkN}${isExisting ? `uploaderDoc(this,${jsArg(entiteType)},${+entiteId},${jsArg(cat.key)})` : `addPendingDoc(this,${jsArg(pendingKey)},${jsArg(cat.key)})`}">
     </label>`;
   });
 
@@ -305,7 +305,7 @@ function _renderUploadZones(counts, entiteType, entiteId, pendingKey) {
     html += `
     <button type="button" id="${btnId}"
       style="display:none;align-items:center;gap:6px;padding:6px 12px;border:1px dashed #0078d4;border-radius:6px;font-size:12px;cursor:pointer;color:#0078d4;background:white;transition:background .15s"
-      onmouseover="this.style.background='#e8f4f8'" onmouseout="this.style.background='white'"
+      data-lk-mouseover="${_lkN}this.style.background='#e8f4f8'" data-lk-mouseout="${_lkN}this.style.background='white'"
       title="Lier un fichier depuis SharePoint (raccourci, sans copie)">
       ${lk('pin')} Lier depuis SharePoint
     </button>`;
@@ -539,7 +539,7 @@ async function _spPreviewSPDoc(docId, kind, name) {
         ${lectureSeule
           ? `<span style="font-size:11px;color:var(--gray-text);align-self:center">${lk('eye')} Consultation seule — téléchargement désactivé</span>`
           : `<a href="api/index.php?action=sharepoint_download&id=${docId}" class="btn btn-ghost btn-sm" style="text-decoration:none">${lk('arrow-down')} Télécharger</a>`}
-        <button class="btn btn-ghost btn-sm" onclick="ouvrirDocSharePoint(${docId})">${lk('link')} Ouvrir dans SharePoint</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}ouvrirDocSharePoint(${docId})">${lk('link')} Ouvrir dans SharePoint</button>
         ${_spBoutonsCopie(docId, etat)}
       </div>`;
 
@@ -592,9 +592,9 @@ function _spBoutonsCopie(docId, etat) {
   if (!canEdit() || (etat && etat.lectureSeule)) return '';
   const date = etat && etat.copieLocale;
   return date
-    ? `<button class="btn btn-ghost btn-sm" onclick="_spCopierLocal(${docId})" title="Copie du ${escHtml(_spDateFr(date))}">${lk('refresh-cw')} Mettre à jour la copie Larka</button>
-       <button class="btn btn-ghost btn-sm" onclick="_spRetirerCopie(${docId})">${lk('trash')} Retirer la copie</button>`
-    : `<button class="btn btn-ghost btn-sm" onclick="_spCopierLocal(${docId})" title="Consultable ensuite par les comptes sans Microsoft">${lk('save')} Copier dans Larka</button>`;
+    ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spCopierLocal(${docId})" title="Copie du ${escHtml(_spDateFr(date))}">${lk('refresh-cw')} Mettre à jour la copie Larka</button>
+       <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spRetirerCopie(${docId})">${lk('trash')} Retirer la copie</button>`
+    : `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spCopierLocal(${docId})" title="Consultable ensuite par les comptes sans Microsoft">${lk('save')} Copier dans Larka</button>`;
 }
 
 // Fichier ouvert dans un onglet et pas encore copié : on propose la copie
@@ -617,11 +617,11 @@ function _spMenuCopie(docId, name, mime, date) {
   _spOpenViewer(`${name}`, `<div style="font-size:13px;line-height:1.5">
       Copie enregistrée dans Larka le ${escHtml(_spDateFr(date))} : consultable sans compte Microsoft.
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-        <button class="btn btn-primary btn-sm" onclick="_spCloseViewer();_spOuvrirCopie(${docId},${jsArg(name)},${jsArg(mime)})">${lk('eye')} Voir la copie</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_spCloseViewer();_spOuvrirCopie(${docId},${jsArg(name)},${jsArg(mime)})">${lk('eye')} Voir la copie</button>
         ${_spHasToken
-          ? `<button class="btn btn-ghost btn-sm" onclick="_spCopierLocal(${docId})">${lk('refresh-cw')} Mettre à jour depuis SharePoint</button>`
+          ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spCopierLocal(${docId})">${lk('refresh-cw')} Mettre à jour depuis SharePoint</button>`
           : `<span style="font-size:11px;color:var(--gray-text);align-self:center">Mise à jour : connexion Microsoft requise.</span>`}
-        <button class="btn btn-ghost btn-sm" onclick="_spRetirerCopie(${docId})">${lk('trash')} Retirer la copie</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spRetirerCopie(${docId})">${lk('trash')} Retirer la copie</button>
       </div>
     </div>`);
 }
@@ -688,7 +688,7 @@ function _spFicheHorsLigne(docId, name, etat) {
       </div>
 
       ${(etat.copieLocale || d.CopieLocaleDate) ? `<div>
-        <button class="btn btn-primary btn-sm" onclick="closeModal();_spOuvrirCopie(${docId},${jsArg(nom)},${jsArg(etat.copieMime || d.CopieLocaleMime || '')})">${lk('eye')} Voir la copie enregistrée dans Larka</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}closeModal();_spOuvrirCopie(${docId},${jsArg(nom)},${jsArg(etat.copieMime || d.CopieLocaleMime || '')})">${lk('eye')} Voir la copie enregistrée dans Larka</button>
         <div style="font-size:11px;color:var(--gray-text);margin-top:5px">Copie du ${escHtml(_spDateFr(etat.copieLocale || d.CopieLocaleDate))}.</div>
       </div>` : ''}
 
@@ -751,12 +751,12 @@ async function ouvrirNavigateurSharePoint(entiteType, entiteId, pendingKey = '')
         <div id="spBreadcrumb" style="font-size:12px;color:var(--gray-text);flex:1"></div>
         <div id="spSearchBox" style="position:relative;flex:0 0 220px;display:none">
           <input type="text" id="spSearchInput" class="form-control" placeholder="Rechercher…"
-            style="font-size:12px;padding:6px 10px 6px 30px" onkeydown="if(event.key==='Enter')rechercherSharePoint()">
+            style="font-size:12px;padding:6px 10px 6px 30px" data-lk-keydown="${_lkN}if(event.key==='Enter')rechercherSharePoint()">
           <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none">${lk('search')}</span>
         </div>
       </div>
       ${_spLectureSeule ? '' : `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:0 0 10px;padding:8px 10px;background:var(--gray-bg);border-radius:6px;cursor:pointer">
-        <input type="checkbox" id="spCopieLocale" style="margin-top:2px" ${_spCopieParDefaut() ? 'checked' : ''} onchange="_spCopieParDefaut(this.checked)">
+        <input type="checkbox" id="spCopieLocale" style="margin-top:2px" ${_spCopieParDefaut() ? 'checked' : ''} data-lk-change="${_lkN}_spCopieParDefaut(this.checked)">
         <span><strong>Copier aussi le fichier dans Larka</strong><br>
         <span style="color:var(--gray-text)">Les comptes sans connexion Microsoft pourront le consulter (un fichier Office est enregistré en PDF).</span></span>
       </label>`}
@@ -799,11 +799,11 @@ function _spShowLoading(msg = 'Chargement…') {
 function _spUpdateBreadcrumb() {
   const el = document.getElementById('spBreadcrumb');
   if (!el) return;
-  let html = `<span style="cursor:pointer;color:var(--blue)" onclick="_spLoadHome()">${lk('pin')} SharePoint</span>`;
+  let html = `<span style="cursor:pointer;color:var(--blue)" data-lk-click="${_lkN}_spLoadHome()">${lk('pin')} SharePoint</span>`;
   _spContext.breadcrumb.forEach((b, i) => {
     html += ` <span style="color:var(--gray-text)">›</span> `;
     if (i < _spContext.breadcrumb.length - 1) {
-      html += `<span style="cursor:pointer;color:var(--blue)" onclick="_spGoToLevel(${i})">${escHtml(b.label)}</span>`;
+      html += `<span style="cursor:pointer;color:var(--blue)" data-lk-click="${_lkN}_spGoToLevel(${i})">${escHtml(b.label)}</span>`;
     } else {
       html += `<span style="font-weight:600">${escHtml(b.label)}</span>`;
     }
@@ -848,8 +848,8 @@ async function _spLoadHome(top) {
     <div style="font-size:11px;font-weight:700;color:var(--gray-text);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">${lk('search')} Rechercher</div>
     <div style="display:flex;gap:8px;align-items:center">
       <input type="text" id="spSiteSearch" class="form-control" placeholder="Nom d'un fichier, dossier ou site…"
-        style="font-size:13px;flex:1" onkeydown="if(event.key==='Enter')_spSearchAll()">
-      <button class="btn btn-primary btn-sm" onclick="_spSearchAll()">Chercher</button>
+        style="font-size:13px;flex:1" data-lk-keydown="${_lkN}if(event.key==='Enter')_spSearchAll()">
+      <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_spSearchAll()">Chercher</button>
     </div>
     <div style="font-size:10px;color:var(--gray-text);margin-top:4px">Cherche dans tout SharePoint : fichiers, dossiers et sites.</div>
   </div>`;
@@ -878,7 +878,7 @@ async function _spLoadHome(top) {
   const _favCount = _spFavGet().length;
   if (_favCount > 0) {
     html += `<div style="margin-top:2px">
-      <button class="btn btn-ghost btn-sm" style="font-size:12px" onclick="_spShowAllSites()">${lk('globe')} Parcourir tous les sites disponibles…</button>
+      <button class="btn btn-ghost btn-sm" style="font-size:12px" data-lk-click="${_lkN}_spShowAllSites()">${lk('globe')} Parcourir tous les sites disponibles…</button>
     </div>`;
   } else {
     try {
@@ -916,12 +916,12 @@ async function _spShowAllSites(top) {
     const el = document.getElementById('spContent');
     if (!sites.length) {
       el.innerHTML = `<div style="text-align:center;padding:30px;color:var(--gray-text)">Aucun site accessible.</div>
-        <div style="text-align:center"><button class="btn btn-ghost btn-sm" onclick="_spLoadHome()">← Retour</button></div>`;
+        <div style="text-align:center"><button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spLoadHome()">← Retour</button></div>`;
       return;
     }
     el.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;width:100%">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div style="font-size:11px;color:var(--gray-text)">Tous les sites — <span style="cursor:pointer;color:var(--blue)" onclick="_spLoadHome()">← Retour</span></div>
+        <div style="font-size:11px;color:var(--gray-text)">Tous les sites — <span style="cursor:pointer;color:var(--blue)" data-lk-click="${_lkN}_spLoadHome()">← Retour</span></div>
         ${_spCountSelector(top, '_spShowAllSites')}
       </div>
       ${_spRenderSiteGroups(sites)}
@@ -992,15 +992,15 @@ function _spFavFolderItem(f) {
   const eSN = jsArg(f.siteName || '');
   const sub = f.siteName ? ('Dossier · ' + f.siteName) : 'Dossier SharePoint';
   return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--gray-border);background:white;transition:background .15s"
-    onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background='white'"
-    onclick="_spOpenFavFolder(${eD},${eI},${eN},${eS})">
+    data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background='white'"
+    data-lk-click="${_lkN}_spOpenFavFolder(${eD},${eI},${eN},${eS})">
     <span style="font-size:20px">${lk('folder')}</span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(nm)}</div>
       <div style="font-size:10px;color:var(--gray-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(sub)}</div>
     </div>
     <span title="Retirer des favoris" style="font-size:17px;line-height:1;cursor:pointer;padding:2px 5px;color:#f5b301"
-      onclick="event.stopPropagation();_spFavToggleFolder(${eD},${eI},${eN},${eS},${eSN},this)">★</span>
+      data-lk-click="${_lkN}event.stopPropagation();_spFavToggleFolder(${eD},${eI},${eN},${eS},${eSN},this)">★</span>
     <span style="font-size:14px;color:var(--gray-text)">›</span>
   </div>`;
 }
@@ -1053,7 +1053,7 @@ function _spRenderSiteGroups(sites) {
 function _spCountSelector(current, fnName) {
   const opts = [25, 50, 100, 200].map(n => `<option value="${n}" ${n === current ? 'selected' : ''}>${n}</option>`).join('');
   return `<label style="font-size:11px;color:var(--gray-text);display:inline-flex;align-items:center;gap:4px">
-    Afficher <select onchange="${fnName}(this.value)" style="font-size:11px;padding:2px 4px;border-radius:6px;border:1px solid var(--gray-border)">${opts}</select> max.
+    Afficher <select data-lk-change="${_lkN}${fnName}(this.value)" style="font-size:11px;padding:2px 4px;border-radius:6px;border:1px solid var(--gray-border)">${opts}</select> max.
   </label>`;
 }
 
@@ -1063,15 +1063,15 @@ function _spSiteItem(s) {
   const safeId   = jsArg(s.id || '');
   const isFav = _spFavIs(s.id);
   return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--gray-border);background:white;transition:background .15s"
-    onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background='white'"
-    onclick="_spSelectSite(${safeId},${safeName})">
+    data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background='white'"
+    data-lk-click="${_lkN}_spSelectSite(${safeId},${safeName})">
     <span style="font-size:20px">${s.followed ? lk('star', 'p jaune') : lk('globe')}</span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(s.name||'Sans nom')}</div>
       ${s.description ? `<div style="font-size:10px;color:var(--gray-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(s.description)}</div>` : ''}
     </div>
     <span title="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" style="font-size:17px;line-height:1;cursor:pointer;padding:2px 5px;color:${isFav ? '#f5b301' : 'var(--gray-text)'}"
-      onclick="event.stopPropagation();_spFavToggle(${safeId},${safeName},${safeUrl},this)">${isFav ? '★' : '☆'}</span>
+      data-lk-click="${_lkN}event.stopPropagation();_spFavToggle(${safeId},${safeName},${safeUrl},this)">${isFav ? '★' : '☆'}</span>
     <span style="font-size:14px;color:var(--gray-text)">›</span>
   </div>`;
 }
@@ -1079,8 +1079,8 @@ function _spSiteItem(s) {
 function _spDriveItem(d, siteId) {
   const safeName = jsArg(d.name || 'Drive');
   return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--gray-border);background:white;transition:background .15s"
-    onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background='white'"
-    onclick="_spSelectDrive(${jsArg(d.id || '')},${safeName},${jsArg(siteId || '')})">
+    data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background='white'"
+    data-lk-click="${_lkN}_spSelectDrive(${jsArg(d.id || '')},${safeName},${jsArg(siteId || '')})">
     <span style="font-size:20px">${d.type==='personal' ? lk('save') : lk('library')}</span>
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600">${escHtml(d.name||'Bibliothèque')}</div>
@@ -1105,12 +1105,12 @@ async function _spSearchSites(top) {
     const el = document.getElementById('spContent');
     if (!sites.length) {
       el.innerHTML = `<div style="text-align:center;padding:30px;color:var(--gray-text)">Aucun site trouvé pour « ${qEsc} ».</div>
-        <div style="text-align:center"><button class="btn btn-ghost btn-sm" onclick="_spLoadHome()">← Retour</button></div>`;
+        <div style="text-align:center"><button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_spLoadHome()">← Retour</button></div>`;
       return;
     }
     el.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;width:100%">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div style="font-size:11px;color:var(--gray-text)">Résultats pour « ${qEsc} » — <span style="cursor:pointer;color:var(--blue)" onclick="_spLoadHome()">← Retour</span></div>
+        <div style="font-size:11px;color:var(--gray-text)">Résultats pour « ${qEsc} » — <span style="cursor:pointer;color:var(--blue)" data-lk-click="${_lkN}_spLoadHome()">← Retour</span></div>
         ${_spCountSelector(top, '_spSearchSites')}
       </div>
       ${_spRenderSiteGroups(sites)}
@@ -1142,7 +1142,7 @@ async function _spSearchAll(top) {
     const el = document.getElementById('spContent');
     let html = `<div style="display:flex;flex-direction:column;gap:12px;width:100%">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <div style="font-size:11px;color:var(--gray-text)">Résultats pour « ${qEsc} » — <span style="cursor:pointer;color:var(--blue)" onclick="_spLoadHome()">← Retour</span></div>
+        <div style="font-size:11px;color:var(--gray-text)">Résultats pour « ${qEsc} » — <span style="cursor:pointer;color:var(--blue)" data-lk-click="${_lkN}_spLoadHome()">← Retour</span></div>
         ${_spCountSelector(top, '_spSearchAll')}
       </div>`;
     if (files.length) {
@@ -1195,7 +1195,7 @@ function _spRenderGlobalFiles(items) {
       : '';
     // Lien externe : https uniquement (jamais « javascript: » ni autre schéma).
     const openLink = /^https:\/\//i.test(f.webUrl || '')
-      ? `<a href="${escHtml(f.webUrl)}" target="_blank" rel="noopener" title="Ouvrir dans SharePoint" style="text-decoration:none;font-size:13px;padding:2px 4px" onclick="event.stopPropagation()">↗</a>`
+      ? `<a href="${escHtml(f.webUrl)}" target="_blank" rel="noopener" title="Ouvrir dans SharePoint" style="text-decoration:none;font-size:13px;padding:2px 4px" data-lk-click="${_lkN}event.stopPropagation()">↗</a>`
       : '';
 
     if (f.isFolder) {
@@ -1203,8 +1203,8 @@ function _spRenderGlobalFiles(items) {
       const eS = jsArg(f.siteId || '');
       const folderFav = _spFavHas('folder:' + f.driveId + ':' + f.id);
       html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--gray-border);background:white;transition:background .15s"
-        onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background='white'"
-        onclick="_spOpenFavFolder(${eD},${eId},${eN},${eS})">
+        data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background='white'"
+        data-lk-click="${_lkN}_spOpenFavFolder(${eD},${eId},${eN},${eS})">
         <span style="font-size:20px">${lk('folder')}</span>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</div>
@@ -1213,13 +1213,13 @@ function _spRenderGlobalFiles(items) {
         </div>
         ${openLink}
         <span title="${folderFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" style="font-size:16px;line-height:1;cursor:pointer;padding:2px 5px;color:${folderFav ? '#f5b301' : 'var(--gray-text)'}"
-          onclick="event.stopPropagation();_spFavToggleFolder(${eD},${eId},${eN},${eS},'',this)">${folderFav ? '★' : '☆'}</span>
+          data-lk-click="${_lkN}event.stopPropagation();_spFavToggleFolder(${eD},${eId},${eN},${eS},'',this)">${folderFav ? '★' : '☆'}</span>
       </div>`;
     } else {
       const safeData = encodeURIComponent(JSON.stringify({ id:f.id, name:f.name, webUrl:f.webUrl, mimeType:f.mimeType, size:f.size, siteId:f.siteId, driveId:f.driveId }));
       html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--gray-border);background:white;transition:background .15s"
-        onmouseover="this.style.background='#e8f4f8';this.style.borderColor='#0078d4'" onmouseout="this.style.background='white';this.style.borderColor='var(--gray-border)'"
-        onclick="_spSelectFile(${jsArg(safeData)}, this)">
+        data-lk-mouseover="${_lkN}this.style.background='#e8f4f8';this.style.borderColor='#0078d4'" data-lk-mouseout="${_lkN}this.style.background='white';this.style.borderColor='var(--gray-border)'"
+        data-lk-click="${_lkN}_spSelectFile(${jsArg(safeData)}, this)">
         <span style="font-size:20px">${icon}</span>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</div>
@@ -1228,7 +1228,7 @@ function _spRenderGlobalFiles(items) {
         </div>
         ${openLink}
         <button data-sp-linkbtn style="background:#0078d4;color:white;border:none;border-radius:4px;padding:4px 10px;font-size:11px;cursor:pointer;font-weight:600;white-space:nowrap"
-          onclick="event.stopPropagation();_spSelectFile(${jsArg(safeData)}, this)">${lk('pin')} Lier</button>
+          data-lk-click="${_lkN}event.stopPropagation();_spSelectFile(${jsArg(safeData)}, this)">${lk('pin')} Lier</button>
       </div>`;
     }
   });
@@ -1311,8 +1311,8 @@ function _spRenderFileList(items, isSearch) {
     if (f.isFolder) {
       const folderFav = _spFavHas('folder:' + _spContext.driveId + ':' + f.id);
       html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;cursor:pointer;transition:background .15s"
-        onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background='transparent'"
-        onclick="_spOpenFolder(${eId},${eN})">
+        data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background='transparent'"
+        data-lk-click="${_lkN}_spOpenFolder(${eId},${eN})">
         <span style="font-size:20px">${icon}</span>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</div>
@@ -1320,14 +1320,14 @@ function _spRenderFileList(items, isSearch) {
         </div>
         <span style="font-size:11px;color:var(--gray-text)">${dateStr}</span>
         <span title="${folderFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" style="font-size:16px;line-height:1;cursor:pointer;padding:2px 5px;color:${folderFav ? '#f5b301' : 'var(--gray-text)'}"
-          onclick="event.stopPropagation();_spFavToggleFolder(${eDrive},${eId},${eN},${eSiteId},${eSite},this)">${folderFav ? '★' : '☆'}</span>
+          data-lk-click="${_lkN}event.stopPropagation();_spFavToggleFolder(${eDrive},${eId},${eN},${eSiteId},${eSite},this)">${folderFav ? '★' : '☆'}</span>
         <span style="font-size:14px;color:var(--gray-text)">›</span>
       </div>`;
     } else {
       const safeData = encodeURIComponent(JSON.stringify({ id:f.id, name:f.name, webUrl:f.webUrl, mimeType:f.mimeType, size:f.size, siteId:_spContext.siteId, driveId:_spContext.driveId }));
       html += `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;cursor:pointer;transition:background .15s;border:1px solid transparent"
-        onmouseover="this.style.background='#e8f4f8';this.style.borderColor='#0078d4'" onmouseout="this.style.background='transparent';this.style.borderColor='transparent'"
-        onclick="_spSelectFile(${jsArg(safeData)}, this)">
+        data-lk-mouseover="${_lkN}this.style.background='#e8f4f8';this.style.borderColor='#0078d4'" data-lk-mouseout="${_lkN}this.style.background='transparent';this.style.borderColor='transparent'"
+        data-lk-click="${_lkN}_spSelectFile(${jsArg(safeData)}, this)">
         <span style="font-size:20px">${icon}</span>
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(f.name)}</div>
@@ -1335,7 +1335,7 @@ function _spRenderFileList(items, isSearch) {
         </div>
         <span style="font-size:11px;color:var(--gray-text)">${dateStr}</span>
         <button data-sp-linkbtn style="background:#0078d4;color:white;border:none;border-radius:4px;padding:4px 10px;font-size:11px;cursor:pointer;font-weight:600;white-space:nowrap"
-          onclick="event.stopPropagation();_spSelectFile(${jsArg(safeData)}, this)">${lk('pin')} Lier</button>
+          data-lk-click="${_lkN}event.stopPropagation();_spSelectFile(${jsArg(safeData)}, this)">${lk('pin')} Lier</button>
       </div>`;
     }
   });
@@ -1575,4 +1575,10 @@ function _spSetOverlayMessage(icon, title, msg, color) {
     const cb = document.getElementById('spWaitClose');
     if (cb) cb.onclick = () => _spCloseWaitOverlay();
   }
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _docSurvol(zone) {
+  const i = zone.querySelector('input');
+  if (!i || !i.disabled) zone.style.background = 'var(--gray-bg)';
 }

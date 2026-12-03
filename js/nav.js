@@ -92,7 +92,7 @@ function plansTabBar(current) {
   // pas d'onglets. (Le Visionneur est redirigé vers 'annuaire' par navigate().)
   if (!role || role === 'Demandeur' || role === 'Visionneur' || role === 'Technicien') return '';
   const tab = (page, icon, label, title) =>
-    '<button onclick="navigate(\'' + page + '\')" title="' + title + '"'
+    ('<button data-lk-click="' + _lkN + 'navigate(') + jsArg(page) + ')" title="' + title + '"'
     + ' style="padding:5px 12px;font-size:12px;font-weight:600;border:1px solid var(--gray-border);cursor:pointer;'
     + 'background:' + (current === page ? 'var(--blue,#2b7be6)' : 'transparent') + ';'
     + 'color:' + (current === page ? '#fff' : 'var(--text)') + ';'
@@ -245,7 +245,7 @@ async function navigate(page) {
         + ('<div style="font-size:32px;margin-bottom:8px">' + lk('triangle-exclamation-point', 'warn') + '</div>')
         + 'Impossible de charger la page <code>' + escHtml(page) + '</code>.<br>'   // FIX : nom de page venu de l'URL (?push_navigate=…)
         + '<span style="font-size:12px;color:var(--gray-text)">' + escHtml(e?.message || 'Erreur réseau') + '</span><br>'
-        + '<button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="navigate(' + jsArg(page) + ')">Réessayer</button>'
+        + ('<button class="btn btn-secondary btn-sm" style="margin-top:12px" data-lk-click="' + _lkN + 'navigate(') + jsArg(page) + ')">Réessayer</button>'
         + '</div>';
     }
     return;
@@ -383,7 +383,7 @@ function _navTitreDeroulantHtml(sectionKey, sectionLabel, cle, replie, icone) {
   return '<div class="' + cls + '"'
     + ' data-section="' + escHtml(sectionKey) + '" data-cle="' + escHtml(cle) + '" data-libelle="' + escHtml(sectionLabel) + '" role="button" tabindex="0"'
     + ' aria-expanded="' + (replie ? 'false' : 'true') + '" title="Afficher ou masquer les entrées"'
-    + ' onclick="basculerSectionNav(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();basculerSectionNav(this)}">'
+    + (' data-lk-click="' + _lkN + 'basculerSectionNav(this)" data-lk-keydown="' + _lkN + 'if(event.key===\'Enter\'){event.preventDefault();basculerSectionNav(this)};if(event.key===\' \'){event.preventDefault();basculerSectionNav(this)}">')
     + '<span class="icon" aria-hidden="true">' + icone + '</span><span class="nav-label">' + escHtml(sectionLabel) + '</span>'
     + '<span class="nav-parent-alarmes" aria-hidden="true"></span><span class="nav-chevron" aria-hidden="true">▾</span></div>';
 }
@@ -524,7 +524,7 @@ async function buildSidebar(user, visibility) {
       App._inventaireAgentActif = true;
       inventaireHtml = `
         <div class="nav-section-title" style="margin-top:8px">Inventaire</div>
-        <div class="nav-item" data-page="inventaire_agent" onclick="navigate('inventaire_agent')">
+        <div class="nav-item" data-page="inventaire_agent" data-lk-click="${_lkN}navigate('inventaire_agent')">
           <span class="icon">${lk('package')}</span><span class="nav-label">Mes biens</span>
         </div>`;
     }
@@ -534,7 +534,7 @@ async function buildSidebar(user, visibility) {
       App._urgencesActif = true;
       urgencesHtml = `
         <div class="nav-section-title" style="margin-top:8px">Sécurité</div>
-        <div class="nav-item" data-page="urgences" onclick="navigate('urgences')">
+        <div class="nav-item" data-page="urgences" data-lk-click="${_lkN}navigate('urgences')">
           <span class="icon">${lk('siren')}</span><span class="nav-label">Procédures d'urgence</span>
         </div>`;
     }
@@ -546,7 +546,7 @@ async function buildSidebar(user, visibility) {
       App._plansDemandeurActif = true;
       plansHtml = `
         <div class="nav-section-title" style="margin-top:8px">Bâtiments</div>
-        <div class="nav-item" data-page="annuaire" onclick="navigate('annuaire')">
+        <div class="nav-item" data-page="annuaire" data-lk-click="${_lkN}navigate('annuaire')">
           <span class="icon">${lk('map')}</span><span class="nav-label">Plans</span>
         </div>`;
     }
@@ -595,7 +595,7 @@ async function buildSidebar(user, visibility) {
         .filter(function(p) { return accordes.includes(p); })
         .forEach(function(p) {
           const it = DEMANDEUR_LECTURE_ITEMS[p];
-          lectureHtml += '<div class="nav-item" data-page="' + p + '" onclick="navigate(\'' + p + '\')" title="' + it.label + ' — lecture seule">'
+          lectureHtml += '<div class="nav-item" data-page="' + p + ('" data-lk-click="' + _lkN + 'navigate(') + jsArg(p) + ')" title="' + it.label + ' — lecture seule">'
                       +  '<span class="icon">' + it.icon + '</span><span class="nav-label">' + it.label + '</span>'
                       +  ('<span title="Lecture seule" style="margin-left:auto;font-size:10px;opacity:.55">' + lk('eye') + '</span>')
                       +  '</div>';
@@ -612,14 +612,14 @@ async function buildSidebar(user, visibility) {
     if (visibility['mobilite_carbone'] === false) App._navMasquees.push({ page: 'mobilite_carbone', label: 'Mobilité carbone', icon: lk('car'), section: 'Mon empreinte' });
     nav.innerHTML = `
       <div class="nav-section-title">Mes demandes</div>
-      <div class="nav-item active" data-page="demandes" onclick="navigate('demandes')">
+      <div class="nav-item active" data-page="demandes" data-lk-click="${_lkN}navigate('demandes')">
         <span class="icon">${lk('file-pen-line')}</span><span class="nav-label">Nouvelle demande</span>
       </div>
-      ${visibility['historique'] === false ? '' : `<div class="nav-item" data-page="historique" onclick="navigate('historique')">
+      ${visibility['historique'] === false ? '' : `<div class="nav-item" data-page="historique" data-lk-click="${_lkN}navigate('historique')">
         <span class="icon">${lk('folder')}</span><span class="nav-label">Demandes passees</span>
       </div>`}
       ${visibility['mobilite_carbone'] === false ? '' : `<div class="nav-section-title" style="margin-top:8px">Mon empreinte</div>
-      <div class="nav-item" data-page="mobilite_carbone" onclick="navigate('mobilite_carbone')">
+      <div class="nav-item" data-page="mobilite_carbone" data-lk-click="${_lkN}navigate('mobilite_carbone')">
         <span class="icon">${lk('car')}</span><span class="nav-label">Mobilité carbone</span>
       </div>`}
       ${inventaireHtml}
@@ -762,7 +762,7 @@ async function buildSidebar(user, visibility) {
     var ferme = NAV_PAGES_CONNECT.includes(n.page) && !App._connectActif;
     menuBase += '<div class="nav-item' + (dansDeroulante ? ' nav-enfant' : '') + (dansDeroulante && sectionReplie ? ' nav-replie' : '') + (ferme ? ' nav-module-ferme' : '') + '" data-page="' + n.page + '" data-label="' + n.label + '"'
               + (dansDeroulante ? ' data-nav-section="' + escHtml(sectionCourante) + '"' : '')
-              + ' onclick="navigate(\'' + n.page + '\')">' +
+              + (' data-lk-click="' + _lkN + 'navigate(') + jsArg(n.page) + ')">' +
                 '<span class="icon">' + n.icon + '</span><span class="nav-label">' + n.label + '</span>' +
                 (ferme ? ('<span class="nav-cadenas" aria-hidden="true">' + lk('lock') + '</span>') : (extras[n.page] || '')) + '</div>';
   });
@@ -781,8 +781,8 @@ async function buildSidebar(user, visibility) {
   // Admin et Gestionnaire : menu + section Administration (toujours en bas)
   nav.innerHTML = menuBase + `
     <div class="nav-section-title" style="margin-top:8px;color:rgba(245,166,35,.6)">Administration</div>
-    <div class="nav-item" data-page="configuration" onclick="navigate('configuration')"><span class="icon">${lk('settings')}</span><span class="nav-label">Configuration</span><span id="badgeDeclarations" style="display:none;background:#f59e0b;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:6px">0</span></div>
-    <div class="nav-item" data-page="extensions" onclick="navigate('extensions')"><span class="icon">${lk('puzzle')}</span><span class="nav-label">Extensions</span></div>
+    <div class="nav-item" data-page="configuration" data-lk-click="${_lkN}navigate('configuration')"><span class="icon">${lk('settings')}</span><span class="nav-label">Configuration</span><span id="badgeDeclarations" style="display:none;background:#f59e0b;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;margin-left:6px">0</span></div>
+    <div class="nav-item" data-page="extensions" data-lk-click="${_lkN}navigate('extensions')"><span class="icon">${lk('puzzle')}</span><span class="nav-label">Extensions</span></div>
 `;
   // ⚠️ « Journal » a quitté cette section pour la Super Administration : la
   // trace de ce que fait un administrateur n'a pas sa place dans le menu de
@@ -958,8 +958,8 @@ function _buildNotifList(counts, prefs, seen) {
 
   list.innerHTML = items.filter(t => t.actuel > 0).map(t => `
     <div style="padding:12px 16px;border-bottom:1px solid var(--gray-border);display:flex;align-items:center;gap:12px;cursor:pointer;transition:background .1s"
-      onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''"
-      onclick="navigate('${destinations[t.id]}');toggleNotifPanel()">
+      data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''"
+      data-lk-click="${_lkN}navigate(${jsArg(destinations[t.id])});toggleNotifPanel()">
       <div style="flex:1">
         <div style="font-size:13px;font-weight:${t.nonVu>0?'700':'400'};color:${t.nonVu>0?'var(--navy)':'var(--gray-text)'}">
           ${t.label}
@@ -1063,7 +1063,7 @@ function _buildNotifSettings() {
         <span style="color:#16a34a;font-weight:600;font-size:12px">${lk('circle-check', 'ok')} Activées</span>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:8px">
-        <button onclick="PushManager_GMAO.testNotification()" style="font-size:11px;padding:5px 10px;border:1px solid var(--blue);background:var(--blue-pale);color:var(--blue);border-radius:6px;cursor:pointer">
+        <button data-lk-click="${_lkN}PushManager_GMAO.testNotification()" style="font-size:11px;padding:5px 10px;border:1px solid var(--blue);background:var(--blue-pale);color:var(--blue);border-radius:6px;cursor:pointer">
           ${lk('bell')} Tester
         </button>
       </div>
@@ -1073,7 +1073,7 @@ function _buildNotifSettings() {
     } else if (status.permission === 'denied') {
       pushHtml += ('<div style="font-size:12px;color:#e74c3c;line-height:1.5">' + lk('circle-x', 'ko') + ' Bloquées dans les paramètres du navigateur.<br>Réactivez-les manuellement dans les paramètres de votre navigateur.</div>');
     } else {
-      pushHtml += `<button onclick="PushManager_GMAO.promptNow()" style="font-size:12px;padding:7px 14px;border:none;background:linear-gradient(135deg,#0096c7,#48cae4);color:white;border-radius:8px;cursor:pointer;font-weight:600">
+      pushHtml += `<button data-lk-click="${_lkN}PushManager_GMAO.promptNow()" style="font-size:12px;padding:7px 14px;border:none;background:linear-gradient(135deg,#0096c7,#48cae4);color:white;border-radius:8px;cursor:pointer;font-weight:600">
         ${lk('bell')} Activer les notifications push
       </button>`;
     }

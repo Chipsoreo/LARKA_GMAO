@@ -222,12 +222,14 @@ final class IdentiteConfirmee
         $charge = json_encode(['type' => 'LARKA_IDENTITE', 'ok' => $ok, 'message' => $message],
                               JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
         $titre = $ok ? 'Identité confirmée' : 'Confirmation refusée';
+        require_once __DIR__ . '/Csp.php';
+        LarkaCsp::poserPagePhp();   // CSP stricte à nonce : seul le script ci-dessous s'exécute
         return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>' . $titre . ' — Larka</title>'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<style>body{font-family:system-ui,sans-serif;background:#0d2137;color:#e2eaf4;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}'
             . '.c{background:rgba(15,32,56,.9);border-radius:16px;padding:32px 36px;max-width:360px;text-align:center}h1{font-size:18px;margin:0 0 8px}p{margin:0;color:#a9bbd0;font-size:14px}</style></head>'
             . '<body><div class="c"><h1>' . htmlspecialchars($titre) . '</h1><p>' . htmlspecialchars($message) . '</p></div>'
-            . '<script>(function(){var m=' . $charge . ';try{if(window.opener)window.opener.postMessage(m,window.location.origin);}catch(e){}'
+            . '<script nonce="' . LarkaCsp::nonce() . '">(function(){var m=' . $charge . ';try{if(window.opener)window.opener.postMessage(m,window.location.origin);}catch(e){}'
             . 'setTimeout(function(){window.close();},' . ($ok ? 900 : 4000) . ');})();</script></body></html>';
     }
 }

@@ -151,11 +151,11 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
       <div class="search-input-wrap" style="flex:1;max-width:480px">
         <span class="search-icon">${lk('search')}</span>
         <input class="search-input" type="text" placeholder="Rechercher dans toutes les demandes…"
-          value="${App.searchTerm||''}" oninput="App.handleSearch(this.value)" onkeydown="App.handleSearchKey(event)">
+          value="${App.searchTerm||''}" data-lk-input="${_lkN}App.handleSearch(this.value)" data-lk-keydown="${_lkN}App.handleSearchKey(event)">
       </div>
       ${FiltresEngine.renderButton('demandes')}
 
-      <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="App.setRowsPerPage(this.value,'demandes')" title="Demandes par page">
+      <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}App.setRowsPerPage(this.value,'demandes')" title="Demandes par page">
         <option value="10"  ${perPage===10?'selected':''}>10</option>
         <option value="25"  ${perPage===25?'selected':''}>25</option>
         <option value="50"  ${perPage===50?'selected':''}>50</option>
@@ -164,7 +164,7 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
         <option value="all" ${perPage==='all'?'selected':''}>Tout</option>
       </select>
       <div style="flex:1"></div>
-      <button class="btn btn-primary" onclick="nouvelleDemande()">+ Nouvelle demande</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}nouvelleDemande()">+ Nouvelle demande</button>
     </div>
     ${FiltresEngine.renderPanel('demandes')}
   </div>`;
@@ -172,7 +172,7 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
   if (filtered.length === 0) {
     html += `<div class="card" style="padding:48px;text-align:center;color:var(--gray-text)">
       ${lk('mailbox')} Aucune demande en cours.
-      <br><br><button class="btn btn-primary" onclick="nouvelleDemande()">+ Créer une demande</button>
+      <br><br><button class="btn btn-primary" data-lk-click="${_lkN}nouvelleDemande()">+ Créer une demande</button>
     </div>`;
     c.innerHTML = html;
     App.restoreFilters();
@@ -187,9 +187,9 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
     const pourAutrui = d.PourAutrui == 1;
     html += `
     <div class="card" style="padding:16px 20px;cursor:pointer"
-      onclick="voirDetailDemande(${d.Id})"
-      onmouseover="this.style.boxShadow='0 2px 12px rgba(0,0,0,.1)'"
-      onmouseout="this.style.boxShadow=''">
+      data-lk-click="${_lkN}voirDetailDemande(${d.Id})"
+      data-lk-mouseover="${_lkN}this.style.boxShadow='0 2px 12px rgba(0,0,0,.1)'"
+      data-lk-mouseout="${_lkN}this.style.boxShadow=''">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
@@ -218,7 +218,7 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
                 <span class="badge badge-${sc}" style="font-size:10px">${sLabel}</span>
                 <span style="font-family:monospace;font-weight:600">${escHtml(interv.Numero||'')}</span>
                 ${interv.Type ? `<span style="color:var(--gray-text)">• ${escHtml(interv.Type||'')}</span>` : ''}
-                <button class="btn btn-ghost btn-sm" style="margin-left:auto;font-size:11px" onclick="event.stopPropagation();editInterv(${interv.Id})">Voir →</button>
+                <button class="btn btn-ghost btn-sm" style="margin-left:auto;font-size:11px" data-lk-click="${_lkN}event.stopPropagation();editInterv(${interv.Id})">Voir →</button>
               </div>`;
             }
             return '';
@@ -226,10 +226,10 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
         </div>
         <div style="display:flex;gap:8px;flex-shrink:0;padding-top:2px;flex-direction:column;align-items:flex-end">
           <div style="display:flex;gap:8px">
-            ${isManager ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();traiterDemande(${d.Id})">${lk('pencil')} Traiter</button>` : ''}
-            ${peutR ? `<button class="btn btn-ghost btn-sm" style="color:var(--orange);border-color:var(--orange)" onclick="event.stopPropagation();relancerDemande(${d.Id})">${lk('bell')} Relancer</button>` : ''}
+            ${isManager ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}event.stopPropagation();traiterDemande(${d.Id})">${lk('pencil')} Traiter</button>` : ''}
+            ${peutR ? `<button class="btn btn-ghost btn-sm" style="color:var(--orange);border-color:var(--orange)" data-lk-click="${_lkN}event.stopPropagation();relancerDemande(${d.Id})">${lk('bell')} Relancer</button>` : ''}
           </div>
-          ${isManager && !intervParDemande[d.Id] && d.TypeLocalisation !== 'Archive' ? `<button class="btn btn-ghost btn-sm" style="color:var(--teal);border-color:var(--teal);font-size:11px" onclick="event.stopPropagation();creerIntervDepuisDemande(${d.Id})">${lk('wrench')} Créer intervention</button>` : ''}
+          ${isManager && !intervParDemande[d.Id] && d.TypeLocalisation !== 'Archive' ? `<button class="btn btn-ghost btn-sm" style="color:var(--teal);border-color:var(--teal);font-size:11px" data-lk-click="${_lkN}event.stopPropagation();creerIntervDepuisDemande(${d.Id})">${lk('wrench')} Créer intervention</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -240,9 +240,9 @@ function _renderDemandes(c, data, isManager, notesHtml, intervParDemande = {}) {
   if (totalPages > 1) {
     html += `
     <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;padding:12px">
-      <button class="btn btn-ghost btn-sm" ${page<=1?'disabled':''} onclick="App.setPage(${page-1},'demandes')">← Précédent</button>
+      <button class="btn btn-ghost btn-sm" ${page<=1?'disabled':''} data-lk-click="${_lkN}App.setPage(${page-1},'demandes')">← Précédent</button>
       <span style="font-size:13px;color:var(--gray-text)"><span>Page</span> ${page} / ${totalPages} — ${total} <span>${total>1?'demandes':'demande'}</span> • <span>Affichage</span> ${from}-${to}</span>
-      <button class="btn btn-ghost btn-sm" ${page>=totalPages?'disabled':''} onclick="App.setPage(${page+1},'demandes')">Suivant →</button>
+      <button class="btn btn-ghost btn-sm" ${page>=totalPages?'disabled':''} data-lk-click="${_lkN}App.setPage(${page+1},'demandes')">Suivant →</button>
     </div>`;
   } else {
     html += `<div style="margin-top:10px;font-size:12px;color:var(--gray-text);text-align:right">${total} <span>${total>1?'demandes':'demande'}</span> • <span>Affichage</span> ${from}-${to} • <span>Cliquez pour le détail</span></div>`;
@@ -279,7 +279,7 @@ async function nouvelleDemande() {
   const batiments = await ListesApi.getByCategorie('Batiment').catch(()=>[]);
   const batFieldHtml = batiments.length
     ? listFieldHtml('f_batiment', batiments, '', {emptyOption:'—', placeholder:'Bâtiment'})
-    : `<input class="form-control" id="f_batiment" placeholder="Ex: Bâtiment A" onblur="verifierDoublons()">`;
+    : `<input class="form-control" id="f_batiment" placeholder="Ex: Bâtiment A" data-lk-blur="${_lkN}verifierDoublons()">`;
 
   openModal("Nouvelle demande", `
   <div class="form-grid">
@@ -289,7 +289,7 @@ async function nouvelleDemande() {
       <label class="form-label" style="margin-bottom:8px">Type de demande</label>
       <div style="display:flex;border:2px solid var(--gray-border);border-radius:10px;overflow:hidden;background:var(--gray-bg)">
         <button type="button" id="tab_technique"
-          onclick="switchTypeDemande('Technique')"
+          data-lk-click="${_lkN}switchTypeDemande('Technique')"
           style="flex:1;padding:10px 16px;border:none;background:var(--blue);color:white;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
           ${lk('wrench')} Technique
         </button>
@@ -299,7 +299,7 @@ async function nouvelleDemande() {
              latéral qu'il n'a pas. -->
         <span id="tabs_modules"></span>
         <button type="button" id="tab_archive"
-          onclick="switchTypeDemande('Archive')"
+          data-lk-click="${_lkN}switchTypeDemande('Archive')"
           style="flex:1;padding:10px 16px;border:none;background:transparent;color:var(--gray-text);font-size:13px;font-weight:400;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
           ${lk('archive')} Archive
         </button>
@@ -315,7 +315,7 @@ async function nouvelleDemande() {
     <!-- Titre — caché en mode Archive -->
     <div class="form-group span-2" id="bloc_titre">
       <label class="form-label">Titre <span class="req">*</span></label>
-      <input class="form-control" id="f_titre" placeholder="Ex: Luminaire cassé couloir B" onblur="verifierDoublons()">
+      <input class="form-control" id="f_titre" placeholder="Ex: Luminaire cassé couloir B" data-lk-blur="${_lkN}verifierDoublons()">
     </div>
     <div class="form-group span-2" id="warnDoublons" style="display:none"></div>
 
@@ -339,7 +339,7 @@ async function nouvelleDemande() {
     </div>
     <div class="form-group">
       <label class="form-label">Bureau / Emplacement / Service</label>
-      <input class="form-control" id="f_bureau" placeholder="Ex: Bureau 204" onblur="verifierDoublons()">
+      <input class="form-control" id="f_bureau" placeholder="Ex: Bureau 204" data-lk-blur="${_lkN}verifierDoublons()">
     </div>
 
     <!-- Panneau spécifique Archives -->
@@ -349,7 +349,7 @@ async function nouvelleDemande() {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div style="grid-column:span 2">
             <label class="form-label">Type de prestation <span class="req">*</span></label>
-            <select class="form-control" id="f_prestaArchive" onchange="onPrestaArchiveChange()">
+            <select class="form-control" id="f_prestaArchive" data-lk-change="${_lkN}onPrestaArchiveChange()">
               <option value="">— Choisir —</option>
               <option value="Archivage">Archivage (traitement de dossiers)</option>
               <option value="Desarchivage">Désarchivage (sortir un ou plusieurs dossiers)</option>
@@ -386,10 +386,10 @@ async function nouvelleDemande() {
                 <div id="archDossiersList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px">
                   <div class="arch-dossier-row" style="display:flex;gap:6px;align-items:center">
                     <input class="form-control arch-dossier-input" type="text" placeholder="Ex: DOS-2020-001" style="flex:1">
-                    <button type="button" onclick="this.closest('.arch-dossier-row').remove()" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:30px">×</button>
+                    <button type="button" data-lk-click="${_lkN}Lk.retirerProche(this, '.arch-dossier-row')" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:30px">×</button>
                   </div>
                 </div>
-                <button type="button" onclick="addArchDossierRow()" style="background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:5px;padding:4px 12px;font-size:12px">+ Ajouter un N° de dossier</button>
+                <button type="button" data-lk-click="${_lkN}addArchDossierRow()" style="background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:5px;padding:4px 12px;font-size:12px">+ Ajouter un N° de dossier</button>
               </div>
             </div>
           </div>
@@ -410,7 +410,7 @@ async function nouvelleDemande() {
     <!-- Pour autrui — technique uniquement -->
     <div class="form-group span-2" id="bloc_pourAutrui">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500">
-        <input type="checkbox" id="f_pourAutrui" onchange="togglePourAutrui()">
+        <input type="checkbox" id="f_pourAutrui" data-lk-change="${_lkN}togglePourAutrui()">
         Je fais cette demande pour quelqu'un d'autre
       </label>
     </div>
@@ -434,7 +434,7 @@ async function nouvelleDemande() {
     <!-- Photos -->
     <div class="form-group span-2">
       <label class="form-label">${lk('camera')} Photos (max ${_demMaxPhotos})</label>
-      <input type="file" id="f_photos" accept="image/*" multiple onchange="handlePhotosSelect(this)"
+      <input type="file" id="f_photos" accept="image/*" multiple data-lk-change="${_lkN}handlePhotosSelect(this)"
         style="font-size:13px">
       <div id="photosPreview" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
       <div style="font-size:11px;color:var(--gray-text);margin-top:4px">Formats acceptés : JPG, PNG, GIF — max ${_demMaxPhotos} photos</div>
@@ -700,7 +700,7 @@ function addArchDossierRow() {
   div.className = 'arch-dossier-row';
   div.style.cssText = 'display:flex;gap:6px;align-items:center';
   div.innerHTML = '<input class="form-control arch-dossier-input" type="text" placeholder="Ex: DOS-2020-001" style="flex:1">'
-    + '<button type="button" onclick="this.closest(\'.arch-dossier-row\').remove()" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:30px">×</button>';
+    + ('<button type="button" data-lk-click="' + _lkN + 'Lk.retirerProche(this, \'.arch-dossier-row\')" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:30px">×</button>');
   container.appendChild(div);
   div.querySelector('input').focus();
 }
@@ -730,7 +730,7 @@ function renderPhotosPreview() {
   container.innerHTML = _demPendingPhotos.map((p, i) => `
     <div style="position:relative;width:80px;height:80px;border-radius:6px;overflow:hidden;border:1px solid var(--gray-border)">
       <img src="data:${p.mime};base64,${p.data}" style="width:100%;height:100%;object-fit:cover">
-      <button onclick="_demPendingPhotos.splice(${i},1);renderPhotosPreview()"
+      <button data-lk-click="${_lkN}_demPendingPhotos.splice(${i},1);renderPhotosPreview()"
         style="position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:white;border:none;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>
     </div>
   `).join('');
@@ -792,10 +792,10 @@ async function traiterDemande(id) {
           <div id="demandePhotos" style="display:flex;flex-wrap:wrap;gap:8px">
             ${docs.map(doc => `
               <div style="position:relative;width:100px;height:100px;border-radius:6px;overflow:hidden;border:1px solid var(--gray-border);display:flex;align-items:center;justify-content:center;background:var(--gray-bg);font-size:11px;color:var(--gray-text)">
-                <div style="cursor:pointer;text-align:center;padding:4px" onclick="DocumentsApi.download(${doc.Id},${jsArg(doc.NomFichier||'')})" title="${escHtml(doc.NomFichier||'')}">
+                <div style="cursor:pointer;text-align:center;padding:4px" data-lk-click="${_lkN}DocumentsApi.download(${doc.Id},${jsArg(doc.NomFichier||'')})" title="${escHtml(doc.NomFichier||'')}">
                   ${lk('camera')} ${escHtml((doc.NomFichier||'').substring(0,12))}
                 </div>
-                <button onclick="supprimerPhotoDemande(${doc.Id},${id})" style="position:absolute;top:2px;right:2px;background:#e74c3c;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center" title="Supprimer">×</button>
+                <button data-lk-click="${_lkN}supprimerPhotoDemande(${doc.Id},${id})" style="position:absolute;top:2px;right:2px;background:#e74c3c;color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:12px;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center" title="Supprimer">×</button>
               </div>
             `).join('')}
           </div>
@@ -928,14 +928,14 @@ async function traiterDemandeArchive(d) {
       <label class="form-label" style="margin-bottom:8px">Mode de transmission <span class="req">*</span></label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="modeTransChoix">
         <label style="cursor:pointer;border:2px solid var(--gray-border);border-radius:10px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;transition:all .15s" id="lbl_mode_envoi"
-          onclick="selectModeTransmission('Envoi')">
+          data-lk-click="${_lkN}selectModeTransmission('Envoi')">
           <span style="font-size:24px">${lk('upload')}</span>
           <span style="font-weight:700;font-size:13px">Envoyer le fichier</span>
           <span style="font-size:11px;color:var(--gray-text)">Joindre un fichier à envoyer au demandeur</span>
           <input type="radio" name="f_modeTransmission" value="Envoi" style="display:none">
         </label>
         <label style="cursor:pointer;border:2px solid var(--gray-border);border-radius:10px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;transition:all .15s" id="lbl_mode_chercher"
-          onclick="selectModeTransmission('VenirChercher')">
+          data-lk-click="${_lkN}selectModeTransmission('VenirChercher')">
           <span style="font-size:24px">${lk('footprints')}</span>
           <span style="font-weight:700;font-size:13px">Venir chercher</span>
           <span style="font-size:11px;color:var(--gray-text)">Le demandeur se présente au service Archives</span>
@@ -1062,10 +1062,10 @@ async function voirDetailDemande(id) {
           <div id="demandePhotosView" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
             ${docs.map(doc => `
               <div style="position:relative;width:80px;height:80px;border-radius:6px;overflow:hidden;border:1px solid var(--gray-border);display:flex;align-items:center;justify-content:center;background:var(--gray-bg);font-size:10px;color:var(--gray-text)">
-                <div style="cursor:pointer;text-align:center;padding:4px" onclick="DocumentsApi.download(${doc.Id},${jsArg(doc.NomFichier||'')})" title="${escHtml(doc.NomFichier||'')}">
+                <div style="cursor:pointer;text-align:center;padding:4px" data-lk-click="${_lkN}DocumentsApi.download(${doc.Id},${jsArg(doc.NomFichier||'')})" title="${escHtml(doc.NomFichier||'')}">
                   ${lk('camera')} ${escHtml((doc.NomFichier||'').substring(0,10))}
                 </div>
-                ${canDeletePhoto || isManager ? `<button onclick="supprimerPhotoDemande(${doc.Id},${id})" style="position:absolute;top:1px;right:1px;background:#e74c3c;color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center" title="Supprimer">×</button>` : ''}
+                ${canDeletePhoto || isManager ? `<button data-lk-click="${_lkN}supprimerPhotoDemande(${doc.Id},${id})" style="position:absolute;top:1px;right:1px;background:#e74c3c;color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center" title="Supprimer">×</button>` : ''}
               </div>
             `).join('')}
           </div>
@@ -1123,15 +1123,15 @@ async function voirDetailDemande(id) {
         ${lk('wrench')} <strong>Intervention liée :</strong>
         <span style="font-family:monospace;font-weight:600">${escHtml(_detailIntervLiee.Numero||'')}</span>
         <span class="badge badge-${({Planifiée:'blue','En cours':'orange','Réalisée':'cyan',Validée:'teal'})[_detailIntervLiee.Statut]||'gray'}" style="font-size:10px">${escHtml(_detailIntervLiee.Statut === 'Validée' ? 'Terminée' : (_detailIntervLiee.Statut||''))}</span>
-        <button class="btn btn-ghost btn-sm" style="margin-left:auto;font-size:11px" onclick="closeModal();editInterv(${_detailIntervLiee.Id})">Ouvrir →</button>
+        <button class="btn btn-ghost btn-sm" style="margin-left:auto;font-size:11px" data-lk-click="${_lkN}closeModal();editInterv(${_detailIntervLiee.Id})">Ouvrir →</button>
       </div>` : ''}
       ${d.DateDerniereRelance ? `<div><strong>Dernière relance :</strong> ${fmtDt(d.DateDerniereRelance)}</div>` : ''}
       ${d.CommentaireAdmin ? `<div style="padding:12px;background:var(--gray-bg);border-radius:8px"><strong>${lk('message-circle')} Réponse :</strong><br>${escHtml(d.CommentaireAdmin||'')}</div>` : ''}
       ${photosHtml}
       <div style="display:flex;gap:8px">
-        ${isManager && !['Traité','Refusé'].includes(d.Statut) ? `<button class="btn btn-primary btn-sm" onclick="closeModal();traiterDemande(${d.Id})">${lk('pencil')} Traiter</button>` : ''}
-        ${isManager && !_detailIntervLiee && d.TypeLocalisation !== 'Archive' ? `<button class="btn btn-ghost btn-sm" style="color:var(--teal);border-color:var(--teal)" onclick="closeModal();creerIntervDepuisDemande(${d.Id})">${lk('wrench')} Créer intervention</button>` : ''}
-        ${!isManager && peutRelancer(d) ? `<button class="btn btn-ghost btn-sm" style="color:var(--orange)" onclick="closeModal();relancerDemande(${d.Id})">${lk('bell')} Relancer</button>` : ''}
+        ${isManager && !['Traité','Refusé'].includes(d.Statut) ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}closeModal();traiterDemande(${d.Id})">${lk('pencil')} Traiter</button>` : ''}
+        ${isManager && !_detailIntervLiee && d.TypeLocalisation !== 'Archive' ? `<button class="btn btn-ghost btn-sm" style="color:var(--teal);border-color:var(--teal)" data-lk-click="${_lkN}closeModal();creerIntervDepuisDemande(${d.Id})">${lk('wrench')} Créer intervention</button>` : ''}
+        ${!isManager && peutRelancer(d) ? `<button class="btn btn-ghost btn-sm" style="color:var(--orange)" data-lk-click="${_lkN}closeModal();relancerDemande(${d.Id})">${lk('bell')} Relancer</button>` : ''}
       </div>
     </div>`,
     null, 'Enregistrer', 'Fermer');

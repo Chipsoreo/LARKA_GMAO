@@ -93,8 +93,8 @@ function _renderChorusBlocked(info){
         Vérifie <strong>Configuration → Serveur → Chorus Pro</strong> : proxy activé, domaine autorisé et règle Microsoft.
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
-        <button class="btn" onclick="navigate('dashboard')">← Retour au tableau de bord</button>
-        <button class="btn btn-primary" onclick="_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
+        <button class="btn" data-lk-click="${_lkN}navigate('dashboard')">← Retour au tableau de bord</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
       </div>
     </div>
   </div>`;
@@ -116,8 +116,8 @@ async function renderChorus(){
     const console_ = !!status.console_technique;
     c.innerHTML = `
       <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
-        <button class="btn btn-primary" id="chTab_recues" onclick="_chOnglet('recues')">${lk('receipt')} Factures reçues</button>
-        ${console_ ? `<button class="btn" id="chTab_console" onclick="_chOnglet('console')">${lk('settings')} Console technique</button>` : ''}
+        <button class="btn btn-primary" id="chTab_recues" data-lk-click="${_lkN}_chOnglet('recues')">${lk('receipt')} Factures reçues</button>
+        ${console_ ? `<button class="btn" id="chTab_console" data-lk-click="${_lkN}_chOnglet('console')">${lk('settings')} Console technique</button>` : ''}
         <span style="flex:1"></span>
         <span class="badge badge-teal" title="Larka ne modifie rien dans Chorus Pro : le traitement des factures (rejet, suspension, mise en paiement…) se fait sur le portail.">${lk('lock')} Lecture seule</span>
       </div>
@@ -186,9 +186,9 @@ function _renderChorusPage(status){
           <div style="font-size:13px;color:var(--gray-text);margin-top:4px">Vérifie d’abord OAuth, puis teste un chemin Chorus en POST.</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn" onclick="_chLoadExample('factures')">Exemple : factures reçues</button>
-          <button class="btn" onclick="_chLoadExample('structures')">Exemple : mes structures</button>
-          <button class="btn btn-primary" onclick="_chTestToken()">Tester OAuth2</button>
+          <button class="btn" data-lk-click="${_lkN}_chLoadExample('factures')">Exemple : factures reçues</button>
+          <button class="btn" data-lk-click="${_lkN}_chLoadExample('structures')">Exemple : mes structures</button>
+          <button class="btn btn-primary" data-lk-click="${_lkN}_chTestToken()">Tester OAuth2</button>
         </div>
       </div>
 
@@ -205,9 +205,9 @@ function _renderChorusPage(status){
       </div>
 
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px">
-        <button class="btn btn-primary" onclick="_chRunCall()">▶ Lancer le test</button>
-        <button class="btn" onclick="_chClearOutput()">Effacer la réponse</button>
-        <button class="btn" onclick="_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}_chRunCall()">▶ Lancer le test</button>
+        <button class="btn" data-lk-click="${_lkN}_chClearOutput()">Effacer la réponse</button>
+        <button class="btn" data-lk-click="${_lkN}_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
         <span id="ch_status_msg" style="font-size:12px;color:var(--gray-text)"></span>
       </div>
 
@@ -335,7 +335,7 @@ function _chNonPret(status){
   if (status.adresse_refusee) {
     return `<div class="card" style="padding:22px"><div style="font-size:18px;font-weight:800;margin-bottom:8px">Adresse Chorus Pro refusée</div>
       <div style="font-size:13px;color:var(--gray-text)">${escHtml(status.adresse_refusee)}. Larka n'envoie les identifiants qu'aux serveurs de PISTE et de Chorus Pro (ou au simulateur local, en sandbox).</div>
-      <button class="btn btn-primary" style="margin-top:14px" onclick="_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button></div>`;
+      <button class="btn btn-primary" style="margin-top:14px" data-lk-click="${_lkN}_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button></div>`;
   }
   const manque = [];
   if (!status.service_active) manque.push('activer le service');
@@ -345,7 +345,7 @@ function _chNonPret(status){
     <div style="font-size:18px;font-weight:800;margin-bottom:8px">Chorus Pro n’est pas encore prêt</div>
     <div style="font-size:13px;color:var(--gray-text)">Dans Configuration → Serveur → Chorus Pro, il reste à : ${escHtml(manque.join(', '))}.</div>
     <div style="font-size:13px;color:var(--gray-text);margin-top:8px">Pour essayer sans compte : lancez <code>php api/outils/chorus-simulateur.php</code> sur le serveur, puis renseignez ses deux URL et des identifiants quelconques.</div>
-    <button class="btn btn-primary" style="margin-top:14px" onclick="_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
+    <button class="btn btn-primary" style="margin-top:14px" data-lk-click="${_lkN}_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
   </div>`;
 }
 
@@ -367,10 +367,10 @@ function _chRenderRecues(){
         <div class="form-group" style="margin:0"><label class="form-label">N° facture</label><input class="form-control" id="chF_num" placeholder="F-2026-…"></div>
         <div class="form-group" style="margin:0"><label class="form-label">N° EJ / bon de commande</label><input class="form-control" id="chF_ej"></div>
         <div class="form-group" style="margin:0"><label class="form-label">N° marché</label><input class="form-control" id="chF_marche"></div>
-        <div class="form-group" style="margin:0"><label class="form-label">Service fait (Larka)</label><select class="form-control" id="chF_sf" onchange="_chFiltrerSf()">
+        <div class="form-group" style="margin:0"><label class="form-label">Service fait (Larka)</label><select class="form-control" id="chF_sf" data-lk-change="${_lkN}_chFiltrerSf()">
           <option value="">Tous</option><option value="pret">Prêt à constater</option><option value="en_cours">Interventions en cours</option>
           <option value="constate">Constaté</option><option value="non_importee">Pas encore dans Larka</option></select></div>
-        <button class="btn btn-primary" onclick="_chChercher(1)">${lk('search')} Rechercher</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}_chChercher(1)">${lk('search')} Rechercher</button>
       </div>
       <div id="chRecuesRes" style="margin-top:16px"></div>
     </div>`;
@@ -407,16 +407,16 @@ function _chTableRecues(liste){
       <td>${_chStatut(f.statut)}</td>
       <td>${f.larka ? `<div style="font-size:11px;color:var(--gray-text);margin-bottom:3px" title="Facture dans Larka">${escHtml(f.larka.numero || ('#' + f.larka.id))}</div>${_chSfBadge(f)}` : '<span style="color:var(--gray-text)">—</span>'}</td>
       <td><div style="display:flex;gap:4px;justify-content:flex-end;align-items:center;white-space:nowrap">
-        <button class="icon-btn" title="Ouvrir le PDF" onclick="_chPdf(${jsArg(f.idFacture)})">${lk('file-text')}</button>
-        <button class="icon-btn" title="Détail Chorus" onclick="_chDetail(${jsArg(f.idFacture)})">${lk('eye')}</button>
-        <button class="btn btn-sm ${f.larka ? 'btn-secondary' : 'btn-primary'}" onclick="_chImporter(${jsArg(f.idFacture)})">${f.larka ? 'Rattacher' : 'Importer'}</button>
+        <button class="icon-btn" title="Ouvrir le PDF" data-lk-click="${_lkN}_chPdf(${jsArg(f.idFacture)})">${lk('file-text')}</button>
+        <button class="icon-btn" title="Détail Chorus" data-lk-click="${_lkN}_chDetail(${jsArg(f.idFacture)})">${lk('eye')}</button>
+        <button class="btn btn-sm ${f.larka ? 'btn-secondary' : 'btn-primary'}" data-lk-click="${_lkN}_chImporter(${jsArg(f.idFacture)})">${f.larka ? 'Rattacher' : 'Importer'}</button>
       </div></td>
     </tr>`).join('');
   const nav = _chState.pages > 1 ? `
     <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px;font-size:13px">
-      <button class="btn btn-sm" ${_chState.page <= 1 ? 'disabled' : ''} onclick="_chChercher(${_chState.page - 1})">‹ Précédente</button>
+      <button class="btn btn-sm" ${_chState.page <= 1 ? 'disabled' : ''} data-lk-click="${_lkN}_chChercher(${_chState.page - 1})">‹ Précédente</button>
       <span>Page ${_chState.page} / ${_chState.pages}</span>
-      <button class="btn btn-sm" ${_chState.page >= _chState.pages ? 'disabled' : ''} onclick="_chChercher(${_chState.page + 1})">Suivante ›</button>
+      <button class="btn btn-sm" ${_chState.page >= _chState.pages ? 'disabled' : ''} data-lk-click="${_lkN}_chChercher(${_chState.page + 1})">Suivante ›</button>
     </div>` : '';
   return `
     <div style="font-size:12px;color:var(--gray-text);margin-bottom:6px">${Number(_chState.total)} facture(s)</div>
@@ -479,7 +479,7 @@ async function _chImporter(idFacture){
     </div>`}
     <div class="form-group" style="margin-top:6px">
       <label class="form-label">Interventions couvertes par cette facture</label>
-      <input class="form-control" id="chI_cherche" placeholder="Rechercher par n°, description, lieu, société…" oninput="_chImportSuggestions()">
+      <input class="form-control" id="chI_cherche" placeholder="Rechercher par n°, description, lieu, société…" data-lk-input="${_lkN}_chImportSuggestions()">
       <div id="chI_sugg" style="max-height:180px;overflow:auto;margin-top:6px"></div>
     </div>
     <div id="chI_lignes" style="margin-top:8px"></div>`, _chImportValider, f.larka ? 'Rattacher' : 'Importer');
@@ -503,7 +503,7 @@ function _chImportSuggestions(){
   liste = liste.slice(0, 30);
   if (!liste.length) { zone.innerHTML = `<div style="font-size:12px;color:var(--gray-text);padding:4px 0">${q ? 'Aucune intervention trouvée.' : 'Tapez pour rechercher une intervention.'}</div>`; return; }
   zone.innerHTML = (suggeres ? `<div style="font-size:11px;color:var(--gray-text);margin-bottom:4px">Suggestions (société proche du fournisseur)</div>` : '') + liste.map(i => `
-    <div style="display:flex;gap:8px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--gray-border);font-size:12px;cursor:pointer" onclick="_chImportAjouter(${Number(i.Id)})">
+    <div style="display:flex;gap:8px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--gray-border);font-size:12px;cursor:pointer" data-lk-click="${_lkN}_chImportAjouter(${Number(i.Id)})">
       <strong style="min-width:90px">${escHtml(i.Numero || ('#' + i.Id))}</strong>
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(i.Description || '')}</span>
       <span style="color:var(--gray-text)">${escHtml(i.ContratSociete || i.SocieteManuelle || '')}</span>
@@ -529,8 +529,8 @@ function _chImportLignes(){
     <div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--gray-border);font-size:13px">
       <strong style="min-width:90px">${escHtml(l.numero)}</strong>
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gray-text)">${escHtml(l.desc)}</span>
-      <input type="number" step="0.01" class="form-control" style="width:120px" value="${escHtml(String(l.montant))}" oninput="_chImportMontant(${l.id}, this.value)" title="Part de la facture imputée à cette intervention (€)">
-      <button class="icon-btn delete" title="Retirer" onclick="_chImportRetirer(${l.id})">${lk('x')}</button>
+      <input type="number" step="0.01" class="form-control" style="width:120px" value="${escHtml(String(l.montant))}" data-lk-input="${_lkN}_chImportMontant(${l.id}, this.value)" title="Part de la facture imputée à cette intervention (€)">
+      <button class="icon-btn delete" title="Retirer" data-lk-click="${_lkN}_chImportRetirer(${l.id})">${lk('x')}</button>
     </div>`).join('') + `<div id="chI_total" style="font-size:12px;margin-top:6px"></div>`;
   _chImportTotal();
 }
@@ -569,7 +569,7 @@ const _CH_SF_CHORUS = /SERVICE_FAIT|MANDAT|PAIEMENT|COMPTABILIS/;
 function _chSfBadge(f){
   if (!f.larka) return '<span style="color:var(--gray-text);font-size:12px">—</span>';
   const sf = f.larka.sf || {};
-  const ouvrir = `onclick="_chServiceFait(${jsArg(f.idFacture)})" style="cursor:pointer;border:none"`;
+  const ouvrir = `data-lk-click="${_lkN}_chServiceFait(${jsArg(f.idFacture)})" style="cursor:pointer;border:none"`;
   // Chorus a avancé sans constatation dans Larka : on le signale, sans rien bloquer.
   const ecart = sf.etat !== 'constate' && _CH_SF_CHORUS.test(String(f.statut || ''))
     ? `<div style="font-size:10px;color:var(--orange,#b45309);margin-top:2px" title="Chorus Pro indique un traitement avancé alors que le service fait n'est pas constaté dans Larka.">Chorus plus avancé</div>` : '';
@@ -607,7 +607,7 @@ async function _chServiceFait(idFacture){
       <div style="padding:10px 12px;background:#f0fdf4;border-radius:8px;font-size:13px;margin-bottom:10px">${lk('circle-check','ok')} Service fait constaté le <strong>${escHtml(_chDateFr(e.date))}</strong> par <strong>${escHtml(e.par)}</strong>${e.motif ? `<div style="margin-top:4px;color:var(--gray-text)">Motif : ${escHtml(e.motif)}</div>` : ''}</div>
       ${lignes}
       ${admin ? `<div style="margin-top:14px"><label class="form-label">Annuler la constatation — motif (tracé)</label>
-        <div style="display:flex;gap:6px"><input class="form-control" id="chSf_annul" placeholder="Motif de l'annulation"><button class="btn btn-danger btn-sm" onclick="_chSfAnnuler(${jsArg(idFacture)})">Annuler</button></div></div>` : ''}
+        <div style="display:flex;gap:6px"><input class="form-control" id="chSf_annul" placeholder="Motif de l'annulation"><button class="btn btn-danger btn-sm" data-lk-click="${_lkN}_chSfAnnuler(${jsArg(idFacture)})">Annuler</button></div></div>` : ''}
       ${note}`;
     return;
   }

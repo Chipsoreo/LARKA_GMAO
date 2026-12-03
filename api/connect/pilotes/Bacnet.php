@@ -265,8 +265,11 @@ final class ConnectPiloteBacnet extends ConnectPiloteBase
         if ($hote === '' || !self::hoteValide($hote)) {
             return self::etape('reseau', false, $hote === '' ? "Adresse de l'automate non renseignée." : "Adresse invalide : « $hote ».");
         }
+        // Politique réseau de l'organisation (anti-SSRF), adresse épinglée.
+        [$ip, $refus] = $this->destinationAutorisee($hote, $this->port(47808));
+        if ($refus !== null) return self::etape('reseau', false, 'Destination refusée : ' . $refus . '.');
         $errno = 0; $errstr = '';
-        $f = @stream_socket_client('udp://' . (str_contains($hote, ':') ? "[$hote]" : $hote) . ':' . $this->port(47808), $errno, $errstr, 2);
+        $f = @stream_socket_client('udp://' . (str_contains($ip, ':') ? "[$ip]" : $ip) . ':' . $this->port(47808), $errno, $errstr, 2);
         if (!$f) return self::etape('reseau', false, "Impossible d'ouvrir une socket UDP vers $hote : $errstr");
         stream_set_blocking($f, false);
         $this->flux = $f;

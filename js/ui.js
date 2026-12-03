@@ -209,8 +209,8 @@ function renderPendingDocsPreview(key) {
   const docs = window['_pendingDocs_' + key] || [];
   el.innerHTML = docs.map((d, i) => `
     <div style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--gray-bg);border-radius:6px;font-size:12px">
-      <span>${d.mime?.startsWith('image/') ? lk('camera') : lk('file-text')} ${d.name.substring(0,20)}${d.name.length>20?'…':''}</span>
-      <button onclick="window._pendingDocs_${key}.splice(${i},1);renderPendingDocsPreview('${key}')" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:14px;padding:0">×</button>
+      <span>${d.mime?.startsWith('image/') ? lk('camera') : lk('file-text')} ${escHtml(d.name.substring(0,20))}${d.name.length>20?'…':''}</span>
+      <button data-lk-click="${_lkN}retirerPendingDoc(${jsArg(key)}, ${i})" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:14px;padding:0">×</button>
     </div>`).join('');
 }
 
@@ -325,17 +325,17 @@ function renderTable({
         <span class="search-icon">${lk('search')}</span>
         <input class="search-input" type="text" placeholder="Rechercher dans tous les champs…"
           value="${escHtml(searchTerm)}" autocomplete="off" spellcheck="false" title="Filtre en direct — Échap pour effacer"
-          oninput="App.handleSearch(this.value)"
-          onkeydown="App.handleSearchKey(event)">
+          data-lk-input="${_lkN}App.handleSearch(this.value)"
+          data-lk-keydown="${_lkN}App.handleSearchKey(event)">
       </div>
       ${_hasAdvFilters ? FiltresEngine.renderButton(_page) : ''}
       ${App._sortKey ? `
-        <button class="btn btn-ghost btn-sm" onclick="App._sortKey=null;App._sortDir='asc';App.renderCurrentPage()"
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}App._sortKey=null;App._sortDir='asc';App.renderCurrentPage()"
           style="white-space:nowrap;background:var(--blue-pale);color:var(--blue);border-color:var(--blue)">
           ↕ Trié par ${columns.find(col=>col.key===App._sortKey)?.label||App._sortKey} ${App._sortDir==='asc'?'↑':'↓'} &nbsp;✕
         </button>` : ''}
 
-      <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" onchange="App.setRowsPerPage(this.value)" title="Lignes par page">
+      <select class="form-control" style="font-size:13px;width:auto;padding:6px 10px" data-lk-change="${_lkN}App.setRowsPerPage(this.value)" title="Lignes par page">
         <option value="10"  ${perPage===10?'selected':''}>10 lignes</option>
         <option value="25"  ${perPage===25?'selected':''}>25 lignes</option>
         <option value="50"  ${perPage===50?'selected':''}>50 lignes</option>
@@ -344,20 +344,20 @@ function renderTable({
         <option value="all" ${perPage==='all'?'selected':''}>Tout</option>
       </select>
       ${App.currentUser?.Role !== 'Demandeur' ? `<div style="position:relative;display:inline-block" id="_exportWrap">
-        <button class="btn btn-ghost btn-sm" onclick="_toggleExportMenu()" style="white-space:nowrap" title="Exporter">
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_toggleExportMenu()" style="white-space:nowrap" title="Exporter">
           ${lk('download')} Exporter
         </button>
         <div id="_exportMenu" style="display:none;position:absolute;right:0;top:100%;z-index:9999;min-width:220px;background:var(--card-bg,#fff);border:1px solid var(--gray-border);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:6px 0">
-          <div onclick="_exportData('csv','filtered')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">${lk('file-text')} CSV — données filtrées (${totalFiltered})</div>
-          <div onclick="_exportData('csv','all')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">${lk('file-text')} CSV — toutes les données (${data.length})</div>
+          <div data-lk-click="${_lkN}_exportData('csv','filtered')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">${lk('file-text')} CSV — données filtrées (${totalFiltered})</div>
+          <div data-lk-click="${_lkN}_exportData('csv','all')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">${lk('file-text')} CSV — toutes les données (${data.length})</div>
           <div style="border-top:1px solid var(--gray-border);margin:4px 0"></div>
-          <div onclick="_exportData('pdf','filtered')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">${lk('book')} PDF — données filtrées (${totalFiltered})</div>
-          <div onclick="_exportData('pdf','all')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">${lk('book')} PDF — toutes les données (${data.length})</div>
+          <div data-lk-click="${_lkN}_exportData('pdf','filtered')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">${lk('book')} PDF — données filtrées (${totalFiltered})</div>
+          <div data-lk-click="${_lkN}_exportData('pdf','all')" style="padding:9px 14px;cursor:pointer;font-size:13px;transition:background .15s" data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">${lk('book')} PDF — toutes les données (${data.length})</div>
         </div>
       </div>` : ''}
       ${extraButtons || ''}
       <div style="flex:1"></div>
-      ${addBtnFn && canEdit ? `<button class="btn btn-primary" onclick="${addBtnFn}(0)">+ Nouveau</button>` : ''}
+      ${addBtnFn && canEdit ? `<button class="btn btn-primary" data-lk-click="${_lkN}${addBtnFn}(0)">+ Nouveau</button>` : ''}
     </div>`;
 
   // Panneau filtres avancés (FiltresEngine)
@@ -370,7 +370,7 @@ function renderTable({
   if (filters && !FiltresEngine.getConfig(_page)) {
     html += `<div class="chip-filters">`;
     filters.values.forEach(f => {
-      html += `<div class="chip ${currentFilter===f?'active':''}" onclick="App.handleFilter('${f}')">${f}</div>`;
+      html += `<div class="chip ${currentFilter===f?'active':''}" data-lk-click="${_lkN}App.handleFilter(${jsArg(f)})">${f}</div>`;
     });
     html += `</div>`;
   }
@@ -381,13 +381,13 @@ function renderTable({
   // Tableau
   html += `<div class="table-wrap"><table><thead><tr>`;
   if (avecSel) {
-    html += `<th style="width:34px;text-align:center"><input type="checkbox" id="_tblSelTout" title="Sélectionner les lignes de cette page" onclick="_tblSelPage(this.checked)" style="cursor:pointer;width:16px;height:16px"></th>`;
+    html += `<th style="width:34px;text-align:center"><input type="checkbox" id="_tblSelTout" title="Sélectionner les lignes de cette page" data-lk-click="${_lkN}_tblSelPage(this.checked)" style="cursor:pointer;width:16px;height:16px"></th>`;
   }
   columns.forEach(col => {
     const isSorted = App._sortKey === col.key;
     const arrow = isSorted ? (App._sortDir === 'asc' ? ' ↑' : ' ↓') : '';
     const sortable = col.key && col.key !== '_assetDisplay';
-    html += `<th ${sortable ? `onclick="App.handleSort('${col.key}')" style="cursor:pointer;user-select:none;white-space:nowrap" title="Trier"` : ''}>${col.label}${arrow ? `<span style="color:var(--blue)">${arrow}</span>` : ''}</th>`;
+    html += `<th ${sortable ? `data-lk-click="${_lkN}App.handleSort(${jsArg(col.key)})" style="cursor:pointer;user-select:none;white-space:nowrap" title="Trier"` : ''}>${col.label}${arrow ? `<span style="color:var(--blue)">${arrow}</span>` : ''}</th>`;
   });
   html += `<th>Actions</th></tr></thead><tbody>`;
 
@@ -398,7 +398,7 @@ function renderTable({
       const coche = avecSel && window._tblSel.ids.has(row.Id);
       html += `<tr${coche ? ' class="tbl-sel-ligne"' : ''}>`;
       if (avecSel) {
-        html += `<td style="text-align:center"><input type="checkbox" class="tbl-sel" data-id="${Number(row.Id)}" ${coche ? 'checked' : ''} onclick="_tblSelBascule(event, ${Number(row.Id)}, this.checked)" title="Sélectionner (Maj+clic : plage)" style="cursor:pointer;width:16px;height:16px"></td>`;
+        html += `<td style="text-align:center"><input type="checkbox" class="tbl-sel" data-id="${Number(row.Id)}" ${coche ? 'checked' : ''} data-lk-click="${_lkN}_tblSelBascule(event, ${Number(row.Id)}, this.checked)" title="Sélectionner (Maj+clic : plage)" style="cursor:pointer;width:16px;height:16px"></td>`;
       }
       columns.forEach(c => {
         const v = row[c.key];
@@ -418,8 +418,8 @@ function renderTable({
       const editFn   = columns.find(c => c.editFn)?.editFn;
       const deleteFn = columns.find(c => c.deleteFn)?.deleteFn;
       html += `<td><div class="actions-col">`;
-      if (canEdit   && editFn)   html += `<button class="icon-btn"        onclick="${editFn}(${row.Id})"   title="Modifier">${lk('pencil')}</button>`;
-      if (canDelete && deleteFn) html += `<button class="icon-btn delete" onclick="${deleteFn}(${row.Id})" title="Supprimer">${lk('trash')}</button>`;
+      if (canEdit   && editFn)   html += `<button class="icon-btn"        data-lk-click="${_lkN}${editFn}(${row.Id})"   title="Modifier">${lk('pencil')}</button>`;
+      if (canDelete && deleteFn) html += `<button class="icon-btn delete" data-lk-click="${_lkN}${deleteFn}(${row.Id})" title="Supprimer">${lk('trash')}</button>`;
       html += `</div></td></tr>`;
     });
   }
@@ -436,9 +436,9 @@ function renderTable({
     <span><span style="font-weight:600">${totalFiltered}</span> <span>${totalFiltered>1?'résultats':'résultat'}</span> <span>sur</span> ${total}${diffLabel} — <span>Affichage</span> ${from}-${to}</span>
     ${totalPages>1 ? `
       <div style="display:flex;align-items:center;gap:8px">
-        <button class="btn btn-ghost btn-sm" style="${prevStyle}" onclick="App.setPage(${page-1})">←</button>
+        <button class="btn btn-ghost btn-sm" style="${prevStyle}" data-lk-click="${_lkN}App.setPage(${page-1})">←</button>
         <span style="font-size:12px;color:var(--gray-text)">Page ${page} / ${totalPages}</span>
-        <button class="btn btn-ghost btn-sm" style="${nextStyle}" onclick="App.setPage(${page+1})">→</button>
+        <button class="btn btn-ghost btn-sm" style="${nextStyle}" data-lk-click="${_lkN}App.setPage(${page+1})">→</button>
       </div>` : ''}
   </div>`;
   html += `</div>`;
@@ -508,10 +508,10 @@ function _tblSelMaj() {
   const resteFiltres = (st.filtres || []).filter(id => !st.ids.has(id)).length;
   bar.style.display = 'flex';
   bar.innerHTML = `<span><b>${n}</b> <span>${n > 1 ? 'éléments sélectionnés' : 'élément sélectionné'}</span></span>`
-    + (resteFiltres > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="_tblSelFiltres()" title="Ajouter à la sélection toutes les lignes qui répondent à la recherche et aux filtres"><span>Sélectionner les</span> ${(st.filtres || []).length} <span>résultats filtrés</span></button>` : '')
-    + `<button type="button" class="btn btn-ghost btn-sm" onclick="_tblSelVider()">Tout désélectionner</button>`
+    + (resteFiltres > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_tblSelFiltres()" title="Ajouter à la sélection toutes les lignes qui répondent à la recherche et aux filtres"><span>Sélectionner les</span> ${(st.filtres || []).length} <span>résultats filtrés</span></button>` : '')
+    + `<button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_tblSelVider()">Tout désélectionner</button>`
     + `<div style="flex:1"></div>`
-    + `<button type="button" class="btn btn-danger btn-sm" onclick="_tblSelSupprimer()">${lk('trash')} Supprimer la sélection</button>`;
+    + `<button type="button" class="btn btn-danger btn-sm" data-lk-click="${_lkN}_tblSelSupprimer()">${lk('trash')} Supprimer la sélection</button>`;
 }
 
 // Toggle panneau filtre avancé
@@ -845,10 +845,10 @@ function _openExportModal(format, data, cols, title, page) {
       <label style="font-size:12px;font-weight:600;margin-bottom:6px;display:block">Format</label>
       <div style="display:flex;gap:8px">
         <label style="display:flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;padding:6px 14px;border:2px solid var(--gray-border);border-radius:8px;transition:all .15s" id="exp_fmt_csv">
-          <input type="radio" name="exp_format" value="csv" ${format==='csv'?'checked':''} onchange="_expTogglePdfOpts()"> ${lk('file-text')} CSV (Excel)
+          <input type="radio" name="exp_format" value="csv" ${format==='csv'?'checked':''} data-lk-change="${_lkN}_expTogglePdfOpts()"> ${lk('file-text')} CSV (Excel)
         </label>
         <label style="display:flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;padding:6px 14px;border:2px solid var(--gray-border);border-radius:8px;transition:all .15s" id="exp_fmt_pdf">
-          <input type="radio" name="exp_format" value="pdf" ${format==='pdf'?'checked':''} onchange="_expTogglePdfOpts()"> ${lk('book')} PDF
+          <input type="radio" name="exp_format" value="pdf" ${format==='pdf'?'checked':''} data-lk-change="${_lkN}_expTogglePdfOpts()"> ${lk('book')} PDF
         </label>
       </div>
     </div>
@@ -861,8 +861,8 @@ function _openExportModal(format, data, cols, title, page) {
     <div style="margin-bottom:14px">
       <label style="font-size:12px;font-weight:600;margin-bottom:6px;display:block">Colonnes à inclure</label>
       <div style="display:flex;gap:4px;margin-bottom:8px">
-        <button class="btn btn-ghost btn-sm" onclick="document.querySelectorAll('.exp-col-check').forEach(c=>c.checked=true)" style="font-size:11px">${lk('circle-check', 'ok')} Tout</button>
-        <button class="btn btn-ghost btn-sm" onclick="document.querySelectorAll('.exp-col-check').forEach(c=>c.checked=false)" style="font-size:11px">${lk('circle-x', 'ko')} Rien</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}Lk.cocher('.exp-col-check', true)" style="font-size:11px">${lk('circle-check', 'ok')} Tout</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}Lk.cocher('.exp-col-check', false)" style="font-size:11px">${lk('circle-x', 'ko')} Rien</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;max-height:200px;overflow-y:auto;padding:8px 12px;background:var(--gray-bg);border-radius:8px;border:1px solid var(--gray-border)">
         ${colChecks}
@@ -993,13 +993,15 @@ function _doExportPDF(data, cols, title, orient, fontSize) {
 
   html += '</tbody></table>';
   html += `<div class="footer">Larka — ${_escHtml(title)}</div>`;
-  html += `<script>setTimeout(()=>{window.print();},400);</script>`;
+  // Pas de <script> inline dans la fenêtre d'impression : elle hérite de la CSP
+  // de Larka (script-src-elem 'self'). L'impression est lancée d'ici.
   html += '</body></html>';
 
   const w = window.open('', '_blank');
   if (w) {
     w.document.write(html);
     w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (_) {} }, 400);
   } else {
     toast('Le navigateur a bloqué la fenêtre. Autorisez les popups.', 'error');
   }
@@ -1182,6 +1184,16 @@ function escHtml(s) {
 }
 
 /**
+ * Couleur sûre pour un style ou un attribut : #rgb, #rrggbb, #rrggbbaa, ou le
+ * défaut. Une couleur vient parfois d'un fichier importé (GeoJSON, KML…) : sans
+ * ce contrôle, « red"><img …> » finissait dans le HTML.
+ */
+function couleurCss(c, defaut) {
+  const v = typeof c === 'string' ? c.trim() : '';
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? v : (defaut === undefined ? '#3b82f6' : defaut);
+}
+
+/**
  * Lieu / bâtiment d'une intervention, pour l'afficher : le sien (saisi ou
  * importé), sinon celui de son plan, sinon le bâtiment de son bien, sinon celui
  * de ses équipements (s'ils sont tous au même endroit). '' si rien de connu.
@@ -1209,7 +1221,7 @@ function lieuxConnus(...valeurs) {
 }
 
 /**
- * Argument de chaîne pour un gestionnaire inline : onclick="f(${jsArg(nom)})".
+ * Argument de chaîne pour un gestionnaire inline : data-lk-click="f(${jsArg(nom)})".
  *
  * ⚠️ DEUX ANALYSEURS SE SUCCÈDENT SUR UN ATTRIBUT onclick.
  * Le navigateur DÉCODE d'abord les entités HTML de l'attribut, PUIS passe le
@@ -1271,7 +1283,9 @@ function setError(el, msg) {
 // Un élément déjà porteur d'un role= n'est jamais touché ; data-noa11y permet de
 // s'exclure explicitement.
 const _A11Y_SEL = 'div[onclick]:not([role]):not([data-noa11y]),'
-                + 'span[onclick]:not([role]):not([data-noa11y])';
+                + 'span[onclick]:not([role]):not([data-noa11y]),'
+                + 'div[data-lk-click]:not([role]):not([data-noa11y]),'
+                + 'span[data-lk-click]:not([role]):not([data-noa11y])';
 
 function _a11yPromote(el) {
   el.setAttribute('role', 'button');
@@ -1511,10 +1525,10 @@ const ChampsPerso = {
         return '<div>' + lk('triangle-exclamation-point', 'warn') + ' Ressemble à ' + pct + ' à la case retirée « ' + escHtml(x.libelle) + ' »'
           + (x.supprimee_le ? ' (le ' + escHtml(String(x.supprimee_le).substring(0, 10).split('-').reverse().join('/')) + ')' : '')
           + (x.nb_fiches ? ', dont ' + x.nb_fiches + ' fiche' + (x.nb_fiches > 1 ? 's gardent' : ' garde') + ' une valeur' : '') + '. '
-          + '<button type="button" class="btn btn-ghost btn-sm" onclick="ChampsPerso._restaurer(' + escHtml(JSON.stringify(x.cle)) + ',' + i + ')">' + lk('rotate-ccw') + ' Restaurer celle-ci</button></div>';
+          + ('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'ChampsPerso._restaurer(') + escHtml(JSON.stringify(x.cle)) + ',' + i + ')">' + lk('rotate-ccw') + ' Restaurer celle-ci</button></div>';
       }
       return '<div>' + lk('triangle-exclamation-point', 'warn') + ' Ressemble à ' + pct + ' à « ' + escHtml(x.libelle) + ' »' + (x.statut === 'nouvelle' ? ' (aussi ajoutée)' : '') + '. '
-        + '<button type="button" class="btn btn-ghost btn-sm" onclick="ChampsPerso._retirer(' + i + ')">C\'est la même : retirer celle-ci</button></div>';
+        + ('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'ChampsPerso._retirer(') + i + ')">C\'est la même : retirer celle-ci</button></div>';
     }).join('') + '</div>';
   },
 
@@ -1526,26 +1540,26 @@ const ChampsPerso = {
     if (!st.defs.length) h += '<div style="padding:14px;text-align:center;color:var(--gray-text);font-size:13px">Aucune case pour l\'instant.</div>';
     st.defs.forEach((d, i) => {
       h += '<div class="cp-ligne"><div style="display:flex;gap:6px;align-items:center">'
-        + '<input class="form-control" id="cpLib' + i + '" value="' + escHtml(d.libelle) + '" placeholder="Nom de la case" style="flex:1" oninput="ChampsPerso._saisie(' + i + ', this.value)">'
+        + '<input class="form-control" id="cpLib' + i + '" value="' + escHtml(d.libelle) + ('" placeholder="Nom de la case" style="flex:1" data-lk-input="' + _lkN + 'ChampsPerso._saisie(') + i + ', this.value)">'
         + '<select class="form-control" id="cpType' + i + '" style="width:130px">'
         + this.TYPES.map(([v, l]) => '<option value="' + v + '" ' + (d.type === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select>'
-        + '<button type="button" class="icon-btn" title="Monter" onclick="ChampsPerso._bouger(' + i + ',-1)" ' + (i === 0 ? 'disabled' : '') + '>↑</button>'
-        + '<button type="button" class="icon-btn" title="Descendre" onclick="ChampsPerso._bouger(' + i + ',1)" ' + (i === st.defs.length - 1 ? 'disabled' : '') + '>↓</button>'
-        + '<button type="button" class="icon-btn delete" title="Retirer la case (ses valeurs sont gardées)" onclick="ChampsPerso._retirer(' + i + (')">' + lk('trash') + '</button></div>')
+        + ('<button type="button" class="icon-btn" title="Monter" data-lk-click="' + _lkN + 'ChampsPerso._bouger(') + i + ',-1)" ' + (i === 0 ? 'disabled' : '') + '>↑</button>'
+        + ('<button type="button" class="icon-btn" title="Descendre" data-lk-click="' + _lkN + 'ChampsPerso._bouger(') + i + ',1)" ' + (i === st.defs.length - 1 ? 'disabled' : '') + '>↓</button>'
+        + ('<button type="button" class="icon-btn delete" title="Retirer la case (ses valeurs sont gardées)" data-lk-click="' + _lkN + 'ChampsPerso._retirer(') + i + (')">' + lk('trash') + '</button></div>')
         + '<div id="cpRess' + i + '">' + this._ressemblancesHtml(i) + '</div></div>';
     });
-    h += ('<button type="button" class="btn btn-ghost btn-sm" onclick="ChampsPerso._ajouter()">' + lk('plus') + ' Ajouter une case</button>');
+    h += (('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'ChampsPerso._ajouter()">') + lk('plus') + ' Ajouter une case</button>');
     // Cases retirées : l'historique, avec de quoi les restaurer.
     const retirees = st.historique.filter(x => !st.defs.some(d => d.cle === x.cle));
     if (retirees.length) {
-      h += '<details class="cp-historique"' + (st.historiqueOuvert ? ' open' : '') + ' ontoggle="ChampsPerso._edition && (ChampsPerso._edition.historiqueOuvert = this.open)">'
+      h += '<details class="cp-historique"' + (st.historiqueOuvert ? ' open' : '') + (' data-lk-toggle="' + _lkN + '_cpHistoriqueOuvert(this.open)">')
         + '<summary>' + lk('archive') + ' Cases retirées (' + retirees.length + ')</summary>'
         + '<table><thead><tr><th>Case</th><th>Retirée</th><th>Fiches avec une valeur</th><th></th></tr></thead><tbody>'
         + retirees.map(x => '<tr><td><strong>' + escHtml(x.libelle) + '</strong><div class="cp-aide">' + escHtml((this.TYPES.find(t => t[0] === x.type) || ['', x.type])[1])
             + (x.creee_le ? ' · créée le ' + escHtml(String(x.creee_le).substring(0, 10).split('-').reverse().join('/')) + (x.creee_par ? ' par ' + escHtml(x.creee_par) : '') : '') + '</div></td>'
           + '<td>' + (x.supprimee_le ? escHtml(String(x.supprimee_le).substring(0, 10).split('-').reverse().join('/')) : '—') + (x.supprimee_par ? '<div class="cp-aide">par ' + escHtml(x.supprimee_par) + '</div>' : '') + '</td>'
           + '<td>' + (x.nb_fiches || 0) + '</td>'
-          + '<td><button type="button" class="btn btn-ghost btn-sm" onclick="ChampsPerso._restaurer(' + escHtml(JSON.stringify(x.cle)) + ')">' + lk('rotate-ccw') + ' Restaurer</button></td></tr>').join('')
+          + ('<td><button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'ChampsPerso._restaurer(') + escHtml(JSON.stringify(x.cle)) + ')">' + lk('rotate-ccw') + ' Restaurer</button></td></tr>').join('')
         + '</tbody></table></details>';
     }
     box.innerHTML = h;
@@ -1584,3 +1598,27 @@ const ChampsPerso = {
   },
 };
 window.ChampsPerso = ChampsPerso;
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+/** Retire un document en attente (aperçu avant enregistrement). */
+function retirerPendingDoc(key, i) {
+  const l = window['_pendingDocs_' + key];
+  if (Array.isArray(l)) l.splice(+i, 1);
+  renderPendingDocsPreview(key);
+}
+/** Mémorise l'ouverture de l'historique des cases retirées. */
+function _cpHistoriqueOuvert(ouvert) {
+  if (ChampsPerso._edition) ChampsPerso._edition.historiqueOuvert = !!ouvert;
+}
+/** Tri d'une liste depuis un <select> « clé:sens ». */
+function appliquerTriListe(valeur) {
+  const [k, d] = String(valeur || '').split(':');
+  App._sortKey = k || null;
+  App._sortDir = d || 'asc';
+  App.renderCurrentPage();
+}
+/** Gestion des cases personnalisées d'un écran, puis réaffichage par sa fonction (par son nom). */
+function ouvrirChampsPerso(type, nomRendu) {
+  const f = typeof window[nomRendu] === 'function' ? window[nomRendu] : null;
+  ChampsPerso.ouvrirGestion(type, f);
+}

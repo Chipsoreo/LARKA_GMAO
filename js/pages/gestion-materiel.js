@@ -76,16 +76,16 @@ async function renderGestionMateriel() {
             <div class="search-input-wrap" style="min-width:220px">
               <span class="search-icon">${lk('search')}</span>
               <input class="search-input" type="text" placeholder="Rechercher…"
-                value="${App.searchTerm||''}" oninput="App.handleSearch(this.value)" onkeydown="App.handleSearchKey(event)">
+                value="${App.searchTerm||''}" data-lk-input="${_lkN}App.handleSearch(this.value)" data-lk-keydown="${_lkN}App.handleSearchKey(event)">
             </div>
             ${FiltresEngine.renderButton('gestion_materiel')}
             ${nbSortis > 0 ? `
               <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--gray-text)">
-                <input type="checkbox" ${_gmShowSortis?'checked':''} onchange="_gmShowSortis=this.checked;renderGestionMateriel()">
+                <input type="checkbox" ${_gmShowSortis?'checked':''} data-lk-change="${_lkN}_gmShowSortis=this.checked;renderGestionMateriel()">
                 Afficher les sortis (${nbSortis})
               </label>
             ` : ''}
-            ${isEdit ? `<button class="btn btn-primary btn-sm" onclick="editGM()">+ Nouvelle fiche</button>` : ''}
+            ${isEdit ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}editGM()">+ Nouvelle fiche</button>` : ''}
           </div>
         </div>
         ${FiltresEngine.renderPanel('gestion_materiel')}
@@ -119,7 +119,7 @@ async function renderGestionMateriel() {
                 : '';
               const dateAchat = d.DateAchat ? new Date(d.DateAchat).toLocaleDateString('fr-FR') : '\u2014';
               const valeur = d.ValeurAchat ? parseFloat(d.ValeurAchat).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '\u2014';
-              return `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer;${rowStyle}" onclick="editGM(${d.Id})">
+              return `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer;${rowStyle}" data-lk-click="${_lkN}editGM(${d.Id})">
                 <td style="padding:10px 12px;font-weight:600">${_escC(d.NumeroImmo || '\u2014')}</td>
                 <td style="padding:10px 12px">
                   ${_escC(d._assetDisplay || '\u2014')}
@@ -131,13 +131,13 @@ async function renderGestionMateriel() {
                 <td style="padding:10px 12px">${dateAchat}</td>
                 <td style="padding:10px 12px;text-align:right">${valeur}</td>
                 <td style="padding:10px 12px;text-align:right">${d.DureeAmortissement ? d.DureeAmortissement + ' ans' : '\u2014'}</td>
-                <td style="padding:10px 12px;text-align:center" onclick="event.stopPropagation()">
-                  ${isEdit ? `<button class="btn btn-sm" onclick="editGM(${d.Id})" title="Modifier">${lk('pencil')}</button>` : ''}
+                <td style="padding:10px 12px;text-align:center" data-lk-click="${_lkN}event.stopPropagation()">
+                  ${isEdit ? `<button class="btn btn-sm" data-lk-click="${_lkN}editGM(${d.Id})" title="Modifier">${lk('pencil')}</button>` : ''}
                   ${isEdit ? (d._isSorti
-                    ? `<button class="btn btn-sm" onclick="cloturerGMFromGM(${d.Id})" title="Clôturer définitivement" style="color:var(--orange)">${lk('lock')}</button>`
+                    ? `<button class="btn btn-sm" data-lk-click="${_lkN}cloturerGMFromGM(${d.Id})" title="Clôturer définitivement" style="color:var(--orange)">${lk('lock')}</button>`
                     : `<button class="btn btn-sm" disabled title="Clôture impossible : le bien doit être Jeté/Recyclé ou Don/Vendu" style="opacity:.35;cursor:not-allowed">${lk('lock')}</button>`)
                     : ''}
-                  ${isDel && isSorti ? `<button class="btn btn-sm" onclick="deleteGM(${d.Id})" title="Retirer de la liste">${lk('trash')}</button>` : ''}
+                  ${isDel && isSorti ? `<button class="btn btn-sm" data-lk-click="${_lkN}deleteGM(${d.Id})" title="Retirer de la liste">${lk('trash')}</button>` : ''}
                 </td>
               </tr>`;
             }).join('')}

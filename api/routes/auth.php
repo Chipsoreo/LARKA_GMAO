@@ -385,6 +385,7 @@ if ($action === 'reset_password' && $method === 'POST') {
 
     if (!$login || !$code || !$newPwd) json_error('Tous les champs sont requis.');
     if (strlen($newPwd) < 8) json_error('Le mot de passe doit contenir au moins 8 caractères.');
+    if (($faible = LarkaProduction::motDePasseFaible((string)$newPwd)) !== null) json_error($faible);
 
     // Même base que celle où forgot_password a écrit le code.
     $res = tenant_du_compte($login);
@@ -424,6 +425,7 @@ if ($action === 'change_password' && $method === 'POST') {
 
     if (!$oldPwd || !$newPwd) json_error('Ancien et nouveau mot de passe requis.');
     if (strlen($newPwd) < 8) json_error('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+    if (($faible = LarkaProduction::motDePasseFaible((string)$newPwd, (string)($user['Login'] ?? ''))) !== null) json_error($faible);
 
     if ($newPwd === $oldPwd) json_error('Le nouveau mot de passe doit être différent de l\'ancien.');
 
@@ -607,7 +609,15 @@ function gmao_send_mail(string $to, string $subject, string $htmlBody): bool {
             'allow_self_signed' => !$_smtpVerify,
         ]]);
         $prefix = ($encryption === 'ssl') ? 'ssl://' : '';
-        $sock = @stream_socket_client("$prefix$host:$port", $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
+        // ⚠️ SÉCURITÉ (SSRF) : serveur SMTP interne admis, jamais les métadonnées
+        // d'hébergeur ni le lien local ; connexion à l'adresse vérifiée.
+        require_once __DIR__ . '/../Sortie.php';
+        [$smtpIp, $smtpRefus] = LarkaSortie::hote((string)$host, true);
+        if ($smtpRefus !== null) { error_log('[Larka][SMTP] serveur refusé : ' . $smtpRefus); return false; }
+        if (!filter_var(trim((string)$host, '[]'), FILTER_VALIDATE_IP)) {
+            stream_context_set_option($ctx, 'ssl', 'peer_name', (string)$host);
+        }
+        $sock = @stream_socket_client($prefix . (str_contains($smtpIp, ':') ? "[$smtpIp]" : $smtpIp) . ":$port", $errno, $errstr, 15, STREAM_CLIENT_CONNECT, $ctx);
         if (!$sock) {
             // Fallback: PHP mail()
             return @mail($to, $subject, $htmlBody, $headers);

@@ -295,7 +295,7 @@ function _cxRythme(sec) {
 
 function _cxErreurHtml(err) {
   return `<div class="card cx-ferme"><div class="cx-ferme-icone">${lk('triangle-exclamation-point', 'warn')}</div><p>${escHtml((err && err.message) || String(err))}</p>
-    <button class="btn btn-ghost btn-sm" onclick="navigate(App.currentPage)">Réessayer</button></div>`;
+    <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxRecharger()">Réessayer</button></div>`;
 }
 
 function _cxGravite(g) {
@@ -348,7 +348,7 @@ function _cxModuleFerme(c, e) {
   let msg;
   if (!e.actif_serveur) {
     msg = (e.peut_activer
-          ? `<p><button class="btn btn-primary" onclick="_cxActiverModule(this)">${_cxT(`▶ Activer Larka Connect`, `▶ Enable Larka Connect`)}</button></p>`
+          ? `<p><button class="btn btn-primary" data-lk-click="${_lkN}_cxActiverModule(this)">${_cxT(`▶ Activer Larka Connect`, `▶ Enable Larka Connect`)}</button></p>`
           : '')
       + _cxT(`<p>Larka Connect relie Larka aux équipements techniques du bâtiment : GTB/GTC, compteurs, capteurs, bornes de recharge. Il est fermé sur ce serveur.</p>`,
                `<p>Larka Connect links Larka to the building's technical equipment: BMS, meters,
@@ -366,7 +366,7 @@ in <code>config.json</code>.</p>`)
   // La supervision peut aussi vivre sur un serveur séparé : ce serveur-ci n'a alors pas à être ouvert au réseau technique.
   if (gestion && e.actif_organisation !== false) {
     msg += `<p class="cx-aide">${_cxT(`Ou bien : <strong>serveur de supervision séparé</strong>, sur le réseau technique, relié à celui-ci par un lien chiffré.`, `Or: a <strong>separate supervision server</strong>, linked by an encrypted channel.`)}</p>
-      <p><button class="btn btn-ghost" onclick="_cxServeurOuvrir()">${lk('server')} ${_cxT(`Serveur de supervision…`, `Supervision server…`)}</button></p>`;
+      <p><button class="btn btn-ghost" data-lk-click="${_lkN}_cxServeurOuvrir()">${lk('server')} ${_cxT(`Serveur de supervision…`, `Supervision server…`)}</button></p>`;
   }
   c.innerHTML = `<div class="card cx-ferme"><div class="cx-ferme-icone">${lk('satellite-dish')}</div><h3>Larka Connect n'est pas ouvert</h3>${msg}</div>`;
   return true;
@@ -482,7 +482,7 @@ function _cxDansGroupe(html, cle) { return String(html).replace(/^(\s*<[a-zA-Z]+
 /** Bouton-titre d'un bâtiment. */
 function _cxTitreGroupe(g, resume) {
   const ouvert = !_cxReplie(g.cle);
-  return `<button type="button" class="cx-groupe-btn" aria-expanded="${ouvert}" data-cx-groupe="${escHtml(g.cle)}" onclick="_cxBasculerGroupe(this.dataset.cxGroupe)">
+  return `<button type="button" class="cx-groupe-btn" aria-expanded="${ouvert}" data-cx-groupe="${escHtml(g.cle)}" data-lk-click="${_lkN}_cxBasculerGroupe(this.dataset.cxGroupe)">
       <span class="cx-groupe-fleche" aria-hidden="true">▸</span><span aria-hidden="true">${g.cle === CX_SANS_BAT ? lk('package') : lk('building-complex')}</span>
       <span class="cx-groupe-nom">${escHtml(_cxNomGroupe(g))}</span>
       <span class="cx-groupe-compte">${g.items.length}</span>${resume ? `<span class="cx-groupe-resume">${resume}</span>` : ''}</button>`;
@@ -537,10 +537,10 @@ function _cxToutReplier(replier) {
 function _cxBoutonsGrouper() {
   const on = _cxGrouperActif();
   return `<span class="cx-grouper">
-      <button type="button" class="btn btn-ghost btn-sm${on ? ' cx-grouper-on' : ''}" aria-pressed="${on}" onclick="_cxGrouper(${!on})"
+      <button type="button" class="btn btn-ghost btn-sm${on ? ' cx-grouper-on' : ''}" aria-pressed="${on}" data-lk-click="${_lkN}_cxGrouper(${!on})"
         title="${escHtml(_cxT(`Ranger les lignes sous leur bâtiment`, `Group rows under their building`))}">${lk('building-complex')} ${_cxT(`Par bâtiment`, `By building`)}</button>
-      ${on ? `<button type="button" class="icon-btn" title="${escHtml(_cxT(`Tout replier`, `Collapse all`))}" aria-label="${escHtml(_cxT(`Tout replier`, `Collapse all`))}" onclick="_cxToutReplier(true)">⊟</button>
-              <button type="button" class="icon-btn" title="${escHtml(_cxT(`Tout déplier`, `Expand all`))}" aria-label="${escHtml(_cxT(`Tout déplier`, `Expand all`))}" onclick="_cxToutReplier(false)">⊞</button>` : ''}
+      ${on ? `<button type="button" class="icon-btn" title="${escHtml(_cxT(`Tout replier`, `Collapse all`))}" aria-label="${escHtml(_cxT(`Tout replier`, `Collapse all`))}" data-lk-click="${_lkN}_cxToutReplier(true)">⊟</button>
+              <button type="button" class="icon-btn" title="${escHtml(_cxT(`Tout déplier`, `Expand all`))}" aria-label="${escHtml(_cxT(`Tout déplier`, `Expand all`))}" data-lk-click="${_lkN}_cxToutReplier(false)">⊞</button>` : ''}
     </span>`;
 }
 
@@ -676,14 +676,14 @@ function _cxCarte(pa, points) {
     : (pa.DerniereCollecte ? _cxT(`Lue `, `Read `) + _cxDepuis(pa.DerniereCollecte) + ' · ' + _cxRythme(pa.IntervalleSecondes) : 'Pas encore lue'));
   const lignes = points.length
     ? points.map(p => _cxLignePoint(p, pa)).join('')
-    : `<div class="cx-vide"><span>Aucun point suivi</span>${gestion && !ocpp ? ` — <a href="#" onclick="event.preventDefault();_cxAllerPoints(${pa.Id})">en ajouter</a>` : ''}</div>`;
+    : `<div class="cx-vide"><span>Aucun point suivi</span>${gestion && !ocpp ? ` — <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxAllerPoints(${pa.Id})">en ajouter</a>` : ''}</div>`;
   const nbAl = +pa.NbAlarmes || 0;
   let actions = '';
   if (gestion) {
     actions = '<div class="cx-carte-actions">'
-      + (!entrant && !hotspot && +pa.Actif ? `<button class="btn btn-ghost btn-sm" onclick="_cxLireMaintenant(${pa.Id}, this)" data-cx-info="action.lire">↻ Lire maintenant</button>` : '')
-      + (ocpp ? `<button class="btn btn-ghost btn-sm" onclick="_cxCommandesBorne(${pa.Id})" data-cx-info="action.commandes">${lk('zap')} Commandes</button>` : '')
-      + `<button class="btn btn-ghost btn-sm" onclick="_cxAllerPoints(${pa.Id})">${lk('settings')} Paramétrer</button>`
+      + (!entrant && !hotspot && +pa.Actif ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxLireMaintenant(${pa.Id}, this)" data-cx-info="action.lire">↻ Lire maintenant</button>` : '')
+      + (ocpp ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCommandesBorne(${pa.Id})" data-cx-info="action.commandes">${lk('zap')} Commandes</button>` : '')
+      + `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxAllerPoints(${pa.Id})">${lk('settings')} Paramétrer</button>`
       + '</div>';
   }
   return `<div class="card cx-carte${nbAl ? ' cx-carte-alarme' : ''}">
@@ -695,7 +695,7 @@ function _cxCarte(pa, points) {
       </div>
       <span class="badge badge-${et.classe}">${et.libelle}</span>
     </div>
-    <div class="cx-carte-meta">${meta}${nbAl ? ` · <a href="#" class="cx-lien-alarme" onclick="event.preventDefault();navigate('connect_alarmes')">${lk('bell')} ${_cxEn() ? _cxN(nbAl, `alarm`, `alarms`) : _cxN(nbAl, `alarme`, `alarmes`)}</a>` : ''}</div>
+    <div class="cx-carte-meta">${meta}${nbAl ? ` · <a href="#" class="cx-lien-alarme" data-lk-click="${_lkN}event.preventDefault();navigate('connect_alarmes')">${lk('bell')} ${_cxEn() ? _cxN(nbAl, `alarm`, `alarms`) : _cxN(nbAl, `alarme`, `alarmes`)}</a>` : ''}</div>
     ${pa.DerniereErreur && pa.Etat !== 'ok' && +pa.Actif ? `<div class="cx-erreur">${pa.CodeErreur ? codeErreurBadge(pa.CodeErreur) + ' ' : ''}${escHtml(pa.DerniereErreur)}</div>` : ''}
     <div class="cx-points">${lignes}</div>
     ${actions}
@@ -712,11 +712,11 @@ function _cxLignePoint(p, pa) {
         : _cxT(`Jamais lue`, `Never read`))
       + (p.DerniereErreur ? ' — ' + p.DerniereErreur : '');
   return `<div class="cx-point${inactif ? ' cx-inactif' : ''}${perime ? ' cx-perime' : ''}" role="button" tabindex="0"
-      title="${escHtml(info)}" onclick="_cxHistorique(${p.Id})" onkeydown="if(event.key==='Enter'){event.preventDefault();_cxHistorique(${p.Id})}">
+      title="${escHtml(info)}" data-lk-click="${_lkN}_cxHistorique(${p.Id})" data-lk-keydown="${_lkN}if(event.key==='Enter'){event.preventDefault();_cxHistorique(${p.Id})}">
     <span class="cx-point-nom">${+p.NbAlarmes ? ('<span aria-label="Alarme active">' + lk('bell') + '</span> ') : ''}${escHtml(p.Nom)}</span>
     ${typeof _cxMiniCourbe === 'function' ? _cxMiniCourbe(p) : ''}
     <span class="cx-point-val">${_cxValeurHtml(p)}${_cxQualite(p.DerniereQualite, p.DerniereErreur)}</span>
-    ${ecr ? `<button class="icon-btn cx-ecrire" title="Modifier la consigne" aria-label="Modifier la consigne" onclick="event.stopPropagation();_cxEcrire(${p.Id})">${lk('pencil')}</button>` : ''}
+    ${ecr ? `<button class="icon-btn cx-ecrire" title="Modifier la consigne" aria-label="Modifier la consigne" data-lk-click="${_lkN}event.stopPropagation();_cxEcrire(${p.Id})">${lk('pencil')}</button>` : ''}
   </div>`;
 }
 
@@ -847,28 +847,28 @@ async function _cxHistorique(pointId, periode) {
       </div>
       <div class="cx-courbe-barre">
         <div class="cx-periodes" role="group" aria-label="${escHtml(_cxT(`Période`, `Period`))}">
-          <button type="button" class="cx-periode cx-decaler" aria-label="${escHtml(_cxT(`Période précédente`, `Previous period`))}" title="${escHtml(_cxT(`Période précédente`, `Previous period`))}" onclick="_cxDecaler(${p.Id}, -1)">‹</button>
-          ${CX_PERIODES.map(([k, j]) => `<button type="button" class="cx-periode${k === pl.cle ? ' actif' : ''}" aria-pressed="${k === pl.cle}" onclick="_cxHistorique(${p.Id}, '${k}')">${_cxLibPeriode(j)}</button>`).join('')}
-          <button type="button" class="cx-periode${pl.cle === 'perso' ? ' actif' : ''}" aria-pressed="${pl.cle === 'perso'}" aria-expanded="${pl.cle === 'perso'}" onclick="_cxBasculerPerso()">${lk('calendar')} ${_cxT(`Choisir…`, `Choose…`)}</button>
-          <button type="button" class="cx-periode cx-decaler" aria-label="${escHtml(_cxT(`Période suivante`, `Next period`))}" title="${escHtml(_cxT(`Période suivante`, `Next period`))}" onclick="_cxDecaler(${p.Id}, 1)" ${pl.fin.getTime() > Date.now() - 60000 ? 'disabled' : ''}>›</button>
+          <button type="button" class="cx-periode cx-decaler" aria-label="${escHtml(_cxT(`Période précédente`, `Previous period`))}" title="${escHtml(_cxT(`Période précédente`, `Previous period`))}" data-lk-click="${_lkN}_cxDecaler(${p.Id}, -1)">‹</button>
+          ${CX_PERIODES.map(([k, j]) => `<button type="button" class="cx-periode${k === pl.cle ? ' actif' : ''}" aria-pressed="${k === pl.cle}" data-lk-click="${_lkN}_cxHistorique(${p.Id}, ${jsArg(k)})">${_cxLibPeriode(j)}</button>`).join('')}
+          <button type="button" class="cx-periode${pl.cle === 'perso' ? ' actif' : ''}" aria-pressed="${pl.cle === 'perso'}" aria-expanded="${pl.cle === 'perso'}" data-lk-click="${_lkN}_cxBasculerPerso()">${lk('calendar')} ${_cxT(`Choisir…`, `Choose…`)}</button>
+          <button type="button" class="cx-periode cx-decaler" aria-label="${escHtml(_cxT(`Période suivante`, `Next period`))}" title="${escHtml(_cxT(`Période suivante`, `Next period`))}" data-lk-click="${_lkN}_cxDecaler(${p.Id}, 1)" ${pl.fin.getTime() > Date.now() - 60000 ? 'disabled' : ''}>›</button>
         </div>
         <label class="cx-style-choix"><span class="cx-aide">${_cxT(`Style`, `Style`)}</span>
-          <select id="cxStyle" class="form-control" onchange="_cxChoisirStyle(${p.Id}, this.value)">
+          <select id="cxStyle" class="form-control" data-lk-change="${_lkN}_cxChoisirStyle(${p.Id}, this.value)">
             ${styles.map(s => `<option value="${s[0]}"${s[0] === choisi ? ' selected' : ''}>${escHtml(_cxT(s[1], s[2]))}</option>`).join('')}
           </select></label>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxPdfCourbes([${p.Id}], 'point')" title="${escHtml(_cxT(`Enregistrer cette courbe en PDF`, `Save this chart as PDF`))}">${lk('download')} PDF</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxPdfCourbes([${p.Id}], 'point')" title="${escHtml(_cxT(`Enregistrer cette courbe en PDF`, `Save this chart as PDF`))}">${lk('download')} PDF</button>
       </div>
       <div id="cxPerso" class="cx-perso" ${pl.cle === 'perso' ? '' : 'hidden'}>
         <label>${_cxT(`Du`, `From`)} <input id="cxPersoDebut" type="datetime-local" class="form-control" value="${escHtml(CxUI.plage.debut)}"></label>
         <label>${_cxT(`au`, `to`)} <input id="cxPersoFin" type="datetime-local" class="form-control" value="${escHtml(CxUI.plage.fin)}"></label>
-        <button type="button" class="btn btn-primary btn-sm" onclick="_cxPeriodePerso(${p.Id})">${_cxT(`Afficher`, `Show`)}</button>
+        <button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxPeriodePerso(${p.Id})">${_cxT(`Afficher`, `Show`)}</button>
         <span id="cxPersoErreur" class="cx-erreur-texte"></span>
       </div>
       <div class="cx-aide cx-plage-lib">${escHtml(_cxLibPlage(pl))}</div>
       <div id="cxCourbe" class="cx-courbe"><div class="loading-spinner"><div class="spinner"></div></div></div>
       <div id="cxCourbeStats" class="cx-courbe-stats"></div>
       <details class="cx-tableau-valeurs"><summary>Voir les valeurs</summary><div id="cxCourbeTable"></div></details>
-      ${ecr ? `<div class="cx-histo-ecrire"><button type="button" class="btn btn-primary btn-sm" onclick="_cxEcrire(${p.Id})">${lk('pencil')} Modifier la consigne</button>
+      ${ecr ? `<div class="cx-histo-ecrire"><button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxEcrire(${p.Id})">${lk('pencil')} Modifier la consigne</button>
         <span class="cx-aide">${_cxT(`Plage permise : `, `Allowed range: `)}${_cxNombre(p.MinEcriture, 6)} ${_cxT(`à`, `to`)} ${_cxNombre(p.MaxEcriture, 6)} ${escHtml(p.Unite || '')}</span></div>` : ''}
       <div id="cxAncragePoint" class="cx-ancrage-point"></div>
     </div>`;
@@ -1562,7 +1562,7 @@ async function _cxEcrire(pointId) {
       </div>
       <div class="cx-aide">${_cxT(`Plage permise : ${_cxNombre(p.MinEcriture, 6)} à ${_cxNombre(p.MaxEcriture, 6)} ${escHtml(p.Unite || '')}. La valeur part tout de suite vers l'équipement ; l'action est tracée dans le journal de sécurité.`,
                                   `Allowed range: ${_cxNombre(p.MinEcriture, 6)} to ${_cxNombre(p.MaxEcriture, 6)} ${escHtml(p.Unite || '')}. The value goes to the device straight away; the action is recorded in the security log.`)}</div>
-      ${bacnet ? `<label class="cx-case" style="margin-top:10px"><input type="checkbox" id="cxRelacher" onchange="document.getElementById('cxValeur').disabled=this.checked">
+      ${bacnet ? `<label class="cx-case" style="margin-top:10px"><input type="checkbox" id="cxRelacher" data-lk-change="${_lkN}Lk.desactiver('cxValeur', this.checked)">
         Relâcher la commande (rendre la main à la programmation de la GTB)</label>` : ''}
     </div>`;
   openModal(_cxT(`Modifier « ${p.Nom} »`, `Change “${p.Nom}”`), corps, () => _cxEnvoyerEcriture(p.Id), "Envoyer à l'équipement", 'Annuler', '480px');
@@ -1610,7 +1610,7 @@ async function _cxCommandesBorne(passerelleId) {
       </div>
       <div class="cx-cmd-liste">
         ${Object.entries(cmds).map(([k, l]) => `<button type="button" class="btn ${CX_CMD_SENSIBLES.includes(k) ? 'btn-ghost cx-cmd-sensible' : 'btn-ghost'}"
-            onclick="_cxEnvoyerCommande(${passerelleId}, ${jsArg(k)}, this)">${escHtml(l)}</button>`).join('')}
+            data-lk-click="${_lkN}_cxEnvoyerCommande(${passerelleId}, ${jsArg(k)}, this)">${escHtml(l)}</button>`).join('')}
       </div>
       <div id="cxCmdResultat" role="status"></div>
     </div>`;
@@ -1659,7 +1659,7 @@ async function renderConnectAlarmes() {
   if (App.currentPage !== 'connect_alarmes') return;
   if (_cxModuleFerme(c, e)) return;
   document.getElementById('topbarActions').innerHTML =
-    `<button class="btn btn-ghost btn-sm" onclick="navigate('connect')">${lk('satellite-dish')} Supervision</button>` + _cxBoutonAide();
+    `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate('connect')">${lk('satellite-dish')} Supervision</button>` + _cxBoutonAide();
   const gestion = canEdit();
   c.innerHTML = `
     <div class="cx-page">
@@ -1668,14 +1668,14 @@ async function renderConnectAlarmes() {
       <div class="cx-filtres">
         <div class="chip-filters" style="padding:0">
           ${[['active', 'Actives'], ['terminee', 'Terminées'], ['toutes', 'Toutes']].map(([k, l]) =>
-            `<div class="chip${CxUI.alarmesEtat === k ? ' active' : ''}" role="button" tabindex="0" onclick="CxUI.alarmesEtat='${k}';renderConnectAlarmes()">${l}</div>`).join('')}
+            `<div class="chip${CxUI.alarmesEtat === k ? ' active' : ''}" role="button" tabindex="0" data-lk-click="${_lkN}CxUI.alarmesEtat=${jsArg(k)};renderConnectAlarmes()">${l}</div>`).join('')}
         </div>
-        <select class="form-control" aria-label="Gravité" onchange="CxUI.alarmesGravite=this.value;_cxPeindreAlarmes()">
+        <select class="form-control" aria-label="Gravité" data-lk-change="${_lkN}CxUI.alarmesGravite=this.value;_cxPeindreAlarmes()">
           <option value="">Toutes gravités</option>${_cxOptions(CX_GRAVITES.map(g => [g[0], g[1]]), CxUI.alarmesGravite)}
         </select>
         <div class="search-input-wrap"><span class="search-icon">${lk('search')}</span>
-          <input class="search-input" type="search" placeholder="Rechercher…" value="${escHtml(CxUI.alarmesRech)}" oninput="CxUI.alarmesRech=this.value;_cxPeindreAlarmes()"></div>
-        ${gestion ? '<button class="btn btn-ghost btn-sm" id="cxAcqSel" onclick="_cxAcquitterSelection()" disabled>✓ Acquitter la sélection</button>' : ''}
+          <input class="search-input" type="search" placeholder="Rechercher…" value="${escHtml(CxUI.alarmesRech)}" data-lk-input="${_lkN}CxUI.alarmesRech=this.value;_cxPeindreAlarmes()"></div>
+        ${gestion ? ('<button class="btn btn-ghost btn-sm" id="cxAcqSel" data-lk-click="' + _lkN + '_cxAcquitterSelection()" disabled>✓ Acquitter la sélection</button>') : ''}
         ${_cxBoutonsGrouper()}
       </div>
       <div id="cxAlarmes" class="card"></div>
@@ -1704,14 +1704,14 @@ function _cxPeindreAlarmes() {
     return;
   }
   z.innerHTML = `<div class="table-wrap"><table class="cx-table-alarmes"><thead><tr>
-      ${gestion ? `<th style="width:28px"><input type="checkbox" aria-label="Tout sélectionner" onchange="document.querySelectorAll('.cx-sel-alarme:not(:disabled)').forEach(c=>{if(!c.closest('[hidden]'))c.checked=this.checked});_cxMajSelection()"></th>` : ''}
+      ${gestion ? `<th style="width:28px"><input type="checkbox" aria-label="Tout sélectionner" data-lk-change="${_lkN}Lk.cocher('.cx-sel-alarme', this.checked);_cxMajSelection()"></th>` : ''}
       <th>Début</th><th>Gravité</th><th>Alarme</th><th>Où</th><th>État</th><th>Demande</th>${gestion ? '<th></th>' : ''}
     </tr></thead><tbody>
     ${_cxLignesParBatiment(liste, a => a.BatimentNom, gestion ? 8 : 6, a => {
       const active = a.Etat === 'active';
       const acq = +a.Acquittee;
       return `<tr class="${active && !acq ? 'cx-alarme-active' : ''}">
-        ${gestion ? `<td><input type="checkbox" class="cx-sel-alarme" value="${a.Id}" ${acq ? 'disabled' : ''} aria-label="Sélectionner" onchange="_cxMajSelection()"></td>` : ''}
+        ${gestion ? `<td><input type="checkbox" class="cx-sel-alarme" value="${a.Id}" ${acq ? 'disabled' : ''} aria-label="Sélectionner" data-lk-change="${_lkN}_cxMajSelection()"></td>` : ''}
         <td style="white-space:nowrap">${_cxDate(a.Debut)}<div class="cx-aide">${_cxDepuis(a.Debut)}</div></td>
         <td>${_cxGravite(a.Gravite)}</td>
         <td><div class="cx-alarme-msg">${escHtml(a.Message || '')}</div>
@@ -1719,8 +1719,8 @@ function _cxPeindreAlarmes() {
         <td>${escHtml(a.PointNom || '')}${a.PointNom && a.PasserelleNom ? '<br>' : ''}<span class="cx-aide">${escHtml(a.PasserelleNom || '')}${a.BatimentNom ? ' · ' + escHtml(a.BatimentNom) : ''}</span></td>
         <td>${active ? '<span class="badge badge-red">Active</span>' : `<span class="badge badge-gray">Terminée</span><div class="cx-aide">${_cxDate(a.Fin)}</div>`}
           ${acq ? `<div class="cx-aide" title="${escHtml(a.Commentaire || '')}">${_cxT(`✓ acquittée par `, `✓ acknowledged by `)}${escHtml(a.AcquitteePar || '?')}, ${_cxDate(a.DateAcquittement)}${a.Commentaire ? ' — « ' + escHtml(a.Commentaire) + ' »' : ''}</div>` : ''}</td>
-        <td>${a.DemandeId ? `<a href="#" onclick="event.preventDefault();_cxVoirDemande(${a.DemandeId})">${_cxT(`DI n° `, `Request #`)}${a.DemandeId}</a>${a.DemandeStatut ? '<div class="cx-aide">' + escHtml(a.DemandeStatut) + '</div>' : ''}` : '<span class="cx-aide">—</span>'}</td>
-        ${gestion ? `<td>${!acq ? `<button class="btn btn-ghost btn-sm" onclick="_cxAcquitter([${a.Id}])">✓ Acquitter</button>` : ''}</td>` : ''}
+        <td>${a.DemandeId ? `<a href="#" data-lk-click="${_lkN}event.preventDefault();_cxVoirDemande(${a.DemandeId})">${_cxT(`DI n° `, `Request #`)}${a.DemandeId}</a>${a.DemandeStatut ? '<div class="cx-aide">' + escHtml(a.DemandeStatut) + '</div>' : ''}` : '<span class="cx-aide">—</span>'}</td>
+        ${gestion ? `<td>${!acq ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxAcquitter([${a.Id}])">✓ Acquitter</button>` : ''}</td>` : ''}
       </tr>`;
     }, items => { const n = items.filter(a => a.Etat === 'active').length; return n ? `<span class="badge badge-red">${_cxT(`${n} active(s)`, `${n} active`)}</span>` : ''; })}
     </tbody></table></div>`;
@@ -1780,11 +1780,11 @@ async function renderConnectConfig() {
   if (App.currentPage !== 'connect_config') return;
   if (_cxModuleFerme(c, e)) return;
   document.getElementById('topbarActions').innerHTML =
-      `<button class="btn btn-ghost btn-sm" onclick="navigate('connect')">${lk('satellite-dish')} Supervision</button>`
-    + (_cxParcoursMasque() ? `<button class="btn btn-ghost btn-sm" onclick="_cxMasquerParcours(false)">${lk('compass')} ${_cxT(`Guide`, `Guide`)}</button>` : '')
-    + `<button class="btn btn-ghost btn-sm" onclick="_cxDetection()">${_cxT(`${lk('satellite')} Détecter les équipements`, `${lk('satellite')} Detect devices`)}</button>`
-    + `<button class="btn btn-ghost btn-sm" onclick="_cxServeurOuvrir()" title="${escHtml(_cxT(`Supervision sur un serveur séparé, lien chiffré`, `Separate supervision server`))}">${lk('server')} ${_cxT(`Serveur de supervision`, `Supervision server`)}</button>`
-    + `<button class="btn btn-primary btn-sm" onclick="_cxNouvelleConnexion()">＋ Nouvelle connexion</button>` + _cxBoutonAide();
+      `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate('connect')">${lk('satellite-dish')} Supervision</button>`
+    + (_cxParcoursMasque() ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxMasquerParcours(false)">${lk('compass')} ${_cxT(`Guide`, `Guide`)}</button>` : '')
+    + `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxDetection()">${_cxT(`${lk('satellite')} Détecter les équipements`, `${lk('satellite')} Detect devices`)}</button>`
+    + `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxServeurOuvrir()" title="${escHtml(_cxT(`Supervision sur un serveur séparé, lien chiffré`, `Separate supervision server`))}">${lk('server')} ${_cxT(`Serveur de supervision`, `Supervision server`)}</button>`
+    + `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxNouvelleConnexion()">＋ Nouvelle connexion</button>` + _cxBoutonAide();
   if (!CX_ONGLETS.some(o => o[0] === CxUI.onglet)) CxUI.onglet = 'connexions';
   c.innerHTML = `
     <div class="cx-page">
@@ -1792,7 +1792,7 @@ async function renderConnectConfig() {
       <div id="cxParcours"></div>
       <div class="cx-onglets" role="tablist">
         ${CX_ONGLETS.map(([k, l]) => `<button type="button" class="cx-onglet${k === CxUI.onglet ? ' actif' : ''}" role="tab" data-onglet="${k}"
-            aria-selected="${k === CxUI.onglet}" onclick="_cxOnglet('${k}')">${k === 'batiments' ? (lk('building-complex') + ' ') + _cxT(`Bâtiments`, `Buildings`) : l}${k === 'releves' && App._connectAValider
+            aria-selected="${k === CxUI.onglet}" data-lk-click="${_lkN}_cxOnglet(${jsArg(k)})">${k === 'batiments' ? (lk('building-complex') + ' ') + _cxT(`Bâtiments`, `Buildings`) : l}${k === 'releves' && App._connectAValider
               ? ` <span class="cx-onglet-badge">${App._connectAValider}</span>` : ''}</button>`).join('')}
         <span class="cx-onglets-fin">${_cxBoutonsGrouper()}</span>
       </div>
@@ -1848,7 +1848,7 @@ async function _cxOngletConnexions(z) {
     h += `<div class="cx-bandeau">${lk('triangle-exclamation-point', 'warn')} ${_cxT(`<strong>${n} borne(s) inconnue(s)</strong> ont tenté de se connecter et ont été refusées :`,
                                             `<strong>${_cxN(n, `unknown charger`, `unknown chargers`)}</strong> tried to connect and ${n === 1 ? 'was' : 'were'} refused:`)}
       ${inconnues.slice(0, 5).map(i => `<code>${escHtml(i.chemin)}</code> ${_cxT(`depuis`, `from`)} ${escHtml(i.ip)} (${_cxDate(i.quand)})
-        — <a href="#" onclick="event.preventDefault();_cxDeclarerBorne(${jsArg(i.chemin)})">la déclarer</a>`).join(' · ')}</div>`;
+        — <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxDeclarerBorne(${jsArg(i.chemin)})">la déclarer</a>`).join(' · ')}</div>`;
   }
   // Capteurs LoRaWAN entendus par une passerelle mais pas déclarés : un clic pour les déclarer.
   const capteurs = ((e.lorawan && e.lorawan.inconnus) || []).filter(i => i.genre === 'join');
@@ -1856,14 +1856,14 @@ async function _cxOngletConnexions(z) {
     h += `<div class="cx-bandeau cx-bandeau-info">${lk('satellite-dish')} ${_cxT(`<strong>${capteurs.length} capteur(s) LoRaWAN</strong> non déclaré(s) cherchent à rejoindre le réseau :`,
                                                      `<strong>${_cxN(capteurs.length, `LoRaWAN sensor`, `LoRaWAN sensors`)}</strong> not declared are trying to join:`)}
       ${capteurs.slice(0, 6).map(i => `<code>${escHtml(i.id)}</code> (${_cxDate(i.quand)}, ${escHtml(String(i.rssi))} dBm)
-        — <a href="#" onclick="event.preventDefault();_cxFormConnexion(0, 'lorawan', {identifiant: ${jsArg(i.id)}, nom: ${jsArg(_cxT('Capteur ', 'Sensor ') + i.id.slice(-6))}${i.join_eui && !/^0+$/.test(i.join_eui) ? ', parametres: {join_eui: ' + jsArg(i.join_eui) + '}' : ''}})">${_cxT(`le déclarer`, `declare it`)}</a>`).join(' · ')}
+        — <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxFormConnexion(0, 'lorawan', {identifiant: ${jsArg(i.id)}, nom: ${jsArg(_cxT('Capteur ', 'Sensor ') + i.id.slice(-6))}${i.join_eui && !/^0+$/.test(i.join_eui) ? ', parametres: {join_eui: ' + jsArg(i.join_eui) + '}' : ''}})">${_cxT(`le déclarer`, `declare it`)}</a>`).join(' · ')}
       <div class="cx-aide">${_cxT(`Il faudra son AppKey (fiche ou étiquette du capteur, ou son fournisseur).`, `You will need its AppKey (sensor sheet or label, or its supplier).`)}</div></div>`;
   }
   if (!pas.length) {
     z.innerHTML = h + `<div class="card cx-ferme"><div class="cx-ferme-icone">${lk('plug')}</div><h3>Raccorder un premier équipement</h3>
       <p class="cx-aide">${_cxT(`Laissez Larka chercher : la détection parcourt le réseau interne et reconnaît automates BACnet, compteurs Modbus, brokers MQTT, superviseurs, dossiers d'exports et bornes.`,
                                 `Let Larka look: detection scans the internal network and recognises BACnet controllers, Modbus meters, MQTT brokers, supervisors, export folders and chargers.`)}</p>
-      <p><button class="btn btn-primary" onclick="_cxDetection()">${_cxT(`${lk('satellite')} Détecter les équipements`, `${lk('satellite')} Detect devices`)}</button></p>
+      <p><button class="btn btn-primary" data-lk-click="${_lkN}_cxDetection()">${_cxT(`${lk('satellite')} Détecter les équipements`, `${lk('satellite')} Detect devices`)}</button></p>
       <p class="cx-aide">Choisissez comment l'équipement communique. Le test de connexion vérifie le réseau (pare-feu compris) avant tout enregistrement.</p>
       ${_cxChoixProtocoles()}</div>`;
     return;
@@ -1883,17 +1883,17 @@ async function _cxOngletConnexions(z) {
         <td><code class="cx-code cx-code-ligne">${escHtml(_cxAdresseConnexion(pa))}</code></td>
         <td><span class="badge badge-${et.classe}">${et.libelle}</span>${+pa.NbAlarmes ? ` <span class="badge badge-red">${lk('bell')} ${pa.NbAlarmes}</span>` : ''}
           ${pa.DerniereErreur && pa.Etat !== 'ok' && +pa.Actif ? `<div class="cx-aide cx-erreur-texte" title="${escHtml(pa.DerniereErreur)}">${pa.CodeErreur ? codeErreurBadge(pa.CodeErreur) + ' ' : ''}${escHtml(pa.DerniereErreur.length > 90 ? pa.DerniereErreur.slice(0, 90) + '…' : pa.DerniereErreur)}</div>` : ''}</td>
-        <td><a href="#" onclick="event.preventDefault();CxUI.filtrePa='${pa.Id}';_cxOnglet('points')">${+pa.NbPoints || 0}</a></td>
+        <td><a href="#" data-lk-click="${_lkN}event.preventDefault();CxUI.filtrePa=${jsArg(pa.Id)};_cxOnglet('points')">${+pa.NbPoints || 0}</a></td>
         <td>${dernier ? _cxDepuis(dernier) : `<span class="cx-aide">${_cxT(`jamais`, `never`)}</span>`}${hs ? `<div class="cx-aide">${_cxEnDirect(pa) ? lk('link') : lk('wifi')} ${_cxT(`par un PC releveur`, `by a reader PC`)}</div>` : (!ocpp ? `<div class="cx-aide">${_cxRythme(pa.IntervalleSecondes)}</div>` : '')}</td>
         <td><div class="actions-col cx-actions">
-          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.modifier" onclick="_cxFormConnexion(${pa.Id})">${lk('pencil')}</button>
-          ${hs ? `<button class="icon-btn" aria-label="${escHtml(_cxT(`PC releveurs`, `Reader PCs`))}" data-cx-info="action.hotspot" onclick="_cxOnglet('hotspots')">${_cxEnDirect(pa) ? lk('link') : lk('wifi')}</button>` : `
-          <button class="icon-btn" aria-label="Tester" data-cx-info="action.tester" onclick="_cxTester(${pa.Id})">${lk('flask-conical')}</button>
-          ${d.decouverte ? `<button class="icon-btn" aria-label="Découvrir" data-cx-info="action.decouvrir" onclick="_cxDecouvrir(${pa.Id})">${lk('search')}</button>` : ''}
-          ${pa.Protocole === 'modbus' ? `<button class="icon-btn" aria-label="Explorer" data-cx-info="action.explorer" onclick="_cxExplorer(${pa.Id})">${lk('compass')}</button>` : ''}
-          ${!ocpp && +pa.Actif ? `<button class="icon-btn" aria-label="Lire maintenant" data-cx-info="action.lire" onclick="_cxLireMaintenant(${pa.Id})">↻</button>` : ''}`}
-          ${ocpp ? `<button class="icon-btn" aria-label="Commandes" data-cx-info="action.commandes" onclick="_cxCommandesBorne(${pa.Id})">${lk('zap')}</button>` : ''}
-          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.supprimer" onclick="_cxSupprimerConnexion(${pa.Id})">${lk('trash')}</button>
+          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.modifier" data-lk-click="${_lkN}_cxFormConnexion(${pa.Id})">${lk('pencil')}</button>
+          ${hs ? `<button class="icon-btn" aria-label="${escHtml(_cxT(`PC releveurs`, `Reader PCs`))}" data-cx-info="action.hotspot" data-lk-click="${_lkN}_cxOnglet('hotspots')">${_cxEnDirect(pa) ? lk('link') : lk('wifi')}</button>` : `
+          <button class="icon-btn" aria-label="Tester" data-cx-info="action.tester" data-lk-click="${_lkN}_cxTester(${pa.Id})">${lk('flask-conical')}</button>
+          ${d.decouverte ? `<button class="icon-btn" aria-label="Découvrir" data-cx-info="action.decouvrir" data-lk-click="${_lkN}_cxDecouvrir(${pa.Id})">${lk('search')}</button>` : ''}
+          ${pa.Protocole === 'modbus' ? `<button class="icon-btn" aria-label="Explorer" data-cx-info="action.explorer" data-lk-click="${_lkN}_cxExplorer(${pa.Id})">${lk('compass')}</button>` : ''}
+          ${!ocpp && +pa.Actif ? `<button class="icon-btn" aria-label="Lire maintenant" data-cx-info="action.lire" data-lk-click="${_lkN}_cxLireMaintenant(${pa.Id})">↻</button>` : ''}`}
+          ${ocpp ? `<button class="icon-btn" aria-label="Commandes" data-cx-info="action.commandes" data-lk-click="${_lkN}_cxCommandesBorne(${pa.Id})">${lk('zap')}</button>` : ''}
+          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.supprimer" data-lk-click="${_lkN}_cxSupprimerConnexion(${pa.Id})">${lk('trash')}</button>
         </div></td>
       </tr>`;
     }, _cxResumeConnexions)}
@@ -1903,7 +1903,7 @@ async function _cxOngletConnexions(z) {
 
 function _cxChoixProtocoles() {
   return `<div class="cx-protos">${Object.values(CxUI.catalogue).filter(d => !d.hors_reseau_seulement).map(d => `
-    <button type="button" class="cx-proto-choix" onclick="_cxFormConnexion(0, ${jsArg(d.protocole)})">
+    <button type="button" class="cx-proto-choix" data-lk-click="${_lkN}_cxFormConnexion(0, ${jsArg(d.protocole)})">
       <span class="cx-proto-choix-icone" aria-hidden="true">${CX_PROTO_ICONE[d.protocole] || '•'}</span>
       <b>${escHtml(d.libelle)}</b><span>${escHtml(d.resume || '')}</span>
     </button>`).join('')}</div>`;
@@ -1914,7 +1914,7 @@ async function _cxNouvelleConnexion() {
   openModal(_cxT(`Nouvelle connexion — comment l'équipement communique-t-il ?`, `New connection — how does the device communicate?`),
     `<p class="cx-aide" style="margin-top:0">${_cxT(`La documentation de l'équipement (ou l'intégrateur de la GTB) l'indique. Une GTB récente propose souvent plusieurs voies : préférez BACnet/IP ou l'API, qui décrivent elles-mêmes leurs points.`,
                                                     `The device documentation (or the BMS integrator) tells you. A recent BMS often offers several ways: prefer BACnet/IP or the API, which describe their own points.`)}</p>
-    <button type="button" class="cx-proto-choix cx-detection-choix" onclick="_cxDetection()">
+    <button type="button" class="cx-proto-choix cx-detection-choix" data-lk-click="${_lkN}_cxDetection()">
       <span class="cx-proto-choix-icone" aria-hidden="true">${lk('satellite')}</span>
       <b>${_cxT(`Détection automatique`, `Automatic detection`)}</b>
       <span>${_cxT(`Vous ne savez pas ? Larka parcourt le réseau et reconnaît lui-même le protocole de chaque équipement.`,
@@ -1963,13 +1963,13 @@ async function _cxDetection(cible) {
       <p class="cx-aide" style="margin-top:0">${_cxT(`Larka parcourt le réseau interne et reconnaît ce qu'il sait raccorder. Il ne fait que lire (poignée de main, Who-Is, page d'accueil) : rien n'est écrit, aucun mot de passe n'est essayé.`,
                                                       `Larka scans the internal network and recognises what it can connect. It only reads (handshake, Who-Is, home page): nothing is written, no password is tried.`)}</p>
       <div class="form-group"><label class="form-label" for="cxdOu">${_cxT(`Où chercher ?`, `Where to look?`)} ${_cxBulle('det.ou')}</label>
-        <select id="cxdOu" class="form-control" onchange="_cxDetectionOu()">${optionsOu}</select>
+        <select id="cxdOu" class="form-control" data-lk-change="${_lkN}_cxDetectionOu()">${optionsOu}</select>
         <div class="cx-aide" id="cxdOuAide"></div></div>
       <div class="form-group" id="cxdPlageGroupe"><label class="form-label" for="cxdPlage">${_cxT(`Adresses à parcourir`, `Addresses to scan`)} ${_cxBulle('det.plage')}</label>
         <input id="cxdPlage" class="form-control" value="${escHtml(plage)}" spellcheck="false" autocomplete="off" placeholder="192.168.20.0/24, 10.0.5.10-60, 10.0.6.7">
         <div class="cx-aide">${_cxT(`Une plage (/24 = 254 adresses), un intervalle, des adresses ou des noms, séparés par des virgules ; ${info.max_adresses || 1024} adresses au plus.`,
                                     `A range (/24 = 254 addresses), an interval, addresses or names, separated by commas; ${info.max_adresses || 1024} addresses at most.`)}
-          ${sugg.length ? `<br>${_cxT(`Réseaux de ce serveur :`, `This server's networks:`)} ${sugg.map(x => `<a href="#" onclick="event.preventDefault();document.getElementById('cxdPlage').value=${jsArg(x.plage)}">${escHtml(x.plage)}</a>${x.interface ? ` <span>(${escHtml(x.interface)})</span>` : ''}`).join(' · ')}` : ''}</div></div>
+          ${sugg.length ? `<br>${_cxT(`Réseaux de ce serveur :`, `This server's networks:`)} ${sugg.map(x => `<a href="#" data-lk-click="${_lkN}event.preventDefault();Lk.valeur('cxdPlage', ${jsArg(x.plage)})">${escHtml(x.plage)}</a>${x.interface ? ` <span>(${escHtml(x.interface)})</span>` : ''}`).join(' · ')}` : ''}</div></div>
       <div class="form-group"><span class="form-label">${_cxT(`Rechercher`, `Look for`)} ${_cxBulle('det.protocoles')}</span>
         <div class="cx-jours">${CX_DETECTABLES.map(([k, l, reseau]) => `<label class="cx-jour"><input type="checkbox" class="cx-det-proto" value="${k}" checked> ${CX_PROTO_ICONE[k] || ''} ${escHtml(_cxTr(l))}${reseau && (ports[k] || []).length ? ` <small class="cx-aide">${escHtml((ports[k] || []).join(', '))}</small>` : ''}</label>`).join('')}</div>
         ${info.sockets === false ? `<div class="cx-aide">${_cxT(`BACnet : l'extension PHP « sockets » manque, les automates ne sont interrogés qu'un par un (pas de diffusion).`, `BACnet: the PHP “sockets” extension is missing, controllers are only queried one by one (no broadcast).`)}</div>` : ''}</div>
@@ -1983,13 +1983,13 @@ async function _cxDetection(cible) {
       <details class="cx-avance" id="cxdExclusions"><summary>${_cxT(`Exclusions`, `Exclusions`)}${nbExcl ? ` (${nbExcl})` : ''} ${_cxBulle('det.exclusions')}</summary>
         <div class="form-group" style="margin-top:8px"><label class="form-label" for="cxdExclues">${_cxT(`Adresses à ne jamais parcourir`, `Addresses never to scan`)}</label>
           <div class="cx-ligne-champ"><input id="cxdExclues" class="form-control" value="${escHtml(excl.plages || '')}" spellcheck="false" placeholder="192.168.1.100-199">
-            <button type="button" class="btn btn-ghost btn-sm" onclick="_cxEnregistrerExclues(this)">${_cxT(`Enregistrer`, `Save`)}</button></div>
+            <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxEnregistrerExclues(this)">${_cxT(`Enregistrer`, `Save`)}</button></div>
           <div class="cx-aide">${_cxT(`Par exemple la plage des postes utilisateurs (DHCP), de la téléphonie ou du Wi-Fi invités : ces adresses ne sont jamais sondées.`,
                                       `For example the range of user workstations (DHCP), telephony or guest Wi-Fi: these addresses are never probed.`)}</div></div>
         <div id="cxdIgnores">${_cxListeIgnores(excl.appareils || [])}</div>
       </details>
       <div class="cx-test-zone">
-        <button type="button" class="btn btn-primary" id="cxdLancer" onclick="_cxDetecter(this)">${_cxT(`${lk('satellite')} Lancer la détection`, `${lk('satellite')} Start detection`)}</button>
+        <button type="button" class="btn btn-primary" id="cxdLancer" data-lk-click="${_lkN}_cxDetecter(this)">${_cxT(`${lk('satellite')} Lancer la détection`, `${lk('satellite')} Start detection`)}</button>
         <span class="cx-aide">${_cxT(`Un /24 se parcourt en une demi-minute environ ; l'application reste utilisable pendant ce temps.`, `A /24 takes about half a minute; the application stays usable meanwhile.`)}</span>
       </div>
       <div id="cxdResultats"></div>
@@ -2019,7 +2019,7 @@ function _cxDetectionOu() {
     aide.innerHTML = (b.Plages || []).length
       ? escHtml(_cxT(`Parcourt ${plages(b)}. Ce qui est trouvé est proposé dans ce bâtiment.`, `Scans ${plages(b)}. What is found is suggested in this building.`))
       : escHtml(_cxT(`Ce bâtiment n'a pas encore de réseau.`, `This building has no network yet.`))
-        + ` <a href="#" onclick="event.preventDefault();CxUI.onglet='batiments';closeModal();navigate('connect_config')">${escHtml(_cxT(`Indiquer ses adresses`, `Set its addresses`))}</a>`
+        + ` <a href="#" data-lk-click="${_lkN}event.preventDefault();CxUI.onglet='batiments';closeModal();navigate('connect_config')">${escHtml(_cxT(`Indiquer ses adresses`, `Set its addresses`))}</a>`
         + escHtml(_cxT(`, ou choisissez « Autres adresses ».`, `, or choose “Other addresses”.`));
   }
 }
@@ -2098,11 +2098,11 @@ function _cxPeindreDetection(r) {
     <div class="cx-test-verdict ${principaux.length ? 'ok' : 'moyen'}" style="margin-top:12px" role="status">${_cxT(`✓ ${principaux.length} équipement(s) à raccorder, dont ${nouveaux} pas encore raccordé(s)`,
                                                                               `✓ ${_cxN(principaux.length, `device`, `devices`)} to connect, ${nouveaux} not yet connected`)}${bilanGroupes ? ' — ' + bilanGroupes : ''}. <span class="cx-aide">${stats}${r.incomplet ? ' ' + _cxT(`Temps écoulé : parcours incomplet, réduisez la plage.`, `Time is up: scan incomplete, narrow the range.`) : ''}</span></div>
     ${principaux.length ? `<div class="cx-filtres" style="margin:10px 0 8px">
-      <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherDetection(true)">Tout cocher</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherDetection(false)">Tout décocher</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="_cxIgnorerSelection()" data-cx-info="action.ignorer.selection">${lk('ban', 'ko')} ${_cxT(`Ignorer la sélection`, `Ignore the selection`)}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherDetection(true)">Tout cocher</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherDetection(false)">Tout décocher</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxIgnorerSelection()" data-cx-info="action.ignorer.selection">${lk('ban', 'ko')} ${_cxT(`Ignorer la sélection`, `Ignore the selection`)}</button>
       ${bats.length ? `<label class="cx-aide" for="cxdBatTous">${_cxT(`Bâtiment de la sélection :`, `Building for the selection:`)}</label>
-        <select id="cxdBatTous" class="form-control cx-input-compact" style="min-width:160px" onchange="_cxBatimentDetection(this.value)">${optBat('')}</select>` : ''}
+        <select id="cxdBatTous" class="form-control cx-input-compact" style="min-width:160px" data-lk-change="${_lkN}_cxBatimentDetection(this.value)">${optBat('')}</select>` : ''}
     </div>
     <div class="table-wrap cx-decouverte"><table><thead><tr><th></th><th>Équipement</th><th>Adresse</th><th>${_cxT(`Ce que Larka a reconnu`, `What Larka recognised`)} ${_cxBulle('det.confiance')}</th>${bats.length ? `<th>${_cxT(`Bâtiment`, `Building`)} ${_cxBulle('det.batiment')}</th>` : ''}<th></th></tr></thead><tbody>
     ${principaux.map(i => {
@@ -2120,7 +2120,7 @@ function _cxPeindreDetection(r) {
           ${e.identifiants_requis ? `<div class="cx-aide">${lk('key-round')} ${_cxT(`Identifiants à saisir après création (${lk('pencil')} Modifier).`, `Credentials to enter after creation (${lk('pencil')} Edit).`)}</div>` : ''}</td>
         ${bats.length ? `<td><select class="form-control cx-input-compact" id="cxdb_${i}" ${e.deja ? 'disabled' : ''}>${optBat(e.batimentId)}</select>
           ${e.batimentId && pourquoi[e.batimentPar] ? `<div class="cx-aide">${pourquoi[e.batimentPar]}</div>` : ''}</td>` : ''}
-        <td>${e.deja ? '' : `<button type="button" class="icon-btn" aria-label="${escHtml(_cxT(`Ignorer`, `Ignore`))}" data-cx-info="action.ignorer" onclick="_cxIgnorer([${i}], false)">${lk('ban', 'ko')}</button>`}</td>
+        <td>${e.deja ? '' : `<button type="button" class="icon-btn" aria-label="${escHtml(_cxT(`Ignorer`, `Ignore`))}" data-cx-info="action.ignorer" data-lk-click="${_lkN}_cxIgnorer([${i}], false)">${lk('ban', 'ko')}</button>`}</td>
       </tr>`;
     }).join('')}
     </tbody></table></div>
@@ -2128,7 +2128,7 @@ function _cxPeindreDetection(r) {
                                                                                                          `Discover and add right away the points of devices that can list them (BACnet, MQTT, API, CSV)`)}</label>
     <div class="cx-aide">${_cxT(`Modbus ne liste pas ses registres : les points s'ajoutent ensuite (${lk('compass')} Explorer aide à les trouver). Les connexions créées sont actives : la collecte commence au passage suivant.`,
                                 `Modbus does not list its registers: points are added afterwards (${lk('compass')} Explore helps to find them). Created connections are active: collection starts on the next run.`)}</div>
-    <div class="cx-test-zone"><button type="button" class="btn btn-primary" onclick="_cxRaccorderDetection(this)">${_cxT(`Raccorder la sélection`, `Connect the selection`)}</button>
+    <div class="cx-test-zone"><button type="button" class="btn btn-primary" data-lk-click="${_lkN}_cxRaccorderDetection(this)">${_cxT(`Raccorder la sélection`, `Connect the selection`)}</button>
       <span id="cxdBilan"></span></div>` : ''}
     ${ecartes.length ? `<details class="cx-avance cx-det-groupe"${principaux.length ? '' : ' open'}><summary>${_cxT(`Écartés d'office (${ecartes.length}) : PC, imprimantes, box, pages web…`, `Set aside (${ecartes.length}): PCs, printers, routers, web pages…`)} ${_cxBulle('det.ecartes')}</summary>
       <div class="table-wrap"><table><thead><tr><th>${_cxT(`Appareil`, `Device`)}</th><th>${_cxT(`Adresse`, `Address`)}</th><th>${_cxT(`Pourquoi`, `Why`)}</th><th></th></tr></thead><tbody>
@@ -2137,20 +2137,20 @@ function _cxPeindreDetection(r) {
         <td><code class="cx-code">${escHtml(_cxAdresseDetectee(e))}</code></td>
         <td class="cx-aide"><strong>${escHtml(raisons[e.machine] && e.machine !== 'windows' ? raisons[e.machine] : (e.machine === 'windows' ? raisons.windows : raisons.page))}</strong><div>${escHtml(e.details || '')}</div></td>
         <td><div class="actions-col cx-actions-releve">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="_cxProposer(${i})" data-cx-info="action.proposer">${_cxT(`Proposer quand même`, `Suggest anyway`)}</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="_cxIgnorer([${i}], true)" data-cx-info="action.ignorer.machine">${lk('ban', 'ko')} ${_cxT(`Ignorer la machine`, `Ignore the machine`)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxProposer(${i})" data-cx-info="action.proposer">${_cxT(`Proposer quand même`, `Suggest anyway`)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxIgnorer([${i}], true)" data-cx-info="action.ignorer.machine">${lk('ban', 'ko')} ${_cxT(`Ignorer la machine`, `Ignore the machine`)}</button>
         </div></td></tr>`; }).join('')}
       </tbody></table></div></details>` : ''}
     ${ignores.length ? `<details class="cx-avance cx-det-groupe"><summary>${_cxT(`Ignorés (${ignores.length})`, `Ignored (${ignores.length})`)}</summary>
       <ul class="cx-liste-bilan">${ignores.map(i => { const e = liste[i]; return `<li>${escHtml(e.nom || '')} <code class="cx-code">${escHtml(_cxAdresseDetectee(e))}</code>
-        <a href="#" onclick="event.preventDefault();_cxNePlusIgnorer(${i})">${_cxT(`ne plus ignorer`, `stop ignoring`)}</a></li>`; }).join('')}</ul></details>` : ''}`;
+        <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxNePlusIgnorer(${i})">${_cxT(`ne plus ignorer`, `stop ignoring`)}</a></li>`; }).join('')}</ul></details>` : ''}`;
 }
 
 function _cxListeIgnores(liste) {
   if (!liste.length) return `<div class="cx-aide">${_cxT(`Aucun appareil ignoré. Le bouton ${lk('ban', 'ko')} d'un résultat l'ajoute ici.`, `No ignored device. A result's ${lk('ban', 'ko')} button adds it here.`)}</div>`;
   return `<div class="form-label" style="margin-top:4px">${_cxT(`Appareils et machines ignorés`, `Ignored devices and machines`)}</div>
     <ul class="cx-liste-bilan">${liste.map(x => `<li>${x.Type === 'machine' ? (lk('monitor') + ' ') : ''}${escHtml(x.Nom || '')} <code class="cx-code">${escHtml(x.Valeur)}</code>
-      <a href="#" onclick="event.preventDefault();_cxRetirerIgnore(${+x.Id})">${_cxT(`ne plus ignorer`, `stop ignoring`)}</a></li>`).join('')}</ul>
+      <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxRetirerIgnore(${+x.Id})">${_cxT(`ne plus ignorer`, `stop ignoring`)}</a></li>`).join('')}</ul>
     <div class="cx-aide">${_cxT(`Un PC à adresse dynamique change d'adresse : pour les postes, préférez les « adresses à ne jamais parcourir ».`,
                                 `A PC with a dynamic address changes address: for workstations, prefer “addresses never to scan”.`)}</div>`;
 }
@@ -2376,7 +2376,7 @@ async function _cxMaterielServeur(btn) {
     z.innerHTML = ports.length
       ? '<ul class="cx-liste-reglage">' + ports.map(p => `<li>${p.modele ? lk('circle-check', 'ok') : lk('square')} <code>${escHtml(p.port)}</code> — ${escHtml(p.libelle)}`
           + (p.vid ? ` <span class="cx-aide">[${escHtml(p.vid)}:${escHtml(p.pid || '')}]</span>` : '')
-          + (p.modele ? ` — <a href="#" onclick="event.preventDefault();_cxChoisirPort(${jsArg(p.port)}, ${jsArg(p.modele)})">${_cxT(`utiliser`, `use`)}</a>` : '')
+          + (p.modele ? ` — <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxChoisirPort(${jsArg(p.port)}, ${jsArg(p.modele)})">${_cxT(`utiliser`, `use`)}</a>` : '')
           + (p.conseil ? `<div class="cx-aide">${escHtml(p.conseil)}</div>` : '') + (p.acces === false ? `<div class="cx-aide cx-erreur-texte">${escHtml(r.aide_droits || '')}</div>` : '') + '</li>').join('') + '</ul>'
       : _cxT(`Aucun port série USB sur ce serveur. Clé branchée sur un PC ? Choisissez « un PC releveur » ci-dessus.`, `No USB serial port on this server. Key plugged into a PC? Choose “a reader PC” above.`);
   } catch (e) {
@@ -2430,7 +2430,7 @@ function _cxSectionAcces(params, definis, pre, horsReseauSeulement) {
   const a = ['hotspot', 'direct'].includes(params.acces) ? params.acces : (['hotspot', 'direct'].includes(pre.acces) ? pre.acces : (horsReseauSeulement ? 'hotspot' : 'reseau'));
   const cleDefinie = definis.includes('wifi_cle');
   const radio = (v, libelle, aide) => `<label class="cx-acces-choix${a === v ? ' actif' : ''}"><input type="radio" name="cxcAcces" value="${v}" ${a === v ? 'checked' : ''}
-      onchange="_cxAccesChange();this.closest('.cx-acces').querySelectorAll('.cx-acces-choix').forEach(l=>l.classList.toggle('actif',l.contains(this)))">
+      data-lk-change="${_lkN}_cxAccesChange();Lk.choixActif(this, '.cx-acces', '.cx-acces-choix')">
       <span><strong>${libelle}</strong><span class="cx-aide">${aide}</span></span></label>`;
   return `<div class="cx-form-section" style="margin-top:0">${_cxT(`Comment Larka joint-il l'appareil ?`, `How does Larka reach the device?`)} ${_cxBulle('cx.acces')}</div>
     <div class="cx-acces" role="radiogroup" aria-label="${escHtml(_cxT(`Accès à l'appareil`, `Access to the device`))}">
@@ -2442,7 +2442,7 @@ function _cxSectionAcces(params, definis, pre, horsReseauSeulement) {
       <div class="form-group"><label class="form-label" for="cxcSsid">${_cxT(`Nom du Wi-Fi de l'appareil (SSID)`, `Device Wi-Fi name (SSID)`)} <span class="cx-requis" aria-hidden="true">*</span> ${_cxBulle('cx.ssid')}</label>
         <input id="cxcSsid" class="form-control" maxlength="32" value="${escHtml(params.wifi_ssid || '')}" spellcheck="false" autocomplete="off" placeholder="${escHtml(_cxT(`ex. SMA1930012345`, `e.g. SMA1930012345`))}"></div>
       <div class="form-group"><label class="form-label" for="cxcSecu">${_cxT(`Sécurité`, `Security`)}</label>
-        <select id="cxcSecu" class="form-control" onchange="document.getElementById('cxcCleGroupe').hidden=this.value==='ouvert'">
+        <select id="cxcSecu" class="form-control" data-lk-change="${_lkN}_cxCleGroupeVisible(this.value)">
           ${_cxOptions([['wpa2', 'WPA2 (clé)'], ['ouvert', _cxT(`Réseau ouvert (sans clé)`, `Open network (no key)`)]], params.wifi_securite || 'wpa2')}</select></div>
       <div class="form-group" id="cxcCleGroupe" ${(params.wifi_securite || 'wpa2') === 'ouvert' ? 'hidden' : ''}><label class="form-label" for="cxcCleWifi">${_cxT(`Clé du Wi-Fi`, `Wi-Fi key`)} ${_cxBulle('cx.cle_wifi')}</label>
         <input id="cxcCleWifi" class="form-control" type="password" autocomplete="new-password" maxlength="63" spellcheck="false"
@@ -2538,7 +2538,7 @@ async function _cxFormConnexion(id, protocole, pre) {
     h += `<div class="cx-form-section">${_cxT(`Matériel radio branché sur ce serveur`, `Radio hardware plugged into this server`)}</div>
       <div class="cx-apercu"><div id="cxcMateriel" class="cx-aide">${_cxT(`Clés reconnues : IMST iM871A, Amber AMB8465, CUL. Sur un PC releveur, la commande « releveur materiel » liste son matériel.`,
                                                                        `Supported keys: IMST iM871A, Amber AMB8465, CUL. On a reader PC, the “releveur materiel” command lists its hardware.`)}</div>
-      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="_cxMaterielServeur(this)">${lk('search')} ${_cxT(`Chercher le matériel`, `Look for hardware`)}</button></div>`;
+      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" data-lk-click="${_lkN}_cxMaterielServeur(this)">${lk('search')} ${_cxT(`Chercher le matériel`, `Look for hardware`)}</button></div>`;
   }
   h += `<div class="cx-form-section">Divers</div>
     <div class="form-group"><label class="form-label" for="cxcDesc">Description</label>
@@ -2548,7 +2548,7 @@ async function _cxFormConnexion(id, protocole, pre) {
     const horsReseau = ['hotspot', 'direct'].includes(params.acces);
     h += `<div class="cx-apercu" id="cxcTestHotspot" ${horsReseau ? '' : 'hidden'} style="margin-top:14px">${lk('phone-off')} ${_cxT(`Le serveur ne joint pas cet appareil : le test se fait depuis le PC releveur, connecté à l'appareil (« releveur tester »).`, `The server cannot reach this device: test it from the reader PC, connected to the device (“releveur tester”).`)}</div>`;
     h += `<div class="cx-test-zone" id="cxcTestZone" ${horsReseau ? 'hidden' : ''}>
-      <button type="button" class="btn btn-ghost" onclick="_cxTesterFormulaire(${id || 0}, ${jsArg(proto)}, this)">${lk('flask-conical')} Tester la connexion</button>
+      <button type="button" class="btn btn-ghost" data-lk-click="${_lkN}_cxTesterFormulaire(${+id || 0}, ${jsArg(proto)}, this)">${lk('flask-conical')} Tester la connexion</button>
       <span class="cx-aide">Le test n'enregistre rien. Il vérifie le réseau (pare-feu compris), le dialogue et les droits.</span>
       <div id="cxcTest"></div></div>`;
   }
@@ -2683,12 +2683,12 @@ function _cxEtapesHtml(etapes, duree) {
     if (e.code) {
       const f = CodesErreurUI._fiches[e.code];
       x += `<div class="ce-remede-court">${codeErreurBadge(e.code)} ${f ? escHtml(f.titre) + ' — ' + _ceTexte((f.remedes || [])[0] || '') : ''}
-        <a href="#" onclick="event.preventDefault();ouvrirCodeErreur(${jsArg(e.code)}, {message: ${jsArg(e.message || '')}})">${_cxT(`Comment y remédier`, `How to fix it`)}</a></div>`;
+        <a href="#" data-lk-click="${_lkN}event.preventDefault();ouvrirCodeErreur(${jsArg(e.code)}, {message: ${jsArg(e.message || '')}})">${_cxT(`Comment y remédier`, `How to fix it`)}</a></div>`;
     }
     if (e.demande_it) {
       x += `<details class="cx-demande-it" open><summary>Message à transmettre au service informatique</summary>
         <textarea id="cxIt${i}" class="form-control" rows="9" readonly>${escHtml(e.demande_it)}</textarea>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCopier('cxIt${i}')">${lk('clipboard-list')} Copier</button></details>`;
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCopier('cxIt${i}')">${lk('clipboard-list')} Copier</button></details>`;
     }
     return x + '</div></li>';
   }).join('') + '</ol>';
@@ -2757,9 +2757,9 @@ async function _cxDecouvrir(id) {
                                                     `${_cxN(props.length, `point`, `points`)} found, ${nouveaux} new. Tick those to monitor; name, kind and unit can be corrected here or later.`)}</p>
     <div class="cx-filtres" style="margin-bottom:8px">
       <div class="search-input-wrap"><span class="search-icon">${lk('search')}</span>
-        <input class="search-input" type="search" placeholder="Filtrer…" oninput="_cxFiltrerDecouverte(this.value)"></div>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherDecouverte(true)">Tout cocher</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherDecouverte(false)">Tout décocher</button>
+        <input class="search-input" type="search" placeholder="Filtrer…" data-lk-input="${_lkN}_cxFiltrerDecouverte(this.value)"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherDecouverte(true)">Tout cocher</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherDecouverte(false)">Tout décocher</button>
     </div>
     <div class="table-wrap cx-decouverte"><table><thead><tr><th></th><th>Nom</th><th>Nature</th><th>Unité</th><th>Valeur lue</th><th>Repère</th></tr></thead><tbody>
     ${props.map((p, i) => `<tr data-cx-cherche="${escHtml((p.nom || '') + ' ' + (p.code || ''))}">
@@ -2820,7 +2820,7 @@ function _cxExplorer(id) {
       <div class="form-group"><label class="form-label" for="cxeD">Premier registre</label><input id="cxeD" class="form-control" type="number" min="0" value="0"></div>
       <div class="form-group"><label class="form-label" for="cxeN">Nombre (60 au plus)</label><input id="cxeN" class="form-control" type="number" min="1" max="60" value="20"></div>
     </div>
-    <button type="button" class="btn btn-primary btn-sm" onclick="_cxExplorerLire(${id}, this)">Lire la plage</button>
+    <button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxExplorerLire(${id}, this)">Lire la plage</button>
     <div id="cxExplo" style="margin-top:12px"></div>`;
   openModal(_cxT(`Explorateur Modbus — `, `Modbus explorer — `) + (pa.Nom || ''), corps, null, 'Enregistrer', 'Fermer', '980px');
 }
@@ -2837,13 +2837,13 @@ async function _cxExplorerLire(id, btn) {
       z.innerHTML = `<div class="cx-test-verdict ko">✕ ${escHtml(r.message || 'Lecture impossible.')}</div>`
         + (r.demande_it ? `<details class="cx-demande-it" open><summary>Message à transmettre au service informatique</summary>
             <textarea id="cxItExp" class="form-control" rows="9" readonly>${escHtml(r.demande_it)}</textarea>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCopier('cxItExp')">${lk('clipboard-list')} Copier</button></details>` : '');
+            <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCopier('cxItExp')">${lk('clipboard-list')} Copier</button></details>` : '');
       return;
     }
     const bits = corps.table === 'coil' || corps.table === 'discrete';
     const cell = (reg, val, type, ordre) => (val === null || val === undefined) ? '<td class="cx-aide">—</td>'
       : `<td><button type="button" class="cx-valeur-brute" title="${_cxT(`Créer un point : registre ${reg}, ${type}${ordre ? ' ' + ordre : ''}`, `Create a point: register ${reg}, ${type}${ordre ? ' ' + ordre : ''}`)}"
-           onclick="_cxPointDepuisExplorateur(${id}, ${corps.unite}, ${jsArg(corps.table)}, ${reg}, ${jsArg(type)}, ${jsArg(ordre || '')})">${escHtml(typeof val === 'number' ? val.toLocaleString('fr-FR', { maximumFractionDigits: 4 }) : String(val))}</button></td>`;
+           data-lk-click="${_lkN}_cxPointDepuisExplorateur(${id}, ${corps.unite}, ${jsArg(corps.table)}, ${reg}, ${jsArg(type)}, ${jsArg(ordre || '')})">${escHtml(typeof val === 'number' ? val.toLocaleString('fr-FR', { maximumFractionDigits: 4 }) : String(val))}</button></td>`;
     z.innerHTML = (r.absents ? `<div class="cx-aide" style="margin-bottom:6px">${_cxT(`${r.absents} registre(s) de la plage n'existent pas dans l'équipement (refus 0x02) : marqués « absent ».`,
                                                                                        `${_cxN(r.absents, `register`, `registers`)} of the range do not exist in the device (0x02 refusal): marked “absent”.`)}</div>` : '')
       + `<div class="table-wrap"><table class="cx-table-explo"><thead><tr><th>Registre</th><th>Brut</th>
@@ -2879,18 +2879,18 @@ async function _cxOngletPoints(z) {
   const d = pa ? (CxUI.catalogue[pa.Protocole] || {}) : {};
   z.innerHTML = `
     <div class="cx-filtres">
-      <select class="form-control" aria-label="Connexion" onchange="CxUI.filtrePa=this.value;_cxOnglet('points')">
+      <select class="form-control" aria-label="Connexion" data-lk-change="${_lkN}CxUI.filtrePa=this.value;_cxOnglet('points')">
         <option value="">Toutes les connexions</option>
         ${CxUI.passerelles.map(p => `<option value="${p.Id}"${String(p.Id) === String(CxUI.filtrePa) ? ' selected' : ''}>${escHtml(p.Nom)}</option>`).join('')}
       </select>
       <div class="search-input-wrap"><span class="search-icon">${lk('search')}</span>
-        <input class="search-input" type="search" placeholder="Rechercher un point…" value="${escHtml(CxUI.rechPoints)}" oninput="CxUI.rechPoints=this.value;_cxPeindrePoints()"></div>
+        <input class="search-input" type="search" placeholder="Rechercher un point…" value="${escHtml(CxUI.rechPoints)}" data-lk-input="${_lkN}CxUI.rechPoints=this.value;_cxPeindrePoints()"></div>
       <div style="flex:1"></div>
-      ${pa && d.decouverte && !_cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" onclick="_cxDecouvrir(${pa.Id})">${lk('search')} Découvrir</button>` : ''}
-      ${pa && _cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" onclick="_cxReconnaissance(${pa.Id})">${lk('search')} ${_cxT(`Points trouvés par le PC releveur`, `Points found by the reader PC`)}</button>` : ''}
-      ${pa && pa.Protocole === 'modbus' && !_cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" onclick="_cxExplorer(${pa.Id})">${lk('compass')} Explorer</button>` : ''}
-      ${pa && pa.Protocole !== 'ocpp' && pa.Protocole !== 'auto' ? `<button class="btn btn-primary btn-sm" onclick="_cxFormPoint(0, ${pa.Id})">＋ Nouveau point</button>` : ''}
-      ${!pa ? `<button class="btn btn-primary btn-sm" onclick="_cxNouveauPointChoix()">＋ Nouveau point</button>` : ''}
+      ${pa && d.decouverte && !_cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxDecouvrir(${pa.Id})">${lk('search')} Découvrir</button>` : ''}
+      ${pa && _cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxReconnaissance(${pa.Id})">${lk('search')} ${_cxT(`Points trouvés par le PC releveur`, `Points found by the reader PC`)}</button>` : ''}
+      ${pa && pa.Protocole === 'modbus' && !_cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxExplorer(${pa.Id})">${lk('compass')} Explorer</button>` : ''}
+      ${pa && pa.Protocole !== 'ocpp' && pa.Protocole !== 'auto' ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxFormPoint(0, ${pa.Id})">＋ Nouveau point</button>` : ''}
+      ${!pa ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxNouveauPointChoix()">＋ Nouveau point</button>` : ''}
     </div>
     ${pa && pa.Protocole === 'ocpp' ? `<div class="cx-bandeau cx-bandeau-info">${lk('info')} ${_cxT(`Les points d'une borne (état, énergie, puissance, défaut) se créent d'eux-mêmes à sa première connexion. Vous pouvez les renommer, leur ajouter des règles d'alarme ou des relevés automatiques.`,
                                                                                           `A charger's points (state, energy, power, fault) are created by themselves on its first connection. You can rename them and add alarm rules or automatic readings.`)}</div>` : ''}
@@ -2912,29 +2912,29 @@ function _cxPeindrePoints() {
   const sel = canEdit();
   z.innerHTML = (sel ? `<div class="cx-filtres" id="cxPtsSel" style="display:none;padding:8px 12px">
         <span id="cxPtsSelN"></span>
-        <button type="button" class="btn btn-danger btn-sm" onclick="_cxSupprimerSelection()">${lk('trash')} ${_cxT(`Supprimer la sélection`, `Delete the selection`)}</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherPoints(false)">${_cxT(`Tout décocher`, `Untick all`)}</button></div>` : '')
+        <button type="button" class="btn btn-danger btn-sm" data-lk-click="${_lkN}_cxSupprimerSelection()">${lk('trash')} ${_cxT(`Supprimer la sélection`, `Delete the selection`)}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherPoints(false)">${_cxT(`Tout décocher`, `Untick all`)}</button></div>` : '')
     + `<div class="table-wrap"><table><thead><tr>
-      ${sel ? `<th style="width:28px"><input type="checkbox" aria-label="${escHtml(_cxT(`Tout sélectionner`, `Select all`))}" onchange="_cxCocherPoints(this.checked)"></th>` : ''}
+      ${sel ? `<th style="width:28px"><input type="checkbox" aria-label="${escHtml(_cxT(`Tout sélectionner`, `Select all`))}" data-lk-change="${_lkN}_cxCocherPoints(this.checked)"></th>` : ''}
       <th>Point</th>${CxUI.filtrePa ? '' : '<th>Connexion</th>'}<th>Nature</th><th>Adresse</th><th>Valeur</th><th>Suivi</th><th>Actions</th>
     </tr></thead><tbody>
     ${_cxLignesParBatiment(liste, p => p.BatimentNom, (CxUI.filtrePa ? 6 : 7) + (sel ? 1 : 0), p => `<tr class="${+p.Actif ? '' : 'cx-inactif'}">
-      ${sel ? `<td><input type="checkbox" class="cx-pt-sel" value="${p.Id}" aria-label="${escHtml(_cxT(`Sélectionner`, `Select`))}" onchange="_cxMajSelection()"></td>` : ''}
+      ${sel ? `<td><input type="checkbox" class="cx-pt-sel" value="${p.Id}" aria-label="${escHtml(_cxT(`Sélectionner`, `Select`))}" data-lk-change="${_lkN}_cxMajSelection()"></td>` : ''}
       <td><div>${escHtml(p.Nom)}</div>${p.Code ? `<div class="cx-aide"><code class="cx-code">${escHtml(p.Code)}</code></div>` : ''}${p.EquipementNumero ? `<div class="cx-aide">${lk('settings')} ${escHtml(p.EquipementNumero)}</div>` : ''}</td>
       ${CxUI.filtrePa ? '' : `<td>${escHtml(p.PasserelleNom || '')}</td>`}
       <td>${escHtml(natures[p.Nature] || p.Nature)}${+p.EcritureAutorisee ? ('<div><span class="badge badge-blue" title="Écriture autorisée">' + lk('pencil') + ' ') + _cxNombre(p.MinEcriture, 4) + ' ' + _cxT(`à`, `to`) + ' ' + _cxNombre(p.MaxEcriture, 4) + '</span></div>' : ''}</td>
       <td><code class="cx-code">${escHtml(_cxAdresseResume(p.PasserelleProtocole, p.Adresse))}</code>${+p.Coefficient !== 1 || +p.Decalage ? `<div class="cx-aide">× ${_cxNombre(p.Coefficient, 6)}${+p.Decalage ? (p.Decalage > 0 ? ' + ' : ' − ') + _cxNombre(Math.abs(p.Decalage), 6) : ''}</div>` : ''}</td>
       <td style="white-space:nowrap">${_cxValeurHtml(p)}${_cxQualite(p.DerniereQualite, p.DerniereErreur)}${p.CodeErreur ? ' ' + codeErreurBadge(p.CodeErreur) : ''}<div class="cx-aide">${p.DerniereLecture ? _cxDepuis(p.DerniereLecture) : _cxT(`jamais lue`, `never read`)}</div></td>
       <td>
-        <a href="#" aria-label="Règles d'alarme" data-cx-info="action.regles" onclick="event.preventDefault();_cxReglesPoint(${p.Id})">${lk('bell')} ${+p.NbRegles || 0}</a>
-        <a href="#" aria-label="Relevés automatiques" data-cx-info="action.releves" style="margin-left:8px" onclick="event.preventDefault();_cxFormLiaison(0, ${p.Id})">${lk('calendar')} ${+p.NbLiaisons || 0}</a>
+        <a href="#" aria-label="Règles d'alarme" data-cx-info="action.regles" data-lk-click="${_lkN}event.preventDefault();_cxReglesPoint(${p.Id})">${lk('bell')} ${+p.NbRegles || 0}</a>
+        <a href="#" aria-label="Relevés automatiques" data-cx-info="action.releves" style="margin-left:8px" data-lk-click="${_lkN}event.preventDefault();_cxFormLiaison(0, ${p.Id})">${lk('calendar')} ${+p.NbLiaisons || 0}</a>
         ${+p.NbAlarmes ? `<span class="badge badge-red" style="margin-left:6px">${_cxT(`${p.NbAlarmes} active(s)`, `${p.NbAlarmes} active`)}</span>` : ''}
       </td>
       <td><div class="actions-col">
-        <button class="icon-btn" aria-label="Courbe" data-cx-info="action.courbe" onclick="_cxHistorique(${p.Id})">${lk('trending-up')}</button>
-        <button class="icon-btn" aria-label="Modifier" data-cx-info="action.point.modifier" onclick="_cxFormPoint(${p.Id})">${lk('pencil')}</button>
-        ${+p.EcritureAutorisee && +p.Actif ? `<button class="icon-btn" aria-label="Écrire" data-cx-info="action.ecrire" onclick="_cxEcrire(${p.Id})">${lk('sliders-horizontal')}</button>` : ''}
-        <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.point.supprimer" onclick="_cxSupprimerPoint(${p.Id})">${lk('trash')}</button>
+        <button class="icon-btn" aria-label="Courbe" data-cx-info="action.courbe" data-lk-click="${_lkN}_cxHistorique(${p.Id})">${lk('trending-up')}</button>
+        <button class="icon-btn" aria-label="Modifier" data-cx-info="action.point.modifier" data-lk-click="${_lkN}_cxFormPoint(${p.Id})">${lk('pencil')}</button>
+        ${+p.EcritureAutorisee && +p.Actif ? `<button class="icon-btn" aria-label="Écrire" data-cx-info="action.ecrire" data-lk-click="${_lkN}_cxEcrire(${p.Id})">${lk('sliders-horizontal')}</button>` : ''}
+        <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.point.supprimer" data-lk-click="${_lkN}_cxSupprimerPoint(${p.Id})">${lk('trash')}</button>
       </div></td>
     </tr>`, items => { const n = items.reduce((k, p) => k + (+p.NbAlarmes || 0), 0); return n ? `<span class="badge badge-red">${lk('bell')} ${n}</span>` : ''; })}
     </tbody></table></div>`;
@@ -2944,7 +2944,7 @@ function _cxNouveauPointChoix() {
   const pas = (CxUI.passerelles || []).filter(p => p.Protocole !== 'ocpp');
   if (!pas.length) { toast(`Créez d'abord une connexion.`, 'error'); return; }
   openModal('Nouveau point — sur quelle connexion ?', `<div class="cx-liste-choix">${pas.map(p =>
-    `<button type="button" class="cx-proto-choix" onclick="_cxFormPoint(0, ${p.Id})"><span aria-hidden="true">${CX_PROTO_ICONE[p.Protocole] || '•'}</span>
+    `<button type="button" class="cx-proto-choix" data-lk-click="${_lkN}_cxFormPoint(0, ${p.Id})"><span aria-hidden="true">${CX_PROTO_ICONE[p.Protocole] || '•'}</span>
       <b>${escHtml(p.Nom)}</b><span>${escHtml((CxUI.catalogue[p.Protocole] || {}).libelle || p.Protocole)}</span></button>`).join('')}</div>`,
     null, 'Enregistrer', 'Annuler', '640px');
 }
@@ -2990,7 +2990,7 @@ async function _cxFormPoint(id, passerelleId, pre) {
       <div class="cx-aide">Une alarme sur ce point créera sa demande d'intervention sur cet équipement.</div></div>`;
   if (d.ecriture) {
     h += `<div class="cx-form-section">Écriture depuis Larka ${_cxBulle('pt.ecriture')}</div>
-      <label class="cx-case"><input type="checkbox" id="cxpEcr" ${+v.EcritureAutorisee ? 'checked' : ''} onchange="document.getElementById('cxpPlage').hidden=!this.checked">
+      <label class="cx-case"><input type="checkbox" id="cxpEcr" ${+v.EcritureAutorisee ? 'checked' : ''} data-lk-change="${_lkN}Lk.masquer('cxpPlage', !this.checked)">
         Autoriser la modification de cette valeur (consigne) depuis Larka</label>
       <div id="cxpPlage" class="form-grid" ${+v.EcritureAutorisee ? '' : 'hidden'} style="margin-top:8px">
         <div class="form-group"><label class="form-label" for="cxpMin">Minimum permis *</label><input id="cxpMin" class="form-control" type="number" step="any" value="${escHtml(v.MinEcriture ?? '')}"></div>
@@ -3111,7 +3111,7 @@ async function _cxReconnaissance(id) {
   const nbPts = +pa.NbPoints || 0;
   const props = r.points || [];
   let h = `<p class="cx-aide" style="margin-top:0">${_cxT(`Reçu`, `Received`)} ${_cxDepuis(r.date)}${r.version ? ' · ' + _cxT(`collecteur`, `collector`) + ' ' + escHtml(r.version) : ''} — ${(r.resume || []).map(escHtml).join(' · ')}
-      · <a href="#" onclick="event.preventDefault();_cxReconDemander(${id})">${_cxT(`refaire la détection`, `detect again`)}</a></p>`;
+      · <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxReconDemander(${id})">${_cxT(`refaire la détection`, `detect again`)}</a></p>`;
   if (sug) {
     h += `<div class="cx-apercu" style="margin-bottom:10px">${lk('circle-check', 'ok')} ${_cxT(`Réglages proposés :`, `Suggested settings:`)} <strong>${escHtml(sug.libelle || '')}</strong>
       <label class="cx-case" style="margin-top:6px"><input type="checkbox" id="cxrReglages" ${change ? 'checked' : ''}> ${_cxT(`Appliquer ces réglages à la connexion`, `Apply these settings to the connection`)}${r.protocole === sug.protocole ? ' ' + _cxT(`(déjà ce protocole : ne cochez que pour remettre l'adresse et le chemin proposés)`, `(already this protocol: tick only to reset the suggested address and path)`) : ''}</label>
@@ -3127,9 +3127,9 @@ async function _cxReconnaissance(id) {
       : _cxT(`${props.length} valeur(s) trouvée(s), dont ${nouveaux} pas encore suivie(s). Les totaux (somme des phases d'un départ) sont cochés d'office ; cochez les autres au besoin. Nom, nature et unité se corrigent ici ou plus tard.`,
              `${_cxN(props.length, `value`, `values`)} found, ${nouveaux} not monitored yet. Totals (sum of a feeder's phases) are ticked by default; tick the others if needed. Name, kind and unit can be corrected here or later.`)}</p>
       <div class="cx-filtres" style="margin-bottom:8px">
-        <div class="search-input-wrap"><span class="search-icon">${lk('search')}</span><input class="search-input" type="search" placeholder="Filtrer…" oninput="_cxFiltrerDecouverte(this.value)"></div>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherDecouverte(true)">Tout cocher</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxCocherDecouverte(false)">Tout décocher</button>
+        <div class="search-input-wrap"><span class="search-icon">${lk('search')}</span><input class="search-input" type="search" placeholder="Filtrer…" data-lk-input="${_lkN}_cxFiltrerDecouverte(this.value)"></div>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherDecouverte(true)">Tout cocher</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCocherDecouverte(false)">Tout décocher</button>
       </div>
       <div class="table-wrap cx-decouverte"><table><thead><tr><th></th><th>Nom</th><th>Nature</th><th>Unité</th><th>${_cxT(`Valeur lue`, `Value read`)}</th><th>${_cxT(`Adresse`, `Address`)}</th></tr></thead><tbody>
       ${props.map((p, i) => `<tr data-cx-cherche="${escHtml((p.nom || '') + ' ' + (p.code || ''))}">
@@ -3188,7 +3188,7 @@ async function _cxOngletRegles(z) {
     z.innerHTML = `<div class="card cx-ferme"><div class="cx-ferme-icone">${lk('bell')}</div><h3>Aucune règle d'alarme</h3>
       <p class="cx-aide">${_cxT(`Une règle surveille un point : seuil dépassé, capteur muet, défaut remonté, palier d'heures de marche franchi… Elle ouvre une alarme, prévient les gestionnaires et peut créer une demande d'intervention.`,
                                 `A rule watches a point: threshold exceeded, silent sensor, reported fault, running-hours step crossed… It opens an alarm, notifies the managers and can create a work request.`)}</p>
-      <p class="cx-aide">${_cxT(`Elles s'ajoutent depuis l'onglet`, `They are added from the`)} <a href="#" onclick="event.preventDefault();_cxOnglet('points')">Points</a> ${_cxT(`(colonne ${lk('bell')}).`, `tab (${lk('bell')} column).`)}</p></div>`;
+      <p class="cx-aide">${_cxT(`Elles s'ajoutent depuis l'onglet`, `They are added from the`)} <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxOnglet('points')">Points</a> ${_cxT(`(colonne ${lk('bell')}).`, `tab (${lk('bell')} column).`)}</p></div>`;
     return;
   }
   z.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr>
@@ -3202,8 +3202,8 @@ async function _cxOngletRegles(z) {
       <td>${r.EnCoursDepuis ? `<span class="badge badge-orange" title="Condition remplie, délai en cours">${_cxT(`en attente depuis `, `pending for `)}${_cxDuree((Date.now() - (_cxDateObj(r.EnCoursDepuis) || new Date()).getTime()) / 1000)}</span>`
                           : (+r.Actif ? `<span class="badge badge-teal">${_cxT(`active`, `active`)}</span>` : '<span class="badge badge-gray">désactivée</span>')}</td>
       <td><div class="actions-col">
-        <button class="icon-btn" aria-label="Modifier" data-cx-info="action.regle.modifier" onclick="_cxFormRegle(${r.Id}, ${r.PointId})">${lk('pencil')}</button>
-        <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.regle.supprimer" onclick="_cxSupprimerRegle(${r.Id}, ${r.PointId}, false)">${lk('trash')}</button>
+        <button class="icon-btn" aria-label="Modifier" data-cx-info="action.regle.modifier" data-lk-click="${_lkN}_cxFormRegle(${r.Id}, ${r.PointId})">${lk('pencil')}</button>
+        <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.regle.supprimer" data-lk-click="${_lkN}_cxSupprimerRegle(${r.Id}, ${r.PointId}, false)">${lk('trash')}</button>
       </div></td>
     </tr>`)}
     </tbody></table></div></div>`;
@@ -3220,11 +3220,11 @@ async function _cxReglesPoint(pointId) {
         ${_cxGravite(r.Gravite)} <span class="cx-regle-texte">${r.Nom ? '<strong>' + escHtml(r.Nom) + '</strong> — ' : ''}${escHtml(r.Description || '')}</span>
         <span class="cx-aide">${+r.CreerDemande ? lk('file-pen-line') : ''}${+r.Notifier ? (' ' + lk('megaphone')) : ''}${+r.Actif ? '' : _cxT(` (désactivée)`, ` (disabled)`)}</span>
         <span class="actions-col" style="margin-left:auto">
-          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.regle.modifier" onclick="_cxFormRegle(${r.Id}, ${p.Id})">${lk('pencil')}</button>
-          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.regle.supprimer" onclick="_cxSupprimerRegle(${r.Id}, ${p.Id}, true)">${lk('trash')}</button>
+          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.regle.modifier" data-lk-click="${_lkN}_cxFormRegle(${r.Id}, ${p.Id})">${lk('pencil')}</button>
+          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.regle.supprimer" data-lk-click="${_lkN}_cxSupprimerRegle(${r.Id}, ${p.Id}, true)">${lk('trash')}</button>
         </span></li>`).join('')}</ul>`
       : '<p class="cx-aide">Aucune règle sur ce point.</p>'}
-    <button type="button" class="btn btn-primary btn-sm" onclick="_cxFormRegle(0, ${p.Id})">＋ Ajouter une règle</button>`;
+    <button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxFormRegle(0, ${p.Id})">＋ Ajouter une règle</button>`;
   openModal(_cxT(`Règles d'alarme — `, `Alarm rules — `) + p.Nom, corps, null, 'Enregistrer', 'Fermer', '720px');
 }
 
@@ -3240,7 +3240,7 @@ async function _cxFormRegle(id, pointId) {
     <div class="cx-aide" style="margin-bottom:10px">${_cxT(`Point « ${escHtml(p.Nom)} » — valeur actuelle :`, `Point “${escHtml(p.Nom)}” — current value:`)} <strong>${_cxValeurHtml(p)}</strong></div>
     <div class="form-grid">
       <div class="form-group" style="grid-column:1/-1"><label class="form-label" for="cxrOp">Déclencher une alarme quand la valeur… ${_cxBulle('rg.condition')}</label>
-        <select id="cxrOp" class="form-control" onchange="_cxRegleChamps()">${_cxOptions(CX_OPERATEURS, v.Operateur)}</select></div>
+        <select id="cxrOp" class="form-control" data-lk-change="${_lkN}_cxRegleChamps()">${_cxOptions(CX_OPERATEURS, v.Operateur)}</select></div>
       <div class="form-group" data-cxr="seuil"><label class="form-label" for="cxrSeuil" id="cxrSeuilLib">Seuil</label>
         <input id="cxrSeuil" class="form-control" type="number" step="any" value="${escHtml(v.Seuil ?? '')}"><div class="cx-aide" id="cxrSeuilAide"></div></div>
       <div class="form-group" data-cxr="seuil2"><label class="form-label" for="cxrSeuil2" id="cxrSeuil2Lib">Seuil 2</label>
@@ -3368,10 +3368,10 @@ async function _cxOngletReleves(z) {
         <td style="white-space:nowrap">${_cxNombre(x.Consommation, 3)}</td>
         <td><span class="badge badge-${st[1]}">${st[0]}</span><div class="cx-aide">${escHtml(x.Message || '')}</div></td>
         <td><div class="actions-col cx-actions-releve">
-          <button class="btn btn-ghost btn-sm" data-cx-info="action.valider" onclick="_cxValiderReleve(${x.Id}, ${anciennes})">✓ Valider</button>
-          ${anciennes && !+x.PlusAnciennesAnomalies && x.Statut === 'a_valider' ? `<button class="btn btn-ghost btn-sm" onclick="_cxValiderTout(${x.LiaisonId}, ${anciennes + 1})">${_cxT(`✓ Tout écrire`, `✓ Write all`)} (${anciennes + 1})</button>` : ''}
-          <button class="btn btn-ghost btn-sm" data-cx-info="action.rejeter" onclick="_cxRejeterReleve(${x.Id})">✕ Rejeter</button>
-          <button class="icon-btn" aria-label="Historique" data-cx-info="action.historique" onclick="_cxHistoriqueLiaison(${x.LiaisonId})">${lk('scroll-text')}</button>
+          <button class="btn btn-ghost btn-sm" data-cx-info="action.valider" data-lk-click="${_lkN}_cxValiderReleve(${x.Id}, ${anciennes})">✓ Valider</button>
+          ${anciennes && !+x.PlusAnciennesAnomalies && x.Statut === 'a_valider' ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxValiderTout(${x.LiaisonId}, ${anciennes + 1})">${_cxT(`✓ Tout écrire`, `✓ Write all`)} (${anciennes + 1})</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-cx-info="action.rejeter" data-lk-click="${_lkN}_cxRejeterReleve(${x.Id})">✕ Rejeter</button>
+          <button class="icon-btn" aria-label="Historique" data-cx-info="action.historique" data-lk-click="${_lkN}_cxHistoriqueLiaison(${x.LiaisonId})">${lk('scroll-text')}</button>
         </div></td></tr>`;
       })}
       </tbody></table></div></div>`;
@@ -3380,7 +3380,7 @@ async function _cxOngletReleves(z) {
       <span class="cx-aide">${_cxT(`Un relevé automatique recopie, à heure fixe, la valeur d'un compteur raccordé dans un compteur du module Énergie — comme une saisie, sans saisie.`,
                                   `An automatic reading copies, at a set time, the value of a connected meter into a meter of the Energy module — like a manual entry, without typing.`)}</span>
       <div style="flex:1"></div>
-      <button class="btn btn-primary btn-sm" onclick="_cxFormLiaison(0, 0)">＋ Nouveau relevé automatique</button>
+      <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxFormLiaison(0, 0)">＋ Nouveau relevé automatique</button>
     </div>`;
   if (!(liaisons || []).length) {
     h += `<div class="card"><div class="no-results">${_cxT(`Aucun relevé automatique. Exemple : « chaque jour à 23 h 55, l'index du compteur général va dans le compteur Électricité du bâtiment A ».`,
@@ -3394,9 +3394,9 @@ async function _cxOngletReleves(z) {
         <td style="white-space:nowrap">${+l.Actif ? _cxDate(l.ProchaineExecution) : '<span class="badge badge-gray">désactivé</span>'}</td>
         <td style="white-space:nowrap">${l.DerniereExecution ? _cxDate(l.DerniereExecution) : `<span class="cx-aide">${_cxT(`jamais`, `never`)}</span>`}</td>
         <td><div class="actions-col">
-          <button class="icon-btn" aria-label="Historique" data-cx-info="action.historique" onclick="_cxHistoriqueLiaison(${l.Id})">${lk('scroll-text')}</button>
-          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.releve.modifier" onclick="_cxFormLiaison(${l.Id}, ${l.PointId})">${lk('pencil')}</button>
-          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.releve.supprimer" onclick="_cxSupprimerLiaison(${l.Id})">${lk('trash')}</button>
+          <button class="icon-btn" aria-label="Historique" data-cx-info="action.historique" data-lk-click="${_lkN}_cxHistoriqueLiaison(${l.Id})">${lk('scroll-text')}</button>
+          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.releve.modifier" data-lk-click="${_lkN}_cxFormLiaison(${l.Id}, ${l.PointId})">${lk('pencil')}</button>
+          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.releve.supprimer" data-lk-click="${_lkN}_cxSupprimerLiaison(${l.Id})">${lk('trash')}</button>
         </div></td></tr>`)}
       </tbody></table></div></div>`;
   }
@@ -3433,7 +3433,7 @@ async function _cxFormLiaison(id, pointId) {
     <div class="cx-form-section">Quand</div>
     <div class="form-grid">
       <div class="form-group"><label class="form-label" for="cxlFreq">Fréquence ${_cxBulle('rl.frequence')}</label>
-        <select id="cxlFreq" class="form-control" onchange="_cxLiaisonChamps()">${_cxOptions([['quotidien', 'Chaque jour'], ['hebdomadaire', 'Certains jours de la semaine'], ['mensuel', 'Une fois par mois'], ['releve', 'À chaque relevé du PC releveur (appareil hors réseau)'], ['personnalise', 'Expression cron (avancé)']], v.Frequence)}</select></div>
+        <select id="cxlFreq" class="form-control" data-lk-change="${_lkN}_cxLiaisonChamps()">${_cxOptions([['quotidien', 'Chaque jour'], ['hebdomadaire', 'Certains jours de la semaine'], ['mensuel', 'Une fois par mois'], ['releve', 'À chaque relevé du PC releveur (appareil hors réseau)'], ['personnalise', 'Expression cron (avancé)']], v.Frequence)}</select></div>
       <div class="form-group" data-cxl="heure"><label class="form-label" for="cxlHeure">${_cxT(`À`, `At`)}</label>
         <input id="cxlHeure" class="form-control" type="time" value="${escHtml(v.Heure || '23:55')}"></div>
       <div class="form-group" data-cxl="jours" style="grid-column:1/-1"><span class="form-label" id="cxlJoursLib">Jours</span>
@@ -3630,7 +3630,7 @@ async function _cxOngletBornes(z) {
   if (!bornes.length) {
     h += `<div class="card cx-ferme"><div class="cx-ferme-icone">${lk('car')}</div><h3>Aucune borne déclarée</h3>
       <p class="cx-aide">Déclarez chaque borne avec son identifiant (ChargeBoxId) : Larka affiche alors l'adresse à saisir dans la borne.</p>
-      <button class="btn btn-primary" onclick="_cxFormConnexion(0, 'ocpp')">＋ Déclarer une borne</button></div>`;
+      <button class="btn btn-primary" data-lk-click="${_lkN}_cxFormConnexion(0, 'ocpp')">＋ Déclarer une borne</button></div>`;
     z.innerHTML = h;
     return;
   }
@@ -3650,15 +3650,15 @@ async function _cxOngletBornes(z) {
         <div class="cx-carte-titre"><div class="cx-nom">${escHtml(b.Nom)}</div><div class="cx-sous">${escHtml(b.Identifiant || '')}${b.BatimentNom ? ' · ' + escHtml(b.BatimentNom) : ''}</div></div>
         <span class="badge badge-${enLigne ? 'teal' : (b.DernierContact ? 'red' : 'gray')}">${enLigne ? 'En ligne' : (b.DernierContact ? 'Hors ligne' : 'Jamais connectée')}</span></div>
       <div class="cx-points">
-        ${statuts.map(p => `<div class="cx-point" onclick="_cxHistorique(${p.Id})"><span class="cx-point-nom">${escHtml(p.Nom)}</span><span class="cx-point-val">${_cxValeurHtml(p)}</span></div>`).join('')}
-        ${puissance ? `<div class="cx-point" onclick="_cxHistorique(${puissance.Id})"><span class="cx-point-nom">Puissance</span><span class="cx-point-val">${_cxValeurHtml(puissance)}</span></div>` : ''}
-        ${energie ? `<div class="cx-point" onclick="_cxHistorique(${energie.Id})"><span class="cx-point-nom">Énergie (index)</span><span class="cx-point-val">${_cxValeurHtml(energie)}</span></div>` : ''}
+        ${statuts.map(p => `<div class="cx-point" data-lk-click="${_lkN}_cxHistorique(${p.Id})"><span class="cx-point-nom">${escHtml(p.Nom)}</span><span class="cx-point-val">${_cxValeurHtml(p)}</span></div>`).join('')}
+        ${puissance ? `<div class="cx-point" data-lk-click="${_lkN}_cxHistorique(${puissance.Id})"><span class="cx-point-nom">Puissance</span><span class="cx-point-val">${_cxValeurHtml(puissance)}</span></div>` : ''}
+        ${energie ? `<div class="cx-point" data-lk-click="${_lkN}_cxHistorique(${energie.Id})"><span class="cx-point-nom">Énergie (index)</span><span class="cx-point-val">${_cxValeurHtml(energie)}</span></div>` : ''}
         ${!pts.length ? '<div class="cx-vide">Points créés à la première connexion de la borne.</div>' : ''}
       </div>
       <div class="cx-carte-meta" style="padding-top:8px">Adresse à saisir dans la borne :<br><code class="cx-code-bloc">${escHtml(adr)}</code></div>
       <div class="cx-carte-actions">
-        <button class="btn btn-ghost btn-sm" onclick="_cxCommandesBorne(${b.Id})">${lk('zap')} Commandes</button>
-        <button class="btn btn-ghost btn-sm" onclick="_cxFormConnexion(${b.Id})">${lk('pencil')} Modifier</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxCommandesBorne(${b.Id})">${lk('zap')} Commandes</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxFormConnexion(${b.Id})">${lk('pencil')} Modifier</button>
       </div></div>`;
   }, _cxResumeConnexions)}</div>`;
   h += `<div class="card" style="margin-top:14px"><div class="card-header"><div class="card-title">Sessions de recharge</div></div>
@@ -3691,18 +3691,18 @@ async function _cxOngletJournal(z) {
   const statuts = { reussie: ['Réussie', 'teal'], echec: ['Échec', 'red'], expiree: ['Expirée', 'orange'], en_attente: ['En attente', 'gray'], envoyee: ['Envoyée', 'blue'], en_cours: ['En cours', 'blue'] };
   const f = CxUI.filtreEvt = CxUI.filtreEvt || { passerelle: '', niveau: 'incidents', jours: '30', q: '' };
   let h = `<div class="card"><div class="card-header"><div class="card-title">${lk('receipt')} ${_cxT(`Événements de supervision`, `Supervision events`)}</div>
-      <button class="btn btn-ghost btn-sm" onclick="ouvrirCatalogueCodes()">${lk('book-open')} ${_cxT(`Codes d'erreur`, `Error codes`)}</button></div>
+      <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}ouvrirCatalogueCodes()">${lk('book-open')} ${_cxT(`Codes d'erreur`, `Error codes`)}</button></div>
     <div class="cx-evt-filtres">
-      <select class="form-control" id="cxEvtPa" aria-label="${escHtml(_cxT(`Connexion`, `Connection`))}" onchange="_cxEvtFiltrer()">
+      <select class="form-control" id="cxEvtPa" aria-label="${escHtml(_cxT(`Connexion`, `Connection`))}" data-lk-change="${_lkN}_cxEvtFiltrer()">
         <option value="">${_cxT(`Toutes les connexions`, `All connections`)}</option>
         ${CxUI.passerelles.map(p => `<option value="${p.Id}" ${String(f.passerelle) === String(p.Id) ? 'selected' : ''}>${escHtml(p.Nom)}</option>`).join('')}</select>
-      <select class="form-control" id="cxEvtNiveau" aria-label="${escHtml(_cxT(`Gravité`, `Severity`))}" onchange="_cxEvtFiltrer()">
+      <select class="form-control" id="cxEvtNiveau" aria-label="${escHtml(_cxT(`Gravité`, `Severity`))}" data-lk-change="${_lkN}_cxEvtFiltrer()">
         ${[['incidents', _cxT(`Incidents (avertissements et erreurs)`, `Incidents (warnings and errors)`)], ['erreurs', _cxT(`Erreurs seulement`, `Errors only`)], ['', _cxT(`Tout (tests, écritures…)`, `Everything (tests, writes…)`)]]
           .map(([v, l]) => `<option value="${v}" ${f.niveau === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <select class="form-control" id="cxEvtJours" aria-label="${escHtml(_cxT(`Période`, `Period`))}" onchange="_cxEvtFiltrer()">
+      <select class="form-control" id="cxEvtJours" aria-label="${escHtml(_cxT(`Période`, `Period`))}" data-lk-change="${_lkN}_cxEvtFiltrer()">
         ${[['1', '24 h'], ['7', _cxT('7 jours', '7 days')], ['30', _cxT('30 jours', '30 days')], ['90', _cxT('90 jours', '90 days')], ['365', _cxT('1 an', '1 year')]]
           .map(([v, l]) => `<option value="${v}" ${f.jours === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <input class="form-control" id="cxEvtQ" placeholder="${escHtml(_cxT(`Rechercher dans les messages…`, `Search messages…`))}" value="${escHtml(f.q)}" onkeydown="if(event.key==='Enter')_cxEvtFiltrer()">
+      <input class="form-control" id="cxEvtQ" placeholder="${escHtml(_cxT(`Rechercher dans les messages…`, `Search messages…`))}" value="${escHtml(f.q)}" data-lk-keydown="${_lkN}if(event.key==='Enter')_cxEvtFiltrer()">
     </div>
     <div id="cxEvtCodes" class="cx-evt-codes"></div>
     <div id="cxEvtListe"></div>
@@ -3721,7 +3721,7 @@ async function _cxOngletJournal(z) {
     <div class="cx-aide" style="padding:8px 16px 14px">Chaque écriture est aussi inscrite au journal de sécurité du serveur, avec le compte, la valeur précédente et le résultat.</div></div>`;
   if (csv.length) {
     h += `<div class="card" style="margin-top:14px"><div class="card-header"><div class="card-title">Fichiers CSV traités</div>
-        <select class="form-control" style="width:auto" aria-label="Connexion CSV" onchange="_cxFichiersCsv(this.value)">
+        <select class="form-control" style="width:auto" aria-label="Connexion CSV" data-lk-change="${_lkN}_cxFichiersCsv(this.value)">
           ${csv.map(p => `<option value="${p.Id}">${escHtml(p.Nom)}</option>`).join('')}</select></div>
       <div id="cxFichiers"></div></div>`;
   }
@@ -3752,8 +3752,8 @@ async function _cxEvtCharger() {
   const codes = document.getElementById('cxEvtCodes');
   if (codes) codes.innerHTML = (r.parCode || []).length
     ? `<span class="cx-aide">${_cxT(`Par code :`, `By code:`)}</span> ` + r.parCode.map(c => `<button type="button" class="cx-evt-puce ${f.code === c.Code ? 'actif' : ''}"
-        onclick="_cxEvtFiltrer(${jsArg(f.code === c.Code ? '' : c.Code)})" title="${escHtml((r.codes[c.Code] || {}).titre || '')}">${escHtml(c.Code)} <strong>${c.Total}</strong></button>`).join(' ')
-      + (f.code ? ` <a href="#" onclick="event.preventDefault();_cxEvtFiltrer('')">${_cxT(`tous les codes`, `all codes`)}</a>` : '')
+        data-lk-click="${_lkN}_cxEvtFiltrer(${jsArg(f.code === c.Code ? '' : c.Code)})" title="${escHtml((r.codes[c.Code] || {}).titre || '')}">${escHtml(c.Code)} <strong>${c.Total}</strong></button>`).join(' ')
+      + (f.code ? ` <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxEvtFiltrer('')">${_cxT(`tous les codes`, `all codes`)}</a>` : '')
     : '';
   const items = r.items || [];
   if (!items.length) {
@@ -3770,7 +3770,7 @@ async function _cxEvtCharger() {
       const [cl, ic] = icone[e.Niveau] || icone.info;
       return `<tr class="cx-evt-${escHtml(e.Niveau)}">
         <td style="white-space:nowrap">${lk(ic, cl)} ${_cxDate(e.DateHeure)}</td>
-        <td>${e.PasserelleNom ? `<a href="#" onclick="event.preventDefault();document.getElementById('cxEvtPa').value='${+e.PasserelleId}';_cxEvtFiltrer()">${escHtml(e.PasserelleNom)}</a>` : '<span class="cx-aide">—</span>'}
+        <td>${e.PasserelleNom ? `<a href="#" data-lk-click="${_lkN}event.preventDefault();Lk.valeur('cxEvtPa', ${jsArg(+e.PasserelleId)});_cxEvtFiltrer()">${escHtml(e.PasserelleNom)}</a>` : '<span class="cx-aide">—</span>'}
           ${e.Protocole ? `<div class="cx-aide">${escHtml(e.Protocole)}</div>` : ''}</td>
         <td>${escHtml(e.Message || '')}${e.Detail ? `<div class="cx-aide">${escHtml(e.Detail)}</div>` : ''}${e.Login ? `<div class="cx-aide">${_cxT(`par`, `by`)} ${escHtml(e.Login)}</div>` : ''}</td>
         <td>${fi ? `${codeErreurBadge(e.Code)} <strong>${escHtml(fi.titre)}</strong>${e.Niveau !== 'info' ? `<div class="ce-remede-court">${_ceTexte((fi.remedes || [])[0] || '')}</div>` : ''}` : ''}
@@ -3808,7 +3808,7 @@ function _cxPlagesHtml(b, avecGarder) {
   if (!plages.length) return `<span class="cx-aide">${_cxT(`aucun réseau`, `no network`)}</span>`;
   return plages.map(p => p.origine === 'appris'
     ? `<span class="cx-reseau cx-reseau-appris" title="${escHtml(_cxT(`Appris d'après les connexions déjà rangées`, `Learned from the connections already filed`))}">${escHtml(p.texte)} <small>${_cxT(`appris`, `learned`)}</small>${avecGarder
-        ? ` <a href="#" onclick="event.preventDefault();_cxGarderAppris(${b.Id})">${_cxT(`garder`, `keep`)}</a>` : ''}</span>`
+        ? ` <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxGarderAppris(${b.Id})">${_cxT(`garder`, `keep`)}</a>` : ''}</span>`
     : `<span class="cx-reseau">${escHtml(p.texte)}</span>`).join(' ');
 }
 
@@ -3821,13 +3821,13 @@ async function _cxOngletBatiments(z) {
     z.innerHTML = `<div class="card cx-ferme"><div class="cx-ferme-icone">${lk('building-complex')}</div><h3>${_cxT(`Aucun bâtiment pour l'instant`, `No building yet`)}</h3>
       <p class="cx-aide">${_cxT(`Les bâtiments sont ceux des plans. Créez-les d'abord (un nom suffit), puis revenez indiquer leurs réseaux.`,
                                 `Buildings are those of the floor plans. Create them first (a name is enough), then come back to give their networks.`)}</p>
-      <button class="btn btn-primary" onclick="navigate('plans')">${lk('map')} ${_cxT(`Créer les bâtiments dans Plans`, `Create buildings in Plans`)}</button></div>`;
+      <button class="btn btn-primary" data-lk-click="${_lkN}navigate('plans')">${lk('map')} ${_cxT(`Créer les bâtiments dans Plans`, `Create buildings in Plans`)}</button></div>`;
     return;
   }
   if (rangeables.length) {
     h += `<div class="cx-bandeau cx-bandeau-info">${lk('compass')} ${_cxT(`<strong>${rangeables.length} connexion(s) sans bâtiment</strong> peuvent être rangées d'après leur adresse ou leur nom.`,
                                                           `<strong>${_cxN(rangeables.length, `connection`, `connections`)} without a building</strong> can be filed from their address or name.`)}
-      <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="_cxRanger()">${_cxT(`Voir et ranger`, `Review and file`)}</button></div>`;
+      <button class="btn btn-ghost btn-sm" style="margin-left:8px" data-lk-click="${_lkN}_cxRanger()">${_cxT(`Voir et ranger`, `Review and file`)}</button></div>`;
   } else if (r.sans_batiment) {
     h += `<div class="cx-bandeau">${_cxT(`${r.sans_batiment} connexion(s) sans bâtiment, que Larka ne sait pas ranger : indiquez le réseau ou un mot-clé du bon bâtiment, ou choisissez-le dans la connexion (${lk('pencil')}).`,
                                          `${_cxN(r.sans_batiment, `connection`, `connections`)} without a building that Larka cannot file: give the right building's network or a keyword, or choose it in the connection (${lk('pencil')}).`)}</div>`;
@@ -3835,7 +3835,7 @@ async function _cxOngletBatiments(z) {
   const avecReseau = bats.filter(b => (b.Plages || []).length).length;
   h += `<div class="card"${h ? ' style="margin-top:12px"' : ''}><div class="card-header">
       <div class="card-title">${_cxT(`${avecReseau} bâtiment(s) sur ${bats.length} avec un réseau`, `${avecReseau} of ${_cxN(bats.length, `building`, `buildings`)} with a network`)}</div>
-      <button class="btn btn-primary btn-sm" onclick="_cxDetection('tous')" ${avecReseau ? '' : 'disabled'}${_cxInfo('action.bat.tous')}>${lk('satellite')} ${_cxT(`Détecter dans tous les bâtiments`, `Detect in all buildings`)}</button>
+      <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxDetection('tous')" ${avecReseau ? '' : 'disabled'}${_cxInfo('action.bat.tous')}>${lk('satellite')} ${_cxT(`Détecter dans tous les bâtiments`, `Detect in all buildings`)}</button>
     </div>
     <div class="table-wrap"><table><thead><tr>
       <th>${_cxT(`Bâtiment`, `Building`)}</th><th>${_cxT(`Réseaux`, `Networks`)} ${_cxBulle('bat.reseaux')}</th><th>${_cxT(`Mots-clés`, `Keywords`)} ${_cxBulle('bat.motscles')}</th>
@@ -3843,15 +3843,15 @@ async function _cxOngletBatiments(z) {
     ${bats.map(b => {
       const e = b.Etats || {};
       return `<tr>
-        <td><div class="cx-cellule-nom"><span class="cx-pastille" style="background:${escHtml(b.Couleur || '#3b82f6')}" aria-hidden="true"></span><div><strong>${escHtml(b.Nom)}</strong></div></div></td>
-        <td>${_cxPlagesHtml(b, true)}${!(b.Plages || []).length ? ` <a href="#" onclick="event.preventDefault();_cxFormBatiment(${b.Id})">${_cxT(`indiquer`, `set`)}</a>` : ''}</td>
+        <td><div class="cx-cellule-nom"><span class="cx-pastille" style="background:${escHtmlcouleurCss(b.Couleur, '#3b82f6')}" aria-hidden="true"></span><div><strong>${escHtml(b.Nom)}</strong></div></div></td>
+        <td>${_cxPlagesHtml(b, true)}${!(b.Plages || []).length ? ` <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxFormBatiment(${b.Id})">${_cxT(`indiquer`, `set`)}</a>` : ''}</td>
         <td>${b.MotsCles ? escHtml(b.MotsCles) : '<span class="cx-aide">—</span>'}</td>
-        <td>${b.NbConnexions ? `<a href="#" onclick="event.preventDefault();CxUI.bat=${jsArg(b.Nom)};navigate('connect')">${_cxN(b.NbConnexions, `connexion`, `connexions`)}</a>
-            <div class="cx-aide">${e.ok ? '✓ ' + e.ok : ''}${e.erreur ? ` <span class="cx-erreur-texte">✕ ${e.erreur}</span>` : ''}${e.alarmes ? ` · ${lk('bell')} ${e.alarmes}` : ''}</div>`
+        <td>${b.NbConnexions ? `<a href="#" data-lk-click="${_lkN}event.preventDefault();CxUI.bat=${jsArg(b.Nom)};navigate('connect')">${_cxN(b.NbConnexions, `connexion`, `connexions`)}</a>
+            <div class="cx-aide">${e.ok ? '✓ ' + e.ok : ''}${e.erreur ? ` <span class="cx-erreur-texte">✕ ${escHtml(e.erreur)}</span>` : ''}${e.alarmes ? ` · ${lk('bell')} ${e.alarmes}` : ''}</div>`
           : `<span class="cx-aide">${_cxT(`aucun`, `none`)}</span>`}</td>
         <td><div class="actions-col cx-actions">
-          <button class="icon-btn" aria-label="${escHtml(_cxT(`Réseaux et mots-clés`, `Networks and keywords`))}" onclick="_cxFormBatiment(${b.Id})"${_cxInfo('action.bat.modifier')}>${lk('pencil')}</button>
-          <button class="icon-btn" aria-label="${escHtml(_cxT(`Détecter dans ce bâtiment`, `Detect in this building`))}" onclick="_cxDetection(${b.Id})"${_cxInfo('action.bat.detecter')}>${lk('satellite')}</button>
+          <button class="icon-btn" aria-label="${escHtml(_cxT(`Réseaux et mots-clés`, `Networks and keywords`))}" data-lk-click="${_lkN}_cxFormBatiment(${b.Id})"${_cxInfo('action.bat.modifier')}>${lk('pencil')}</button>
+          <button class="icon-btn" aria-label="${escHtml(_cxT(`Détecter dans ce bâtiment`, `Detect in this building`))}" data-lk-click="${_lkN}_cxDetection(${b.Id})"${_cxInfo('action.bat.detecter')}>${lk('satellite')}</button>
         </div></td></tr>`;
     }).join('')}
     </tbody></table></div></div>`;
@@ -3867,7 +3867,7 @@ function _cxFormBatiment(id) {
       <textarea id="cxbReseaux" class="form-control" rows="2" spellcheck="false" placeholder="192.168.21.0/24, 10.4.0.10-60">${escHtml(b.Reseaux || '')}</textarea>
       <div class="cx-aide">${_cxT(`Une plage (192.168.21.0/24 = les 254 adresses 192.168.21.x), un intervalle (192.168.21.10-60) ou une adresse, séparés par des virgules.`,
                                   `A range (192.168.21.0/24 = the 254 addresses 192.168.21.x), an interval (192.168.21.10-60) or an address, separated by commas.`)}
-        ${appris.length ? `<br>${_cxT(`Appris d'après les connexions :`, `Learned from the connections:`)} <a href="#" onclick="event.preventDefault();_cxAjouterReseaux(${jsArg(appris.join(', '))})">${escHtml(appris.join(', '))}</a> ${_cxT(`(cliquer pour reprendre)`, `(click to use)`)}` : ''}</div></div>
+        ${appris.length ? `<br>${_cxT(`Appris d'après les connexions :`, `Learned from the connections:`)} <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxAjouterReseaux(${jsArg(appris.join(', '))})">${escHtml(appris.join(', '))}</a> ${_cxT(`(cliquer pour reprendre)`, `(click to use)`)}` : ''}</div></div>
     <div class="form-group"><label class="form-label" for="cxbMots">${_cxT(`Mots-clés`, `Keywords`)} ${_cxBulle('bat.motscles')}</label>
       <input id="cxbMots" class="form-control" maxlength="400" value="${escHtml(b.MotsCles || '')}" placeholder="${escHtml(_cxT(`ex. HDV, mairie`, `e.g. TH, town hall`))}">
       <div class="cx-aide">${_cxT(`Séparés par des virgules. Un équipement dont le nom contient l'un d'eux (« Borne HDV-VE-01 », « TGBT mairie ») ira dans ce bâtiment si son adresse ne suffit pas.`,
@@ -3938,7 +3938,7 @@ function _cxSyntheseBatiments() {
   (CxUI.sup.alarmes || []).forEach(a => { alarmesPar[a.PasserelleId] = (alarmesPar[a.PasserelleId] || 0) + 1; });
   const groupes = new Map();
   const groupe = (cle, nom, couleur, plages) => {
-    if (!groupes.has(cle)) groupes.set(cle, { cle, nom, couleur, plages: plages || [], pas: [] });
+    if (!groupes.has(cle)) groupes.set(cle, { cle, nom, couleur: couleur ? couleurCss(couleur, '') : '', plages: plages || [], pas: [] });
     return groupes.get(cle);
   };
   bats.forEach(b => { if ((b.Plages || []).length) groupe(b.Nom, b.Nom, b.Couleur, b.Plages); });
@@ -3965,7 +3965,7 @@ function _cxSyntheseBatiments() {
     const libEtat = { ok: _cxT(`Tout va bien`, `All good`), moyen: _cxT(`À surveiller`, `To watch`), ko: _cxT(`À traiter`, `Needs action`),
                       attente: _cxT(`En attente`, `Waiting`), vide: _cxT(`Rien de raccordé`, `Nothing connected`) }[etat];
     return `<div class="cx-bat cx-bat-${etat}${choisi ? ' cx-bat-choisi' : ''}" role="button" tabindex="0" aria-pressed="${choisi}"
-        onclick="_cxFiltrerBatiment(${jsArg(filtre)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();_cxFiltrerBatiment(${jsArg(filtre)})}">
+        data-lk-click="${_lkN}_cxFiltrerBatiment(${jsArg(filtre)})" data-lk-keydown="${_lkN}if(event.key==='Enter'){event.preventDefault();_cxFiltrerBatiment(${jsArg(filtre)})};if(event.key===' '){event.preventDefault();_cxFiltrerBatiment(${jsArg(filtre)})}">
       <div class="cx-bat-tete"><span class="cx-pastille" style="background:${escHtml(g.couleur || 'var(--gray-border)')}" aria-hidden="true"></span>
         <span class="cx-bat-nom" title="${escHtml(g.nom)}">${escHtml(g.nom)}</span></div>
       ${g.pas.length ? `<div class="cx-bat-chiffres"><span class="cx-bat-etat">${libEtat}</span>
@@ -3979,12 +3979,12 @@ function _cxSyntheseBatiments() {
         <div class="cx-aide">${dernier ? _cxT(`Dernier échange `, `Last exchange `) + _cxDepuis(dernier) : _cxT(`Aucun échange pour l'instant`, `No exchange yet`)}</div>`
       : `<div class="cx-bat-chiffres"><span class="cx-bat-etat">${libEtat}</span></div>
          <div class="cx-aide">${g.plages.length ? escHtml(g.plages.join(', ')) : ''}</div>
-         ${gestion && g.cle !== CX_SANS_BAT ? `<button class="btn btn-ghost btn-sm cx-bat-detecter" onclick="event.stopPropagation();_cxDetection(${(bats.find(b => b.Nom === g.nom) || {}).Id || 'null'})">${lk('satellite')} ${_cxT(`Détecter`, `Detect`)}</button>` : ''}`}
-      ${g.cle === CX_SANS_BAT && gestion ? `<a href="#" class="cx-aide" onclick="event.preventDefault();event.stopPropagation();CxUI.onglet='batiments';navigate('connect_config')">${_cxT(`Ranger ces connexions`, `File these connections`)}</a>` : ''}
+         ${gestion && g.cle !== CX_SANS_BAT ? `<button class="btn btn-ghost btn-sm cx-bat-detecter" data-lk-click="${_lkN}event.stopPropagation();_cxDetection(${+((bats.find(b => b.Nom === g.nom) || {}).Id) || 'null'})">${lk('satellite')} ${_cxT(`Détecter`, `Detect`)}</button>` : ''}`}
+      ${g.cle === CX_SANS_BAT && gestion ? `<a href="#" class="cx-aide" data-lk-click="${_lkN}event.preventDefault();event.stopPropagation();CxUI.onglet='batiments';navigate('connect_config')">${_cxT(`Ranger ces connexions`, `File these connections`)}</a>` : ''}
     </div>`;
   }).join('');
   z.innerHTML = `<div class="cx-bats" aria-label="${escHtml(_cxT(`Bâtiments`, `Buildings`))}">${cartes}</div>
-    ${CxUI.bat ? `<div class="cx-aide">${_cxT(`Filtré sur un bâtiment.`, `Filtered on one building.`)} <a href="#" onclick="event.preventDefault();_cxFiltrerBatiment('')">${_cxT(`Tout afficher`, `Show all`)}</a></div>` : ''}`;
+    ${CxUI.bat ? `<div class="cx-aide">${_cxT(`Filtré sur un bâtiment.`, `Filtered on one building.`)} <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxFiltrerBatiment('')">${_cxT(`Tout afficher`, `Show all`)}</a></div>` : ''}`;
 }
 
 function _cxFiltrerBatiment(nom) {
@@ -4113,7 +4113,7 @@ function _cxIntro(cle) {
 
 /** Le bouton « ? » de la barre du haut. */
 function _cxBoutonAide() {
-  return `<button type="button" class="btn btn-ghost btn-sm cx-aide-btn" onclick="_cxGuide()" aria-label="${escHtml(_cxT(`Mode d'emploi de la supervision`, `How supervision works`))}"
+  return `<button type="button" class="btn btn-ghost btn-sm cx-aide-btn" data-lk-click="${_lkN}_cxGuide()" aria-label="${escHtml(_cxT(`Mode d'emploi de la supervision`, `How supervision works`))}"
     title="${escHtml(_cxT(`Comment ça marche ? (mode d'emploi)`, `How does it work? (guide)`))}">?</button>`;
 }
 
@@ -4185,17 +4185,17 @@ function _cxGuide(page = 0, premiereFois = false) {
   const points = nb > 1 ? `<span class="cx-guide-points" aria-hidden="true">${[0, 1].map(i => `<span class="${i === page ? 'actif' : ''}"></span>`).join('')}</span>` : '';
   const html = `<div class="cx-guide" id="cxGuide">
       <div class="cx-guide-onglets" role="tablist">
-        <button type="button" role="tab" class="${page === 0 ? 'actif' : ''}" aria-selected="${page === 0}" onclick="_cxGuide(0)">${escHtml(T(`Fonctionnement général`, `How it works`))}</button>
-        ${d ? `<button type="button" role="tab" class="${page === 1 ? 'actif' : ''}" aria-selected="${page === 1}" onclick="_cxGuide(1)">${escHtml(T(`Cet écran`, `This screen`))}</button>` : ''}
+        <button type="button" role="tab" class="${page === 0 ? 'actif' : ''}" aria-selected="${page === 0}" data-lk-click="${_lkN}_cxGuide(0)">${escHtml(T(`Fonctionnement général`, `How it works`))}</button>
+        ${d ? `<button type="button" role="tab" class="${page === 1 ? 'actif' : ''}" aria-selected="${page === 1}" data-lk-click="${_lkN}_cxGuide(1)">${escHtml(T(`Cet écran`, `This screen`))}</button>` : ''}
       </div>
       <div class="cx-guide-corps">${corps}</div>
       <div class="cx-guide-pied">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal()">${premiereFois ? escHtml(T(`Passer`, `Skip`)) : escHtml(T(`Fermer`, `Close`))}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}closeModal()">${premiereFois ? escHtml(T(`Passer`, `Skip`)) : escHtml(T(`Fermer`, `Close`))}</button>
         ${points}
         <span style="flex:1"></span>
-        ${d && d.fiche ? `<button type="button" class="btn btn-ghost btn-sm" onclick="_cxOuvrirFiche('${d.fiche}')">${lk('book-open')} ${escHtml(T(`Fiche d'aide complète`, `Full help sheet`))}</button>` : ''}
-        ${page < nb - 1 ? `<button type="button" class="btn btn-primary btn-sm" onclick="_cxGuide(${page + 1}, ${premiereFois})">${escHtml(T(`Suivant`, `Next`))} ›</button>`
-                        : `<button type="button" class="btn btn-primary btn-sm" onclick="closeModal()">${escHtml(T(`C'est parti`, `Let's go`))}</button>`}
+        ${d && d.fiche ? `<button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxOuvrirFiche(${jsArg(d.fiche)})">${lk('book-open')} ${escHtml(T(`Fiche d'aide complète`, `Full help sheet`))}</button>` : ''}
+        ${page < nb - 1 ? `<button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxGuide(${page + 1}, ${premiereFois})">${escHtml(T(`Suivant`, `Next`))} ›</button>`
+                        : `<button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}closeModal()">${escHtml(T(`C'est parti`, `Let's go`))}</button>`}
       </div>
       <p class="cx-guide-revoir">${escHtml(T(`Pour le revoir : le bouton « ? » en haut de l'écran.`, `To see it again: the “?” button at the top of the screen.`))}</p>
     </div>`;
@@ -4476,7 +4476,7 @@ async function _cxParcours() {
       <strong>${lk('compass')} ${fini ? _cxT(`Raccordement terminé`, `Connection complete`) : _cxT(`Guide de démarrage`, `Getting started guide`)}</strong>
       <span class="cx-parcours-barre" aria-hidden="true"><span style="width:${Math.round(100 * faites / utiles.length)}%"></span></span>
       <span class="cx-aide">${faites}/${utiles.length}</span>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="_cxMasquerParcours(true)">${_cxT(`Masquer`, `Hide`)}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxMasquerParcours(true)">${_cxT(`Masquer`, `Hide`)}</button>
     </div>
     ${fini ? `<p class="cx-aide" style="margin:6px 0 0">${_cxT(`Tout est en place. Les étapes facultatives restent ci-dessous ; le guide se rouvre depuis le bouton ${lk('compass')} Guide.`, `Everything is in place. Optional steps stay below; the guide reopens from the ${lk('compass')} Guide button.`)}</p>` : ''}
     <ol class="cx-parcours-etapes">${etapes.map((e, i) => `
@@ -4485,7 +4485,7 @@ async function _cxParcours() {
         <div class="cx-parcours-corps"><div><strong>${escHtml(e.titre)}</strong>${e.facultatif ? ` <span class="badge badge-gray">${_cxT(`facultatif`, `optional`)}</span>` : ''}${e.detail ? ` <span class="cx-aide">· ${escHtml(e.detail)}</span>` : ''}
           <span class="cx-sr">${e.fait ? _cxT(`(fait)`, `(done)`) : _cxT(`(à faire)`, `(to do)`)}</span></div>
           <div class="cx-aide">${escHtml(e.texte)}</div>
-          ${!e.fait ? `<button type="button" class="btn ${i === prochaine ? 'btn-primary' : 'btn-ghost'} btn-sm cx-parcours-btn" onclick="${e.bouton[1]}">${escHtml(e.bouton[0])}</button>` : ''}</div>
+          ${!e.fait ? `<button type="button" class="btn ${i === prochaine ? 'btn-primary' : 'btn-ghost'} btn-sm cx-parcours-btn" data-lk-click="${_lkN}${escHtml(e.bouton[1])}">${escHtml(e.bouton[0])}</button>` : ''}</div>
       </li>`).join('')}</ol>
   </section>`;
 }
@@ -4521,38 +4521,38 @@ async function _cxOngletHotspots(z) {
     </div>`;
   const peutGerer = canEdit();
   h += `<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${lk('phone-off')} ${_cxT(`Appareils hors réseau`, `Off-network devices`)} (${hotspots.length})</div>
-      ${peutGerer ? `<button class="btn btn-primary btn-sm" onclick="_cxNouveauHorsReseau()">＋ ${_cxT(`Déclarer un appareil hors réseau`, `Declare an off-network device`)}</button>` : ''}</div>
+      ${peutGerer ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxNouveauHorsReseau()">＋ ${_cxT(`Déclarer un appareil hors réseau`, `Declare an off-network device`)}</button>` : ''}</div>
     ${hotspots.length ? `<div class="table-wrap"><table><thead><tr><th>${_cxT(`Appareil`, `Device`)}</th><th>${_cxT(`Accès`, `Access`)}</th><th>${_cxT(`Adresse de l'appareil`, `Device address`)}</th><th>Points</th><th>${_cxT(`Dernier relevé`, `Last reading`)}</th><th></th></tr></thead><tbody>
       ${hotspots.map(x => { const et = _cxEtatConnexion(x); return `<tr class="${+x.Actif ? '' : 'cx-inactif'}">
         <td><div>${CX_PROTO_ICONE[x.Protocole] || '•'} ${escHtml(x.Nom)}</div>${x.BatimentNom ? `<div class="cx-aide">${escHtml(x.BatimentNom)}</div>` : ''}</td>
         <td>${x.Acces === 'direct' ? `${lk('link')} ${_cxT(`câble direct`, `direct cable`)}` : `${lk('wifi')} <code class="cx-code">${escHtml(x.Ssid || '—')}</code>`}</td>
         <td>${x.Protocole === 'auto' ? `<span class="badge badge-gray">${lk('search')} ${_cxT(`protocole à détecter`, `protocol to detect`)}</span>` : `<code class="cx-code">${escHtml(x.Protocole === 'rest' ? (x.UrlBase || '—') : (x.Hote || '—') + (x.Port ? ':' + x.Port : ''))}</code>`}
           ${x.ReconEtat === 'attente' ? `<div class="cx-aide">${lk('search')} ${_cxT(`détection au prochain relevé du PC`, `detection at the PC's next reading`)}</div>` : ''}
-          ${x.ReconEtat === 'pret' ? `<div><a href="#" onclick="event.preventDefault();_cxReconnaissance(${x.Id})">${lk('search')} ${_cxT(`ce que le PC a trouvé`, `what the PC found`)}</a></div>` : ''}</td>
-        <td><a href="#" onclick="event.preventDefault();CxUI.filtrePa='${x.Id}';_cxOnglet('points')">${+x.NbPoints || 0}</a></td>
+          ${x.ReconEtat === 'pret' ? `<div><a href="#" data-lk-click="${_lkN}event.preventDefault();_cxReconnaissance(${x.Id})">${lk('search')} ${_cxT(`ce que le PC a trouvé`, `what the PC found`)}</a></div>` : ''}</td>
+        <td><a href="#" data-lk-click="${_lkN}event.preventDefault();CxUI.filtrePa=${jsArg(x.Id)};_cxOnglet('points')">${+x.NbPoints || 0}</a></td>
         <td>${x.DerniereCollecte ? _cxDepuis(x.DerniereCollecte) : `<span class="cx-aide">${_cxT(`jamais`, `never`)}</span>`} <span class="badge badge-${et.classe}">${et.libelle}</span>
           ${x.DerniereErreur && x.Etat !== 'ok' ? `<div class="cx-aide cx-erreur-texte">${escHtml(x.DerniereErreur)}</div>` : ''}</td>
-        <td><div class="actions-col"><button class="icon-btn" aria-label="${escHtml(_cxT(`Détecter le protocole et les points`, `Detect the protocol and the points`))}" title="${escHtml(_cxT(`Détecter le protocole et les points (par le PC releveur)`, `Detect the protocol and the points (through the reader PC)`))}" onclick="_cxReconnaissance(${x.Id})">${lk('search')}</button>
-          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.modifier" onclick="_cxFormConnexion(${x.Id})">${lk('pencil')}</button></div></td></tr>`; }).join('')}
+        <td><div class="actions-col"><button class="icon-btn" aria-label="${escHtml(_cxT(`Détecter le protocole et les points`, `Detect the protocol and the points`))}" title="${escHtml(_cxT(`Détecter le protocole et les points (par le PC releveur)`, `Detect the protocol and the points (through the reader PC)`))}" data-lk-click="${_lkN}_cxReconnaissance(${x.Id})">${lk('search')}</button>
+          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.modifier" data-lk-click="${_lkN}_cxFormConnexion(${x.Id})">${lk('pencil')}</button></div></td></tr>`; }).join('')}
       </tbody></table></div>`
     : `<div class="no-results">${_cxT(`Aucun appareil hors réseau. « ＋ Déclarer un appareil hors réseau » : un appareil qui diffuse son propre Wi-Fi, ou sur lequel on branche un PC par câble. Une connexion existante passe aussi hors réseau : ${lk('pencil')} dans l'onglet Connexions, puis « Comment Larka joint-il l'appareil ? ».`,
                                                                  `No off-network device. “＋ Declare an off-network device”: a device that broadcasts its own Wi-Fi, or that a PC is plugged into by cable. An existing connection can also go off-network: ${lk('pencil')} in the Connections tab, then “How does Larka reach the device?”.`)}</div>`}
   </div>`;
   h += `<div class="card" style="margin-top:12px"><div class="card-header"><div class="card-title">${lk('laptop')} ${_cxT(`PC releveurs`, `Reader PCs`)} (${releveurs.length})</div>
-      <button class="btn btn-primary btn-sm" onclick="_cxFormReleveur(0)">＋ ${_cxT(`Ajouter un PC releveur`, `Add a reader PC`)}</button></div>
+      <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxFormReleveur(0)">＋ ${_cxT(`Ajouter un PC releveur`, `Add a reader PC`)}</button></div>
     ${releveurs.length ? `<div class="table-wrap"><table><thead><tr><th>PC</th><th>${_cxT(`Appareils confiés`, `Assigned devices`)}</th><th>${_cxT(`Dernier contact`, `Last contact`)}</th><th>${_cxT(`Actions`, `Actions`)}</th></tr></thead><tbody>
       ${releveurs.map(x => { const ids = String(x.Connexions || '').split(',').filter(Boolean); const journal = Array.isArray(x.Journal) ? x.Journal : []; return `<tr class="${+x.Actif ? '' : 'cx-inactif'}">
         <td><strong>${escHtml(x.Nom)}</strong>${+x.Actif ? '' : ` <span class="badge badge-gray">${_cxT(`désactivé`, `disabled`)}</span>`}</td>
         <td>${ids.length ? ids.map(i => escHtml(nomDe(i))).join(', ') : `<span class="cx-aide">${_cxT(`tous les appareils hors réseau`, `all off-network devices`)}</span>`}</td>
         <td>${x.DernierContact ? _cxDepuis(x.DernierContact) : `<span class="cx-aide">${_cxT(`jamais : collecteur pas encore installé`, `never: collector not installed yet`)}</span>`}
-          ${x.DernierContact ? `<div class="cx-aide">${_cxT(`collecteur`, `collector`)} ${escHtml(x.Version || _cxT(`1.3 ou avant`, `1.3 or earlier`))}${vCollecteur && (!x.Version || _cxVersionAvant(x.Version, vCollecteur)) ? ` — <a href="#" onclick="event.preventDefault();_cxPaquetReleveur(${x.Id})">${lk('arrow-down')} ${_cxT(`${vCollecteur} disponible`, `${vCollecteur} available`)}</a>` : ''}</div>` : ''}
+          ${x.DernierContact ? `<div class="cx-aide">${_cxT(`collecteur`, `collector`)} ${escHtml(x.Version || _cxT(`1.3 ou avant`, `1.3 or earlier`))}${vCollecteur && (!x.Version || _cxVersionAvant(x.Version, vCollecteur)) ? ` — <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxPaquetReleveur(${x.Id})">${lk('arrow-down')} ${_cxT(`${vCollecteur} disponible`, `${vCollecteur} available`)}</a>` : ''}</div>` : ''}
           ${x.DerniereErreur ? `<div class="cx-aide cx-erreur-texte">${escHtml(x.DerniereErreur)}</div>` : ''}
           ${_cxMaterielPc(x.Materiel)}
           ${journal.length ? `<details class="cx-avance"><summary>${_cxT(`Journal du PC`, `PC log`)}</summary><pre class="cx-journal-pc">${escHtml(journal.slice(-15).join('\n'))}</pre></details>` : ''}</td>
         <td><div class="actions-col cx-actions">
-          <button class="icon-btn" aria-label="${escHtml(_cxT(`Télécharger le collecteur`, `Download the collector`))}" data-cx-info="action.paquet" onclick="_cxPaquetReleveur(${x.Id})">${lk('arrow-down')}</button>
-          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.releveur.modifier" onclick="_cxFormReleveur(${x.Id})">${lk('pencil')}</button>
-          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.releveur.supprimer" onclick="_cxSupprimerReleveur(${x.Id})">${lk('trash')}</button>
+          <button class="icon-btn" aria-label="${escHtml(_cxT(`Télécharger le collecteur`, `Download the collector`))}" data-cx-info="action.paquet" data-lk-click="${_lkN}_cxPaquetReleveur(${x.Id})">${lk('arrow-down')}</button>
+          <button class="icon-btn" aria-label="Modifier" data-cx-info="action.releveur.modifier" data-lk-click="${_lkN}_cxFormReleveur(${x.Id})">${lk('pencil')}</button>
+          <button class="icon-btn delete" aria-label="Supprimer" data-cx-info="action.releveur.supprimer" data-lk-click="${_lkN}_cxSupprimerReleveur(${x.Id})">${lk('trash')}</button>
         </div></td></tr>`; }).join('')}
       </tbody></table></div>`
     : `<div class="no-results">${_cxT(`Aucun PC releveur. Ajoutez celui qui passera à portée des hotspots : son collecteur se télécharge déjà réglé.`, `No reader PC. Add the one that will be within reach of the hotspots: its collector downloads already set up.`)}</div>`}
@@ -4592,14 +4592,14 @@ function _cxFormReleveur(id) {
 /** « ＋ Déclarer un appareil hors réseau » : comment on le joint, puis comment il communique. */
 async function _cxNouveauHorsReseau() {
   try { await _cxEtat(); } catch (err) { toast(err.message, 'error'); return; }
-  const proto = p => { const d = CxUI.catalogue[p] || {}; return `<button type="button" class="cx-proto-choix" onclick="_cxFormConnexion(0, '${p}', { acces: (document.querySelector('input[name=cxhrAcces]:checked') || {}).value || 'hotspot' })">
+  const proto = p => { const d = CxUI.catalogue[p] || {}; return `<button type="button" class="cx-proto-choix" data-lk-click="${_lkN}_cxFormConnexionHorsReseau(${jsArg(p)})">
       <span class="cx-proto-choix-icone" aria-hidden="true">${CX_PROTO_ICONE[p] || '•'}</span><b>${escHtml(d.libelle || p)}</b><span>${escHtml(d.resume || '')}</span></button>`; };
   openModal(_cxT(`Déclarer un appareil hors réseau`, `Declare an off-network device`),
     `<div class="cx-form-section" style="margin-top:0">${_cxT(`1. Comment le joindre ?`, `1. How to reach it?`)}</div>
      <div class="cx-acces">
-       <label class="cx-acces-choix actif"><input type="radio" name="cxhrAcces" value="hotspot" checked onchange="this.closest('.cx-acces').querySelectorAll('.cx-acces-choix').forEach(l=>l.classList.toggle('actif',l.contains(this)))">
+       <label class="cx-acces-choix actif"><input type="radio" name="cxhrAcces" value="hotspot" checked data-lk-change="${_lkN}Lk.choixActif(this, '.cx-acces', '.cx-acces-choix')">
          <span><strong>${lk('wifi')} ${_cxT(`Il diffuse son propre Wi-Fi (hotspot)`, `It broadcasts its own Wi-Fi (hotspot)`)}</strong><span class="cx-aide">${_cxT(`Au double-clic sur le collecteur, le PC s'y connecte, relève, puis revient sur son réseau.`, `The PC connects to it by itself at the chosen times, then goes back to its network.`)}</span></span></label>
-       <label class="cx-acces-choix"><input type="radio" name="cxhrAcces" value="direct" onchange="this.closest('.cx-acces').querySelectorAll('.cx-acces-choix').forEach(l=>l.classList.toggle('actif',l.contains(this)))">
+       <label class="cx-acces-choix"><input type="radio" name="cxhrAcces" value="direct" data-lk-change="${_lkN}Lk.choixActif(this, '.cx-acces', '.cx-acces-choix')">
          <span><strong>${lk('link')} ${_cxT(`On branche un PC dessus, par câble (RJ45)`, `A PC is plugged into it by cable (RJ45)`)}</strong><span class="cx-aide">${_cxT(`Hors réseau : le collecteur relève quand l'appareil répond, garde les valeurs et les envoie quand le PC retrouve le réseau.`, `Off the network: the collector reads when the device answers, keeps the values and sends them when the PC is back on the network.`)}</span></span></label>
      </div>
      <div class="cx-form-section">${_cxT(`2. Comment communique-t-il ? (sa notice l'indique)`, `2. How does it communicate? (its manual says)`)}</div>
@@ -4685,7 +4685,7 @@ async function _cxServeurCharger() {
 
 function _cxServeurChoix(nom, valeur, courant, titre, aide, fn) {
   return `<label class="cx-srv-choix${valeur === courant ? ' actif' : ''}"><input type="radio" name="${nom}" value="${valeur}" ${valeur === courant ? 'checked' : ''}
-      onchange="${fn}('${valeur}')"><span><strong>${titre}</strong><br><span class="cx-aide">${aide}</span></span></label>`;
+      data-lk-change="${_lkN}${fn}(${jsArg(valeur)})"><span><strong>${titre}</strong><br><span class="cx-aide">${aide}</span></span></label>`;
 }
 
 function _cxServeurPeindre() {
@@ -4714,11 +4714,11 @@ function _cxServeurPeindre() {
     ${e.role === 'supervision' && e.mode === 'pont' ? `<p class="cx-aide">${T(`Le relais du pont se lance tout seul avec la collecte (chaque minute). Pour un service permanent : <code>php api/outils/supervision-pont.php --permanent</code>.`, `The bridge relay starts with the collection.`)}</p>` : ''}
     <div id="cxSrvRes"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      ${e.role === 'principal' ? `<button class="btn btn-primary btn-sm" onclick="_cxServeurAction('tester')">${lk('activity')} ${T(`Tester le lien`, `Test the link`)}</button>
-        <button class="btn btn-ghost btn-sm" onclick="_cxServeurAction('synchroniser')">${lk('refresh-cw')} ${T(`Synchroniser maintenant`, `Sync now`)}</button>` : `<button class="btn btn-ghost btn-sm" onclick="_cxServeurAction('tester')">${lk('activity')} ${T(`État du lien`, `Link status`)}</button>`}
-      <button class="btn btn-ghost btn-sm" onclick="_cxServeurAdresse()">${lk('pencil')} ${T(`Changer l'adresse`, `Change address`)}</button>
+      ${e.role === 'principal' ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxServeurAction('tester')">${lk('activity')} ${T(`Tester le lien`, `Test the link`)}</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxServeurAction('synchroniser')">${lk('refresh-cw')} ${T(`Synchroniser maintenant`, `Sync now`)}</button>` : `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxServeurAction('tester')">${lk('activity')} ${T(`État du lien`, `Link status`)}</button>`}
+      <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxServeurAdresse()">${lk('pencil')} ${T(`Changer l'adresse`, `Change address`)}</button>
       <span style="flex:1"></span>
-      <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="_cxServeurDelier()">${lk('unlink')} ${T(`Délier`, `Unlink`)}</button>
+      <button class="btn btn-ghost btn-sm" style="color:var(--red)" data-lk-click="${_lkN}_cxServeurDelier()">${lk('unlink')} ${T(`Délier`, `Unlink`)}</button>
     </div>` + _cxIdentiteBloc();
     z.innerHTML = h;
     return;
@@ -4738,8 +4738,8 @@ function _cxServeurPeindre() {
     <p class="cx-aide" style="margin:6px 0 0">${T(`Les équipements qui appellent eux-mêmes (bornes OCPP, passerelles LoRaWAN en UDP, capteurs MQTT) s'adressent directement au serveur de supervision : ni pont ni port pour eux côté principal.`, `Devices that call in (OCPP, LoRaWAN, MQTT) talk directly to the supervision server.`)}</p>
     <h4 style="margin:14px 0 6px">3. ${T(`Appairer les deux serveurs`, `Pair both servers`)}</h4>
     <div class="cx-onglets" role="tablist" style="margin-bottom:10px">
-      <button type="button" class="cx-onglet${CxServeur.vue === 'creer' ? ' actif' : ''}" onclick="CxServeur.vue='creer';_cxServeurPeindre()">${T(`Créer un code ici`, `Create a code here`)}</button>
-      <button type="button" class="cx-onglet${CxServeur.vue === 'coller' ? ' actif' : ''}" onclick="CxServeur.vue='coller';_cxServeurPeindre()">${T(`J'ai le code de l'autre serveur`, `I have the other server's code`)}</button>
+      <button type="button" class="cx-onglet${CxServeur.vue === 'creer' ? ' actif' : ''}" data-lk-click="${_lkN}CxServeur.vue='creer';_cxServeurPeindre()">${T(`Créer un code ici`, `Create a code here`)}</button>
+      <button type="button" class="cx-onglet${CxServeur.vue === 'coller' ? ' actif' : ''}" data-lk-click="${_lkN}CxServeur.vue='coller';_cxServeurPeindre()">${T(`J'ai le code de l'autre serveur`, `I have the other server's code`)}</button>
     </div>`;
   const champUrl = (id, lib, val, aide) => `<div class="form-group"><label class="form-label">${lib}</label>
       <input class="form-control" id="${id}" value="${escHtml(val || '')}" placeholder="https://serveur:port"><div class="cx-aide">${aide}</div></div>`;
@@ -4751,18 +4751,18 @@ function _cxServeurPeindre() {
                   r === 'principal' && m === 'direct' ? T(`En port ouvert, c'est le principal qui appelle : cette adresse ne sert qu'à l'appairage.`, `Used for pairing only.`)
                                                       : T(`L'autre serveur l'utilisera pour joindre celui-ci.`, `The other server will use it to reach this one.`))
       + champLocale
-      + `<button class="btn btn-primary btn-sm" onclick="_cxServeurCreerCode()">${lk('key')} ${T(`Créer le code d'appairage`, `Create pairing code`)}</button>`
+      + `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxServeurCreerCode()">${lk('key')} ${T(`Créer le code d'appairage`, `Create pairing code`)}</button>`
       + (CxServeur.code ? `<div class="cx-srv-code"><div class="cx-aide">${T(`À coller sur l'autre serveur (Connexions → Serveur de supervision, ou <code>php api/outils/supervision.php appairer &lt;code&gt;</code>). Valable jusqu'à`, `Paste on the other server. Valid until`)} ${escHtml(CxServeur.code.expire)}, ${T(`une seule fois`, `single use`)}.</div>
-          <textarea class="form-control" rows="3" readonly onclick="this.select()" style="font-family:monospace;font-size:12px">${escHtml(CxServeur.code.code)}</textarea>
-          <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(${jsArg(CxServeur.code.code)}).then(()=>toast('Code copié','success'))">${lk('copy')} ${T(`Copier`, `Copy`)}</button>
-          <button class="btn btn-ghost btn-sm" onclick="_cxServeurCharger()">${lk('refresh-cw')} ${T(`L'autre serveur l'a utilisé`, `The other server used it`)}</button></div>` : '');
+          <textarea class="form-control" rows="3" readonly data-lk-click="${_lkN}Lk.selectionner(this)" style="font-family:monospace;font-size:12px">${escHtml(CxServeur.code.code)}</textarea>
+          <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}Lk.copier(${jsArg(CxServeur.code.code)}, 'Code copié')">${lk('copy')} ${T(`Copier`, `Copy`)}</button>
+          <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxServeurCharger()">${lk('refresh-cw')} ${T(`L'autre serveur l'a utilisé`, `The other server used it`)}</button></div>` : '');
   } else {
     h += `<div class="form-group"><label class="form-label">${T(`Code de l'autre serveur (LKS1.…)`, `Other server's code (LKS1.…)`)}</label>
         <textarea class="form-control" id="cxSrvCode" rows="3" style="font-family:monospace;font-size:12px" placeholder="LKS1.…"></textarea></div>`
       + champUrl('cxSrvUrl', T(`Adresse de CE serveur, vue par l'autre (si c'est lui qui appelle)`, `Address of THIS server (if the other calls it)`), r === 'supervision' && m === 'direct' ? e.url_suggeree : '',
                  T(`Utile au serveur de supervision en port ouvert : le principal l'appellera à cette adresse. Laissez vide sinon.`, `Leave empty otherwise.`))
       + champLocale
-      + `<button class="btn btn-primary btn-sm" onclick="_cxServeurUtiliserCode()">${lk('link')} ${T(`Appairer`, `Pair`)}</button>`;
+      + `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxServeurUtiliserCode()">${lk('link')} ${T(`Appairer`, `Pair`)}</button>`;
   }
   h += `<div id="cxSrvRes" style="margin-top:10px"></div>` + _cxIdentiteBloc();
   z.innerHTML = h;
@@ -4787,7 +4787,7 @@ function _cxIdentiteBloc() {
     <label class="form-label" for="cxIdDuree">${T(`Confirmation valable pendant`, `Confirmation valid for`)}</label>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <select id="cxIdDuree" class="form-control" style="width:auto">${opts}</select>
-      <button class="btn btn-ghost btn-sm" onclick="_cxIdentiteRegler()">${lk('check')} ${T(`Enregistrer`, `Save`)}</button>
+      <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxIdentiteRegler()">${lk('check')} ${T(`Enregistrer`, `Save`)}</button>
       <span class="cx-aide" id="cxIdDureeRes">${d.restant > 0 ? T(`Votre confirmation vaut encore ${Math.ceil(d.restant / 60)} min.`, `Your confirmation is valid for ${Math.ceil(d.restant / 60)} more min.`) : ''}</span>
     </div>
   </div>`;
@@ -4866,4 +4866,15 @@ async function _cxServeurDelier() {
     toast(_cxT(`Lien délié`, `Unlinked`), 'success');
     _cxServeurPeindre();
   } catch (err) { _cxServeurRes(escHtml(err.message), false); }
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _cxRecharger() { navigate(App.currentPage); }
+function _cxCleGroupeVisible(acces) {
+  const e = document.getElementById('cxcCleGroupe');
+  if (e) e.hidden = acces === 'ouvert';
+}
+function _cxFormConnexionHorsReseau(protocole) {
+  const choix = document.querySelector('input[name=cxhrAcces]:checked');
+  return _cxFormConnexion(0, protocole, { acces: (choix && choix.value) || 'hotspot' });
 }

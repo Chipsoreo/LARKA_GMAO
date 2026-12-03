@@ -17,6 +17,7 @@
  */
 
 require_once __DIR__ . '/Chemins.php';
+require_once __DIR__ . '/DialecteMysql.php';   // schéma : tournures MariaDB refusées par MySQL
 
 class TenantResolver {
 
@@ -164,13 +165,13 @@ class TenantResolver {
         $isMy = ($realDriver === 'mysql');
         $AI = $isPg ? 'SERIAL PRIMARY KEY' : ($isMy ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT');
 
-        self::$pdo->exec("CREATE TABLE IF NOT EXISTS sa_config (
+        self::$pdo->exec(DialecteMysql::traduire(self::$pdo, "CREATE TABLE IF NOT EXISTS sa_config (
             id $AI,
             cle TEXT NOT NULL UNIQUE,
             valeur TEXT DEFAULT ''
-        )");
+        )"));
 
-        self::$pdo->exec("CREATE TABLE IF NOT EXISTS sa_tenants (
+        self::$pdo->exec(DialecteMysql::traduire(self::$pdo, "CREATE TABLE IF NOT EXISTS sa_tenants (
             id $AI,
             cle TEXT NOT NULL UNIQUE,
             nom TEXT NOT NULL,
@@ -190,7 +191,7 @@ class TenantResolver {
             sauvegarde TEXT DEFAULT '{}',
             date_creation TEXT,
             date_modification TEXT
-        )");
+        )"));
 
         // Migration: ajouter la colonne "sauvegarde" pour les bases créées avant
         // l'introduction de la config de sauvegarde par tenant.
@@ -228,12 +229,12 @@ class TenantResolver {
             }
         } catch (\Throwable $e) { /* colonne déjà présente ou erreur non bloquante */ }
 
-        self::$pdo->exec("CREATE TABLE IF NOT EXISTS sa_comptes_locaux (
+        self::$pdo->exec(DialecteMysql::traduire(self::$pdo, "CREATE TABLE IF NOT EXISTS sa_comptes_locaux (
             id $AI,
             login TEXT NOT NULL UNIQUE,
             tenant_cle TEXT NOT NULL,
             date_creation TEXT
-        )");
+        )"));
     }
 
     // ── Mots de passe des bases de tenants : chiffrés au repos ──────────────

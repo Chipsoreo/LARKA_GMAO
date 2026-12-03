@@ -111,16 +111,26 @@ final class ConnectDetection
      *
      * @return array{0: list<string>, 1: list<string>} [adresses, erreurs]
      */
-    public static function cibles(string $plage, int $max = self::MAX_ADRESSES): array
+    public static function cibles(string $plage, int $max = self::MAX_ADRESSES, ?string $org = null): array
     {
-        $ips = []; $erreurs = [];
+        require_once __DIR__ . '/Reseau.php';
+        $org ??= class_exists('Connect') ? Connect::organisationCourante() : 'default';
+        $ips = []; $erreurs = []; $refusees = 0; $premierRefus = null;
         $morceaux = preg_split('/[\s,;]+/', trim($plage), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         if (!$morceaux) return [[], ['Indiquez les adresses à parcourir, par exemple 192.168.20.0/24.']];
         // true : ajoutée ; false : cette saisie est refusée (on passe à la suivante) ; null : trop d'adresses, on s'arrête.
-        $ajouter = function (string $ip, string $saisie) use (&$ips, &$erreurs, $max): ?bool {
+        $ajouter = function (string $ip, string $saisie) use (&$ips, &$erreurs, $max, $org, &$refusees, &$premierRefus): ?bool {
             if (!self::interne($ip)) {
                 $erreurs[] = "« $saisie » : $ip n'est pas une adresse du réseau interne (Larka ne parcourt pas Internet).";
                 return false;
+            }
+            // ⚠️ SÉCURITÉ : une détection est un balayage du réseau VU DU SERVEUR. Elle ne
+            // vise que le réseau interne (api/connect/Reseau.php) : jamais le lien local
+            // (métadonnées), ni la boucle locale sans connect.autoriser_boucle_locale.
+            if (($refus = ConnectReseau::refusDetection($ip, $org)) !== null) {
+                $refusees++;
+                $premierRefus ??= "« $saisie » : $refus.";
+                return true;   // adresse écartée, la saisie continue (une plage peut être en partie permise)
             }
             $ips[$ip] = true;
             if (count($ips) > $max) { $erreurs[] = "Plus de $max adresses : réduisez la plage (un /22 au plus)."; return null; }
@@ -163,12 +173,15 @@ final class ConnectDetection
             }
             $erreurs[] = "« $m » : ni une adresse, ni une plage, ni un nom.";
         }
+        if ($refusees > 0 && !$ips) $erreurs[] = $premierRefus . ($refusees > 1 ? " ($refusees adresses écartées)" : '');
         return [array_keys($ips), $erreurs];
     }
 
     /** Sous-réseaux du serveur (un /24 autour de chaque adresse), proposés dans l'écran. */
-    public static function suggestions(): array
+    public static function suggestions(?string $org = null): array
     {
+        require_once __DIR__ . '/Reseau.php';
+        $org ??= class_exists('Connect') ? Connect::organisationCourante() : 'default';
         $out = [];
         $ajouter = function (string $ip, string $masque = '255.255.255.0', string $iface = '') use (&$out) {
             if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || str_starts_with($ip, '127.') || !self::interne($ip)) return;
@@ -188,7 +201,9 @@ final class ConnectDetection
         // Adresse de sortie par défaut (UDP « connecté » : rien n'est envoyé).
         $s = @stream_socket_client('udp://192.0.2.1:9', $e, $es, 1);
         if ($s) { $ajouter(preg_replace('/:\d+$/', '', (string)@stream_socket_get_name($s, false))); fclose($s); }
-        return array_values($out);
+        // Les réseaux du serveur ne sont proposés que s'ils sont ouverts à l'organisation :
+        // en multi-organisation, ils décrivent l'hébergement, pas le bâtiment du client.
+        return array_values(array_filter($out, fn($x) => ConnectReseau::refusDetection((string)$x['adresse'], $org) === null));
     }
 
     // ══ Détection ══════════════════════════════════════════════════════════
@@ -535,6 +550,11 @@ final class ConnectDetection
         foreach ($ips as $ip) {
             if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || str_starts_with($ip, '127.')) continue;
             $diffusions[long2ip(ip2long($ip) | 0xFF)] = true;               // x.y.z.255
+        }
+        // Diffusion seulement vers un /24 entièrement ouvert à l'organisation (sinon : Who-Is adressés).
+        $org = class_exists('Connect') ? Connect::organisationCourante() : 'default';
+        foreach (array_keys($diffusions) as $d) {
+            if (ConnectReseau::refusDetection($d, $org) !== null || ConnectReseau::refusDetection(long2ip(ip2long($d) & ~0xFF) , $org) !== null) unset($diffusions[$d]);
         }
         $quiEst = ConnectPiloteBacnet::trameWhoIs(false);
         $quiEstDiffuse = ConnectPiloteBacnet::trameWhoIs(true);

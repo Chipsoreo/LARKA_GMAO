@@ -28,6 +28,9 @@ function isMobileRequest(): bool {
 function popupHtml(string $jsPayloadJson): string {
     // On encode le JSON pour l'insérer en valeur JS littérale
     $safePayload = $jsPayloadJson; // déjà du JSON valide
+    // CSP stricte à nonce : seul le script de cette page s'exécute (api/Csp.php).
+    LarkaCsp::poserPagePhp();
+    $nonce = LarkaCsp::nonce();
     return '<!DOCTYPE html>
 <html lang="fr"><head>
 <meta charset="UTF-8">
@@ -65,7 +68,7 @@ function popupHtml(string $jsPayloadJson): string {
   <div class="status-sub" id="sub">V&eacute;rification de votre compte Google</div>
   <div class="progress-bar"><div class="progress-fill"></div></div>
 </div>
-<script>
+<script nonce="' . $nonce . '">
 (function(){
   var payload = ' . $safePayload . ';
   var attempts = 0;

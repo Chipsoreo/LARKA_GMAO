@@ -36,6 +36,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/Reseau.php';
+
 interface ConnectPilote
 {
     /** Ce que le pilote attend : champs de connexion, adresse d'un point, capacités. */
@@ -155,10 +157,21 @@ abstract class ConnectPiloteBase implements ConnectPilote
         if (!self::hoteValide($hote)) {
             return [null, self::etape('reseau', false, "Adresse invalide : « $hote ».")];
         }
+        // ⚠️ SÉCURITÉ (SSRF) : la destination passe par la politique réseau de
+        // l'organisation (api/connect/Reseau.php) — après résolution DNS — et la
+        // connexion vise l'adresse vérifiée, pas le nom (pas de rebinding DNS).
+        [$ip, $refus] = $this->destinationAutorisee($hote, $port);
+        if ($refus !== null) {
+            return [null, self::etape('reseau', false, 'Destination refusée : ' . $refus . '.')];
+        }
+        if (!filter_var(trim($hote, '[]'), FILTER_VALIDATE_IP) && in_array($schema, ['tls', 'ssl'], true)) {
+            // Certificat vérifié contre le NOM saisi, connexion vers l'adresse vérifiée.
+            $ssl += ['peer_name' => $hote, 'SNI_enabled' => true];
+        }
         $t0 = microtime(true);
         $ctx = stream_context_create($ssl ? ['ssl' => $ssl] : []);
         $errno = 0; $errstr = '';
-        $cible = $schema . '://' . (str_contains($hote, ':') && !str_starts_with($hote, '[') ? "[$hote]" : $hote) . ':' . $port;
+        $cible = $schema . '://' . (str_contains($ip, ':') ? "[$ip]" : $ip) . ':' . $port;
         $flux = @stream_socket_client($cible, $errno, $errstr, $this->delaiConnexion, STREAM_CLIENT_CONNECT, $ctx);
         $ms = self::ms($t0);
         if ($flux) {
@@ -166,6 +179,23 @@ abstract class ConnectPiloteBase implements ConnectPilote
             return [$flux, self::etape('reseau', true, "$hote:$port joignable.", $ms)];
         }
         return [null, self::diagnosticEchec($hote, $port, 'TCP', $errno, $errstr, $ms)];
+    }
+
+    /** Organisation de la connexion : celle de sa base (collecte) ou de la session (écran). */
+    protected function organisationConnexion(): string
+    {
+        $o = (string)($this->c['_tenant'] ?? '');
+        if ($o !== '') return $o;
+        return class_exists('Connect') ? Connect::organisationCourante() : 'default';
+    }
+
+    /**
+     * Destination permise par la politique réseau de l'organisation ?
+     * @return array{0: ?string, 1: ?string} [adresse IP à utiliser, raison du refus]
+     */
+    protected function destinationAutorisee(string $hote, int $port): array
+    {
+        return ConnectReseau::verifierHote($hote, $port, $this->organisationConnexion());
     }
 
     /** Étape « réseau » en échec, avec la demande à transmettre à l'IT quand c'est utile. */

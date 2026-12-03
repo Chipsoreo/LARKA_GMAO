@@ -28,6 +28,9 @@ function isMobileRequest(): bool {
 /* ── Helper : page popup avec payload JS injecté ─────────────────────────── */
 function popupHtml(string $jsPayloadJson): string {
     $safePayload = $jsPayloadJson;
+    // CSP stricte à nonce : seul le script de cette page s'exécute (api/Csp.php).
+    LarkaCsp::poserPagePhp();
+    $nonce = LarkaCsp::nonce();
     return '<!DOCTYPE html>
 <html lang="fr"><head>
 <meta charset="UTF-8">
@@ -72,7 +75,7 @@ function popupHtml(string $jsPayloadJson): string {
   <div class="status-sub" id="sub">V&eacute;rification de votre compte Microsoft</div>
   <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
 </div>
-<script>
+<script nonce="' . $nonce . '">
 (function(){
   var payload = ' . $safePayload . ';
   var attempts=0, maxAttempts=30;

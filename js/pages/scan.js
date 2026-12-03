@@ -58,8 +58,8 @@ async function renderScan() {
       <div style="width:100%;max-width:360px;">
         <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:6px;">Ou saisir le numéro manuellement</div>
         <div style="display:flex;gap:8px;">
-          <input id="scanManualInput" class="form-control" placeholder="Ex: BIE-0042 ou type-4578-AZE" style="flex:1;" onkeydown="if(event.key==='Enter') scanManual()">
-          <button class="btn btn-primary" onclick="scanManual()">Rechercher</button>
+          <input id="scanManualInput" class="form-control" placeholder="Ex: BIE-0042 ou type-4578-AZE" style="flex:1;" data-lk-keydown="${_lkN}if(event.key==='Enter') scanManual()">
+          <button class="btn btn-primary" data-lk-click="${_lkN}scanManual()">Rechercher</button>
         </div>
       </div>
       <div id="scanResult" style="width:100%;max-width:360px;"></div>
@@ -211,9 +211,9 @@ function afficherResultatBien(code, b) {
       </div>
       ${ficheInfoHtml([['N° Bien',b.Numero],['Famille',b.Famille],['Sous-famille',b.SousFamille],['Statut',b.Statut],['État',b.Etat],['Bâtiment',b.Batiment],['Affecté à',b.NomPrenom],['N° Série',b.NumeroSerie]])}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;">
-        <button class="btn btn-primary" onclick="navigate('biens')">${lk('clipboard-list')} Voir tous les biens</button>
-        ${canEdit() ? `<button class="btn btn-secondary" onclick="stopScan();editBien(${b.Id})">${lk('pencil')} Modifier</button>` : ''}
-        <button class="btn btn-secondary" onclick="relancerScan()">${lk('camera')} Scanner un autre</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}navigate('biens')">${lk('clipboard-list')} Voir tous les biens</button>
+        ${canEdit() ? `<button class="btn btn-secondary" data-lk-click="${_lkN}stopScan();editBien(${b.Id})">${lk('pencil')} Modifier</button>` : ''}
+        <button class="btn btn-secondary" data-lk-click="${_lkN}relancerScan()">${lk('camera')} Scanner un autre</button>
       </div>
     </div>`;
 }
@@ -230,9 +230,9 @@ function afficherResultatEquip(code, e) {
       </div>
       ${ficheInfoHtml([['N° Équip.',e.Numero],['Famille',e.Famille],['Sous-famille',e.SousFamille],['Statut',e.Statut],['État',e.Etat],['Bâtiment',e.Batiment],['Affecté à',e.NomPrenom],['N° Série',e.NumeroSerie]])}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;">
-        <button class="btn btn-primary" onclick="navigate('equipements')">${lk('clipboard-list')} Voir tous les équipements</button>
-        ${canEdit() ? `<button class="btn btn-secondary" onclick="stopScan();editEquip(${e.Id})">${lk('pencil')} Modifier</button>` : ''}
-        <button class="btn btn-secondary" onclick="relancerScan()">${lk('camera')} Scanner un autre</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}navigate('equipements')">${lk('clipboard-list')} Voir tous les équipements</button>
+        ${canEdit() ? `<button class="btn btn-secondary" data-lk-click="${_lkN}stopScan();editEquip(${e.Id})">${lk('pencil')} Modifier</button>` : ''}
+        <button class="btn btn-secondary" data-lk-click="${_lkN}relancerScan()">${lk('camera')} Scanner un autre</button>
       </div>
     </div>`;
 }
@@ -250,11 +250,11 @@ function afficherCodeInconnu(code) {
       ${canEdit() ? `
       <p style="font-size:0.9rem;margin:0 0 12px;">Voulez-vous créer une nouvelle fiche ?</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <button class="btn btn-primary" onclick="creerBienAvecCode(${jsArg(code)})">${lk('building-complex')} Créer un bien</button>
-        <button class="btn btn-secondary" onclick="creerEquipAvecCode(${jsArg(code)})">${lk('settings')} Créer un équipement</button>
-        <button class="btn btn-secondary" onclick="relancerScan()">${lk('camera')} Scanner un autre</button>
+        <button class="btn btn-primary" data-lk-click="${_lkN}creerBienAvecCode(${jsArg(code)})">${lk('building-complex')} Créer un bien</button>
+        <button class="btn btn-secondary" data-lk-click="${_lkN}creerEquipAvecCode(${jsArg(code)})">${lk('settings')} Créer un équipement</button>
+        <button class="btn btn-secondary" data-lk-click="${_lkN}relancerScan()">${lk('camera')} Scanner un autre</button>
       </div>` : `
-      <button class="btn btn-secondary" onclick="relancerScan()">${lk('camera')} Scanner un autre</button>`}
+      <button class="btn btn-secondary" data-lk-click="${_lkN}relancerScan()">${lk('camera')} Scanner un autre</button>`}
     </div>`;
 }
 

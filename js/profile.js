@@ -147,7 +147,7 @@ function openMyProfile() {
       </div>
       <div style="grid-column:span 2;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <span style="flex:1;min-width:220px;font-size:13px;color:#555">Relier l'app mobile Larka à votre compte (QR code), voir et délier vos appareils.</span>
-        <button type="button" class="btn btn-ghost" id="btnMesAppareils" onclick="ouvrirMesAppareils()">${lk('smartphone')} Mes appareils mobiles</button>
+        <button type="button" class="btn btn-ghost" id="btnMesAppareils" data-lk-click="${_lkN}ouvrirMesAppareils()">${lk('smartphone')} Mes appareils mobiles</button>
       </div>` : ''}
 
     </div>

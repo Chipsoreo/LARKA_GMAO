@@ -368,8 +368,11 @@ if ($action === 'push_diagnose' && $method === 'GET') {
 
     // Ajouter des infos supplémentaires
     $diag['info']['subscriptions_count'] = count($db->getAllPushSubscriptions());
-    $diag['info']['php_version'] = PHP_VERSION;
-    $diag['info']['openssl_version'] = OPENSSL_VERSION_TEXT ?? 'unknown';
+    // Versions logicielles du serveur : pour son exploitant seulement.
+    if (est_exploitant_serveur($user)) {
+        $diag['info']['php_version'] = PHP_VERSION;
+        $diag['info']['openssl_version'] = OPENSSL_VERSION_TEXT ?? 'unknown';
+    }
 
     json_ok($diag);
 }

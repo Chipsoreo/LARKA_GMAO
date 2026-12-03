@@ -256,9 +256,14 @@ function _carboneMapping(): array {
 function _carboneHttpGet(string $url, string $cle, int $timeout = 6): array {
     $headers = ['Accept: application/json'];
     if ($cle !== '') $headers[] = 'Authorization: Bearer ' . $cle;
+    // ⚠️ SÉCURITÉ (SSRF) : service public attendu ; adresse vérifiée et épinglée.
+    require_once __DIR__ . '/../Sortie.php';
+    [$cible, $refus] = LarkaSortie::url($url, false);
+    if ($refus !== null) return ['ok' => false, 'data' => [], 'message' => 'Adresse refusée : ' . $refus, 'http' => 0];
 
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
+        LarkaSortie::epingler($ch, $cible);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $headers,
@@ -275,7 +280,7 @@ function _carboneHttpGet(string $url, string $cle, int $timeout = 6): array {
     } else {
         $ctx = stream_context_create(['http' => [
             'method' => 'GET', 'header' => implode("\r\n", $headers),
-            'timeout' => $timeout, 'ignore_errors' => true,
+            'timeout' => $timeout, 'ignore_errors' => true, 'follow_location' => 0,
         ]]);
         $body = @file_get_contents($url, false, $ctx);
         $http = 0;
@@ -611,11 +616,8 @@ if ($action === 'facteurs_carbone_saisie' && $method === 'POST') {
 //  POST facteurs_carbone_test — bouton « Tester » de la configuration serveur
 // ═══════════════════════════════════════════════════════════════════════════════
 if ($action === 'facteurs_carbone_test' && $method === 'POST') {
-    $isSuperAdmin = !empty($_SESSION['superadmin']['authenticated']);
-    if (!$isSuperAdmin) {
-        $user = require_auth();
-        require_role($user, ['Admin', 'Gestionnaire']);
-    }
+    // Clé et cache communs au serveur : exploitant seulement.
+    exiger_exploitant_serveur();
 
     // Une clé saisie mais pas encore enregistrée peut être testée telle quelle.
     $body = get_body();
@@ -639,11 +641,8 @@ if ($action === 'facteurs_carbone_test' && $method === 'POST') {
 //  DELETE facteurs_carbone_cache — purge du cache disque
 // ═══════════════════════════════════════════════════════════════════════════════
 if ($action === 'facteurs_carbone_cache' && $method === 'DELETE') {
-    $isSuperAdmin = !empty($_SESSION['superadmin']['authenticated']);
-    if (!$isSuperAdmin) {
-        $user = require_auth();
-        require_role($user, ['Admin', 'Gestionnaire']);
-    }
+    // Clé et cache communs au serveur : exploitant seulement.
+    exiger_exploitant_serveur();
     $f = _carboneCacheFile();
     if (is_file($f)) @unlink($f);
     json_ok('OK');

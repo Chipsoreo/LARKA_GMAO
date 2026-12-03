@@ -43,6 +43,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/DialecteMysql.php';
+
 /**
  * Connexion PDO qui note les écritures pour la synchronisation.
  *
@@ -67,6 +69,7 @@ final class SynchroPdo extends PDO
     public function prepare($query, $options = [])
     {
         if ($this->notes) Synchro::vider($this);
+        Synchro::avantEcriture($this, (string)$query);
         return parent::prepare($query, $options);
     }
 
@@ -80,7 +83,13 @@ final class SynchroPdo extends PDO
     #[\ReturnTypeWillChange]
     public function exec($sql)
     {
-        if ($this->notes) Synchro::vider($this);
+        // SAVEPOINT / RELEASE / ROLLBACK TO encadrent une insertion (PostgreSQL,
+        // Database::executeInterne) : écrire les notes à ce moment-là déplaçait
+        // lastval() vers SynchroJournal, et l'identifiant rendu par add*() était
+        // celui de la note (facture « introuvable » dès qu'un appareil est relié).
+        if ($this->notes && !preg_match('/^\s*(SAVEPOINT|RELEASE|ROLLBACK\s+TO)\b/i', (string)$sql)) Synchro::vider($this);
+        $sql = DialecteMysql::traduire($this, (string)$sql);   // schéma : tournures MariaDB refusées par MySQL
+        Synchro::avantEcriture($this, (string)$sql);
         $n = parent::exec($sql);
         if ($n !== false) Synchro::noter($this, (string)$sql, []);
         return $n;
@@ -262,6 +271,19 @@ final class Synchro
         return self::$actif[$k];
     }
     public static function oublierEtat(PDO $pdo): void { unset(self::$actif[spl_object_id($pdo)]); }
+
+    /**
+     * Avant une insertion : lit l'état « appareil relié » MAINTENANT, pas après.
+     * Sous MySQL / MariaDB, PDO::lastInsertId() vaut 0 dès qu'une autre requête
+     * (même un SELECT) passe après l'INSERT : la première insertion de chaque
+     * connexion rendait l'identifiant 0 (facture importée de Chorus Pro
+     * « introuvable », liaison créée sur une autre facture…).
+     */
+    public static function avantEcriture(PDO $pdo, string $sql): void
+    {
+        if (self::$enCours || array_key_exists(spl_object_id($pdo), self::$actif)) return;
+        if (preg_match('/^\s*(INSERT|REPLACE)\b/i', $sql)) self::actif($pdo);
+    }
 
     /** Note une écriture : table et identifiant de la ligne (null : table entière). Jamais bloquant. */
     public static function noter(PDO $pdo, string $sql, array $params): void
@@ -735,6 +757,10 @@ final class Synchro
             if (!(int)$a['Actif']) return [null, 'Cet appareil a été délié du serveur. Reliez-le de nouveau.'];
             $u = $db->fetchOne('SELECT * FROM Utilisateurs WHERE Id = :id', ['id' => (int)$a['UtilisateurId']]);
             $login = (string)($a['Login'] ?? '');
+            // Le compte doit être CELUI qui a relié l'appareil (pas un compte recréé sous le même numéro).
+            if ($u && $login !== '' && strcasecmp((string)($u['Login'] ?? ''), $login) !== 0) {
+                return [null, "Le compte relié à cet appareil a changé sur le serveur. Reliez de nouveau l'appareil."];
+            }
             if (!$u) return [null, "Le compte « $login » relié à cet appareil n'existe plus sur le serveur. Reliez de nouveau l'appareil (QR code : Utilisateurs → Appareils mobiles)."];
             if (isset($u['Actif']) && (int)$u['Actif'] === 0) return [null, "Le compte « $login » relié à cet appareil est désactivé sur le serveur. Un gestionnaire peut le réactiver, ou relier l'appareil à un autre compte."];
             unset($u['MotDePasse']);
@@ -1010,6 +1036,9 @@ final class Synchro
         if ($l === null) return null;
         $t = strtolower($table);
         foreach (self::MASQUEES[$t] ?? [] as $c) if (array_key_exists($c, $l)) $l[$c] = null;
+        // L'empreinte du mot de passe d'AUTRUI ne quitte jamais le serveur, même vers un
+        // gestionnaire (elle se casse hors ligne). La sienne reste livrée (connexion hors ligne).
+        if ($t === 'utilisateurs' && (int)($l['Id'] ?? 0) !== (int)($user['Id'] ?? 0) && array_key_exists('MotDePasse', $l)) $l['MotDePasse'] = '';
         if (self::gerant($user)) return $l;
         foreach (self::MASQUEES_NON_GERANT[$t] ?? [] as $c) if (array_key_exists($c, $l)) $l[$c] = null;
         if ($t === 'utilisateurs' && (int)($l['Id'] ?? 0) !== (int)($user['Id'] ?? 0)) {
@@ -1327,6 +1356,8 @@ final class Synchro
         if ($t === 'utilisateurs') {
             $garde = self::gardeCompte($op, $cle, $apres, $serveur, $user);
             if ($garde !== null) return $garde;
+            $garde = self::gardeComptesMobile($db, $user, $op, $cle, $serveur, $apres);
+            if ($garde !== null) return $garde;
         }
         // Réglages de sécurité : leur écran exige une identité confirmée (routes/gestion.php).
         if ($t === 'configuration') {
@@ -1496,6 +1527,11 @@ final class Synchro
                 $colsServeur = array_values(array_diff($tables[$t]['colonnes'], self::colonnesNonEcrites($t, $user)));
                 $avant = is_array($m['avant'] ?? null) ? array_intersect_key($m['avant'], array_flip($colsServeur)) : null;
                 $apres = is_array($m['apres'] ?? null) ? array_intersect_key($m['apres'], array_flip($colsServeur)) : null;
+                // Empreinte d'autrui masquée à la livraison (filtrer) : la valeur vide renvoyée n'est pas une modification.
+                if (strtolower($t) === 'utilisateurs' && (int)$cle !== (int)($user['Id'] ?? 0)) {
+                    if (is_array($avant) && ($avant['MotDePasse'] ?? null) === '') unset($avant['MotDePasse']);
+                    if (is_array($apres) && ($apres['MotDePasse'] ?? null) === '') unset($apres['MotDePasse']);
+                }
                 $forcer = !empty($m['forcer']);
                 $provisoire = !empty($m['provisoire']);
                 // Ligne du serveur, brute : c'est sur elle que portent les droits.
@@ -1615,6 +1651,50 @@ final class Synchro
                     'raison' => 'Même ' . implode(' et même ', array_map(fn($c) => self::NOMS_CHAMPS[$c] ?? $c, $memes)) . ' qu\'une fiche créée sur le serveur entre-temps (fiche n° ' . $l[$kc] . ')', 'doublon_de' => (string)$l[$kc]];
         }
         return null;
+    }
+
+    /** Colonnes d'identité qu'aucun appareil ne change (registre des comptes, fédération d'identité). */
+    private const COMPTE_IDENTITE = ['Login', 'Provider', 'MicrosoftId'];
+
+    /**
+     * ⚠️ SÉCURITÉ — comptes et mots de passe venus d'un appareil (tous rôles).
+     *
+     * Un gestionnaire passait toutes les règles (« gerant → null ») : son téléphone
+     * recevait l'empreinte du mot de passe de TOUS les comptes (cassable hors ligne),
+     * pouvait écrire DIRECTEMENT l'empreinte d'un autre compte — celui du Super
+     * Administrateur dans l'organisation compris — puis se connecter sous son nom,
+     * créer des comptes hors du registre des identifiants (unicité entre
+     * organisations) et sans la règle des 8 caractères, ou changer son propre rôle.
+     * Désormais, depuis un appareil :
+     *   - aucun compte ne se crée (en ligne seulement : registre, mot de passe de 8 caractères) ;
+     *   - l'identifiant, le fournisseur d'identité et l'identifiant Microsoft ne changent pas ;
+     *   - le mot de passe ne change que pour SON compte, et seulement en empreinte valide ;
+     *   - rôle et activation suivent les règles du web (api/ComptesAcl.php).
+     */
+    private static function gardeComptesMobile(Database $db, array $user, string $op, string $cle, ?array $serveur, ?array $apres): ?string
+    {
+        if ($op === 'D') return null;   // gardeCompte s'en charge
+        if ($serveur === null || $op === 'I') return 'Les comptes se créent sur le serveur, en ligne (Configuration → Comptes).';
+        if ($apres === null) return null;
+        $tn = self::texteNumerique($db);
+        if (self::changees($serveur, $apres, self::COMPTE_IDENTITE, $tn)) {
+            return 'L\'identifiant et le mode de connexion d\'un compte ne se changent pas depuis un appareil.';
+        }
+        $soi = (int)$cle === (int)($user['Id'] ?? 0);
+        if (self::changees($serveur, $apres, ['MotDePasse'], $tn)) {
+            if (!$soi) return 'Le mot de passe d\'un autre compte se réinitialise en ligne, pas depuis un appareil.';
+            $h = (string)($apres['MotDePasse'] ?? '');
+            $info = $h !== '' ? password_get_info($h) : ['algo' => null];
+            if (empty($info['algo']) || strlen($h) < 50) return 'Mot de passe refusé : une empreinte valide est attendue.';
+        }
+        if (!self::gerant($user)) return null;   // les autres règles (son compte seulement) suivent dans refusEcriture
+        $nouveau = [];
+        if (self::changees($serveur, $apres, ['Role'], $tn)) $nouveau['Role'] = (string)($apres['Role'] ?? '');
+        if (self::changees($serveur, $apres, ['Actif'], $tn)) $nouveau['Actif'] = $apres['Actif'];
+        // Même un changement anodin (service, poste) d'un compte Administrateur est réservé aux administrateurs.
+        if (!$nouveau && !self::changees($serveur, $apres, array_keys($apres), $tn)) return null;
+        require_once __DIR__ . '/ComptesAcl.php';
+        return ComptesAcl::refus($user, $serveur, $nouveau);
     }
 
     /** Raison de refus d'une écriture de compte venue d'un appareil, ou null. */

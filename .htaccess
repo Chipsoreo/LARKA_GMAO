@@ -1,0 +1,26 @@
+# Larka — protection des fichiers sensibles sous Apache (3.1.0).
+#
+# Larka est prévu pour nginx (deploy/nginx.conf) ou son routeur PHP (router.php),
+# qui appliquent déjà ces règles. Ce fichier ne sert que si le dossier est servi
+# par Apache : sans lui, config.json, .env, config.key, les bases SQLite et les
+# sauvegardes (data/backups) étaient téléchargeables.
+# Exige AllowOverride All (ou au moins AuthConfig FileInfo Indexes Limit).
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Dossiers jamais servis
+    RewriteRule ^(data|deploy|outils|Documentations|demo|mobile|logs|backups|vendor|node_modules|php|scripts|extensions)(/|$) - [F,L,NC]
+    RewriteRule ^api/connect(/|$) - [F,L,NC]
+    # Fichiers et dossiers cachés (.env, .git, .htaccess…)
+    RewriteRule (^|/)\. - [F,L]
+</IfModule>
+
+<FilesMatch "^(config\.json|config\.example\.json|config\.key|tenants\.json|composer\.(json|lock)|package\.json|README\.md|Larka\.cmd|start\.sh|Makefile|env\.php)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(pem|key|crt|cer|p12|pfx|p8|jks|keystore|kdbx|ppk|gpg|asc|sec|secret|db|sqlite|sqlite3|log|bak|backup|sql|gz|old|orig|dump|ini|conf|zip|tar|tgz|7z|larka|larka_thematique|phar|partiel)$">
+    Require all denied
+</FilesMatch>

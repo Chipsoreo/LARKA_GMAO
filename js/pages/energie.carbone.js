@@ -239,7 +239,7 @@ async function syncCarboneSimplifiee(annee) {
 // ═══════════════════════════════════════════════════════════════════════════════
 async function recalculerCarboneTout(methode) {
   methode = methode || _methodeCarbone;
-  var btns = document.querySelectorAll('[onclick*="recalculerCarboneTout"]');
+  var btns = document.querySelectorAll('[onclick*="recalculerCarboneTout"], [data-lk-click*="recalculerCarboneTout"]');
   btns.forEach(function(b) { b.disabled = true; b.textContent = 'Recalcul...'; });
 
   try {
@@ -303,9 +303,9 @@ async function openFacteursCarbone() {
       html += '<div style="font-size:12px;font-weight:700;color:' + (methode==='simplifiee'?'#7c3aed':'#16a34a') + ';margin-bottom:6px;display:flex;align-items:center;gap:8px">';
       html += (lk('calendar') + ' ') + an;
       if (methode === 'officielle') {
-        html += ' <button class="btn btn-ghost btn-sm" onclick="syncCarboneADEME(' + an + (')" style="font-size:10px;border:1px solid #16a34a;color:#16a34a;padding:2px 8px">' + lk('refresh-cw') + ' Resync</button>');
+        html += (' <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'syncCarboneADEME(') + an + (')" style="font-size:10px;border:1px solid #16a34a;color:#16a34a;padding:2px 8px">' + lk('refresh-cw') + ' Resync</button>');
       } else {
-        html += ' <button class="btn btn-ghost btn-sm" onclick="syncCarboneSimplifiee(' + an + (')" style="font-size:10px;border:1px solid #7c3aed;color:#7c3aed;padding:2px 8px">' + lk('refresh-cw') + ' Resync</button>');
+        html += (' <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'syncCarboneSimplifiee(') + an + (')" style="font-size:10px;border:1px solid #7c3aed;color:#7c3aed;padding:2px 8px">' + lk('refresh-cw') + ' Resync</button>');
       }
       html += '</div>';
       html += '<table style="width:100%;border-collapse:collapse;font-size:12px">';
@@ -320,9 +320,9 @@ async function openFacteursCarbone() {
       for (var fi = 0; fi < parAnnee[an].length; fi++) {
         var fc = parAnnee[an][fi];
         html += '<tr style="border-bottom:1px solid #e2e8f0">';
-        html += '<td style="padding:5px 8px;font-weight:600">' + (typeIcons[fc.Type] || '') + ' ' + (fc.Type || '') + '</td>';
-        html += '<td style="padding:5px 8px;text-align:right;font-weight:700;color:' + (methode==='simplifiee'?'#7c3aed':'#16a34a') + '">' + fc.FacteurCO2 + '</td>';
-        html += '<td style="padding:5px 8px;color:var(--gray-text)">' + (fc.Unite || '—') + '</td>';
+        html += '<td style="padding:5px 8px;font-weight:600">' + (typeIcons[fc.Type] || '') + ' ' + escHtml(fc.Type || '') + '</td>';
+        html += '<td style="padding:5px 8px;text-align:right;font-weight:700;color:' + (methode==='simplifiee'?'#7c3aed':'#16a34a') + '">' + escHtml(fc.FacteurCO2) + '</td>';
+        html += '<td style="padding:5px 8px;color:var(--gray-text)">' + escHtml(fc.Unite || '—') + '</td>';
         html += '<td style="padding:5px 8px;color:var(--gray-text);font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + (fc.NomADEME || fc.Source || '') + '">' + (fc.Source || '—') + '</td>';
         var incertHtml = '—';
         if (fc.Incertitude) {
@@ -330,10 +330,10 @@ async function openFacteursCarbone() {
           var pct = parseFloat(fc.Incertitude);
           var lo = (fVal * (1 - pct/100)).toFixed(4);
           var hi = (fVal * (1 + pct/100)).toFixed(4);
-          incertHtml = '<span title="Incertitude ±' + pct + '% → le facteur réel est entre ' + lo + ' et ' + hi + ' ' + (fc.Unite||'') + '" style="cursor:help">' + pct + '%</span>';
+          incertHtml = '<span title="Incertitude ±' + pct + '% → le facteur réel est entre ' + lo + ' et ' + hi + ' ' + escHtml(fc.Unite||'') + '" style="cursor:help">' + pct + '%</span>';
         }
         html += '<td style="padding:5px 8px;text-align:center;color:var(--gray-text)">' + incertHtml + '</td>';
-        html += '<td style="padding:5px 8px;text-align:center"><button class="icon-btn delete" onclick="deleteFacteurCarbone(' + fc.Id + (')" title="Supprimer" style="font-size:12px">' + lk('trash') + '</button></td>');
+        html += ('<td style="padding:5px 8px;text-align:center"><button class="icon-btn delete" data-lk-click="' + _lkN + 'deleteFacteurCarbone(') + fc.Id + (')" title="Supprimer" style="font-size:12px">' + lk('trash') + '</button></td>');
         html += '</tr>';
       }
       html += '</tbody></table></div>';
@@ -346,11 +346,11 @@ async function openFacteursCarbone() {
 
   // Bandeau méthode active
   html += '<div style="display:flex;gap:8px;align-items:stretch">';
-  html += '<div onclick="setMethodeCarbone(\'officielle\');closeModal();setTimeout(openFacteursCarbone,200)" style="flex:1;cursor:pointer;padding:12px 16px;border-radius:8px;border:2px solid ' + (methodeActive==='officielle'?'#16a34a':'#e2e8f0') + ';background:' + (methodeActive==='officielle'?'#f0fdf4':'#fafafa') + ';transition:all .2s">';
+  html += ('<div data-lk-click="' + _lkN + 'setMethodeCarbone(\'officielle\');closeModal();Lk.apres(200, \'openFacteursCarbone\')" style="flex:1;cursor:pointer;padding:12px 16px;border-radius:8px;border:2px solid ') + (methodeActive==='officielle'?'#16a34a':'#e2e8f0') + ';background:' + (methodeActive==='officielle'?'#f0fdf4':'#fafafa') + ';transition:all .2s">';
   html += '<div style="font-weight:700;font-size:13px;color:' + (methodeActive==='officielle'?'#16a34a':'var(--gray-text)') + '">' + (methodeActive==='officielle'?(lk('circle-check', 'ok') + ' '):'') + '1. Officielle — ADEME</div>';
   html += '<div style="font-size:11px;color:var(--gray-text);margin-top:4px">API Base Carbone. Facteurs ACV précis par identifiant. Conforme bilan GES réglementaire.</div>';
   html += '</div>';
-  html += '<div onclick="setMethodeCarbone(\'simplifiee\');closeModal();setTimeout(openFacteursCarbone,200)" style="flex:1;cursor:pointer;padding:12px 16px;border-radius:8px;border:2px solid ' + (methodeActive==='simplifiee'?'#7c3aed':'#e2e8f0') + ';background:' + (methodeActive==='simplifiee'?'#f5f3ff':'#fafafa') + ';transition:all .2s">';
+  html += ('<div data-lk-click="' + _lkN + 'setMethodeCarbone(\'simplifiee\');closeModal();Lk.apres(200, \'openFacteursCarbone\')" style="flex:1;cursor:pointer;padding:12px 16px;border-radius:8px;border:2px solid ') + (methodeActive==='simplifiee'?'#7c3aed':'#e2e8f0') + ';background:' + (methodeActive==='simplifiee'?'#f5f3ff':'#fafafa') + ';transition:all .2s">';
   html += '<div style="font-weight:700;font-size:13px;color:' + (methodeActive==='simplifiee'?'#7c3aed':'var(--gray-text)') + '">' + (methodeActive==='simplifiee'?(lk('circle-check', 'ok') + ' '):'') + '2. Simplifiée — Impact CO2</div>';
   html += '<div style="font-size:11px;color:var(--gray-text);margin-top:4px">Moyennes nationales (Datagir/ADEME). Estimation rapide, pas d\'API externe requise.</div>';
   html += '</div>';
@@ -373,21 +373,21 @@ async function openFacteursCarbone() {
   if (invalides.length > 0) {
     html += '<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;font-size:12px;color:#991b1b">';
     html += (lk('triangle-exclamation-point', 'warn') + ' ') + invalides.length + ' facteur(s) invalide(s). ';
-    html += ('<button class="btn btn-sm" onclick="purgeFacteursInvalides()" style="background:#dc2626;color:white;border:none;font-size:11px;margin-left:8px">' + lk('trash') + ' Purger</button></div>');
+    html += (('<button class="btn btn-sm" data-lk-click="' + _lkN + 'purgeFacteursInvalides()" style="background:#dc2626;color:white;border:none;font-size:11px;margin-left:8px">') + lk('trash') + ' Purger</button></div>');
   }
 
   // Boutons d'action
   html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">';
   if (methodeActive === 'officielle') {
-    html += '<button class="btn btn-primary btn-sm" onclick="syncCarboneADEME(' + anneeActuelle + (')" id="btnSyncCarbone" style="background:#16a34a;border-color:#16a34a">' + lk('globe') + ' Sync ADEME ') + anneeActuelle + '</button>';
+    html += ('<button class="btn btn-primary btn-sm" data-lk-click="' + _lkN + 'syncCarboneADEME(') + anneeActuelle + (')" id="btnSyncCarbone" style="background:#16a34a;border-color:#16a34a">' + lk('globe') + ' Sync ADEME ') + anneeActuelle + '</button>';
   } else {
-    html += '<button class="btn btn-primary btn-sm" onclick="syncCarboneSimplifiee(' + anneeActuelle + (')" id="btnSyncSimplifie" style="background:#7c3aed;border-color:#7c3aed">' + lk('package') + ' Enregistrer simplifiés ') + anneeActuelle + '</button>';
+    html += ('<button class="btn btn-primary btn-sm" data-lk-click="' + _lkN + 'syncCarboneSimplifiee(') + anneeActuelle + (')" id="btnSyncSimplifie" style="background:#7c3aed;border-color:#7c3aed">' + lk('package') + ' Enregistrer simplifiés ') + anneeActuelle + '</button>';
   }
-  html += '<button class="btn btn-sm" onclick="recalculerCarboneTout(\'' + methodeActive + ('\')" style="background:#0e7490;color:white;border:none">' + lk('refresh-cw') + ' Recalculer CO₂ (') + methodeActive + ')</button>';
-  html += '<button class="btn btn-ghost btn-sm" onclick="addFacteurCarboneManuel()" style="border:1px solid var(--blue);color:var(--blue)">+ Manuellement</button>';
+  html += ('<button class="btn btn-sm" data-lk-click="' + _lkN + 'recalculerCarboneTout(') + jsArg(methodeActive) + (')" style="background:#0e7490;color:white;border:none">' + lk('refresh-cw') + ' Recalculer CO₂ (') + methodeActive + ')</button>';
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'addFacteurCarboneManuel()" style="border:1px solid var(--blue);color:var(--blue)">+ Manuellement</button>');
   html += ('<label class="btn btn-ghost btn-sm" style="border:1px solid var(--blue);color:var(--blue);cursor:pointer;margin:0" title="Reprendre un exercice passé depuis une Base Carbone archivée">' + lk('file-text') + ' Importer un CSV')
-       + '<input type="file" accept=".csv,text/csv" style="display:none" onchange="importerCsvFacteursCarbone(this, \'' + methodeActive + '\')"></label>';
-  html += '<button class="btn btn-sm" onclick="purgerTousFacteurs(\'' + methodeActive + ('\')" style="background:#dc2626;color:white;border:none" title="Supprimer TOUS les facteurs de cette méthode avant de resynchroniser">' + lk('trash') + ' Purger tout</button>');
+       + ('<input type="file" accept=".csv,text/csv" style="display:none" data-lk-change="' + _lkN + 'importerCsvFacteursCarbone(this, ') + jsArg(methodeActive) + ')"></label>';
+  html += ('<button class="btn btn-sm" data-lk-click="' + _lkN + 'purgerTousFacteurs(') + jsArg(methodeActive) + (')" style="background:#dc2626;color:white;border:none" title="Supprimer TOUS les facteurs de cette méthode avant de resynchroniser">' + lk('trash') + ' Purger tout</button>');
   html += '<div style="flex:1"></div>';
   html += '<span style="font-size:11px;color:var(--gray-text)">' + valides.length + ' facteur(s)</span>';
   html += '</div>';

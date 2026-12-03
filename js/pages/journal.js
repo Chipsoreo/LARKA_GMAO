@@ -82,7 +82,7 @@ async function renderJournal() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
           <div>
             <label class="form-label" style="font-size:11px">Niveau minimum</label>
-            <select class="form-control" id="jrNiveau" style="min-width:130px" onchange="_jrAppliquer()">
+            <select class="form-control" id="jrNiveau" style="min-width:130px" data-lk-change="${_lkN}_jrAppliquer()">
               <option value="">Tous</option>
               <option value="info">info et +</option>
               <option value="audit">audit et +</option>
@@ -92,7 +92,7 @@ async function renderJournal() {
           </div>
           <div>
             <label class="form-label" style="font-size:11px">Canal</label>
-            <select class="form-control" id="jrCanal" style="min-width:120px" onchange="_jrAppliquer()">
+            <select class="form-control" id="jrCanal" style="min-width:120px" data-lk-change="${_lkN}_jrAppliquer()">
               <option value="">Tous</option>
               <option value="api">api (requêtes)</option>
               <option value="navigation">navigation (pages)</option>
@@ -110,32 +110,32 @@ async function renderJournal() {
           </div>
           <div>
             <label class="form-label" style="font-size:11px">Domaine de l'erreur</label>
-            <select class="form-control" id="jrDomaine" style="min-width:150px" onchange="_jrAppliquer()"><option value="">Tous</option></select>
+            <select class="form-control" id="jrDomaine" style="min-width:150px" data-lk-change="${_lkN}_jrAppliquer()"><option value="">Tous</option></select>
           </div>
           <div>
             <label class="form-label" style="font-size:11px">Code</label>
-            <input class="form-control" id="jrCode" placeholder="ex. CXR-002" style="width:105px;text-transform:uppercase" onkeydown="if(event.key==='Enter')_jrAppliquer()">
+            <input class="form-control" id="jrCode" placeholder="ex. CXR-002" style="width:105px;text-transform:uppercase" data-lk-keydown="${_lkN}if(event.key==='Enter')_jrAppliquer()">
           </div>
-          <label class="cx-case" style="font-size:12px;align-self:center"><input type="checkbox" id="jrAvecCode" onchange="_jrAppliquer()"> Incidents expliqués seulement</label>
+          <label class="cx-case" style="font-size:12px;align-self:center"><input type="checkbox" id="jrAvecCode" data-lk-change="${_lkN}_jrAppliquer()"> Incidents expliqués seulement</label>
           <div>
             <label class="form-label" style="font-size:11px">Utilisateur</label>
-            <input class="form-control" id="jrLogin" placeholder="login" style="width:130px" onkeydown="if(event.key==='Enter')_jrAppliquer()">
+            <input class="form-control" id="jrLogin" placeholder="login" style="width:130px" data-lk-keydown="${_lkN}if(event.key==='Enter')_jrAppliquer()">
           </div>
           <div style="flex:1;min-width:180px">
             <label class="form-label" style="font-size:11px">Recherche</label>
-            <input class="form-control" id="jrQ" placeholder="message, contexte, valeur modifiée…" onkeydown="if(event.key==='Enter')_jrAppliquer()">
+            <input class="form-control" id="jrQ" placeholder="message, contexte, valeur modifiée…" data-lk-keydown="${_lkN}if(event.key==='Enter')_jrAppliquer()">
           </div>
           <div>
             <label class="form-label" style="font-size:11px">Depuis</label>
-            <input class="form-control" type="date" id="jrDepuis" style="width:150px" onchange="_jrAppliquer()">
+            <input class="form-control" type="date" id="jrDepuis" style="width:150px" data-lk-change="${_lkN}_jrAppliquer()">
           </div>
-          <button class="btn btn-primary btn-sm" onclick="_jrAppliquer()">${lk('search')} Filtrer</button>
-          <button class="btn btn-ghost btn-sm" onclick="_jrReset()">↺</button>
-          <button class="btn btn-ghost btn-sm" onclick="ouvrirCatalogueCodes()" title="Ce que veut dire chaque code, et quoi faire">${lk('book-open')} Codes d'erreur</button>
+          <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_jrAppliquer()">${lk('search')} Filtrer</button>
+          <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_jrReset()">↺</button>
+          <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}ouvrirCatalogueCodes()" title="Ce que veut dire chaque code, et quoi faire">${lk('book-open')} Codes d'erreur</button>
           ${App.currentUser?.Role === 'Admin' ? `
             <a class="btn btn-ghost btn-sm" style="text-decoration:none"
                href="api/index.php?action=journal_export&depuis=${encodeURIComponent(new Date(Date.now()-7*864e5).toISOString().slice(0,10))}">${lk('arrow-down')} CSV</a>
-            <button class="btn btn-ghost btn-sm" onclick="_jrPurger()">${lk('trash')} Purger</button>` : ''}
+            <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_jrPurger()">${lk('trash')} Purger</button>` : ''}
         </div>
       </div>
       <div id="jrListe"></div>
@@ -225,14 +225,14 @@ async function _jrCharger() {
                   ${e.CodeHttp ? `<span style="font-size:10px;color:${e.CodeHttp >= 400 ? 'var(--red)' : 'var(--gray-text)'};margin-left:6px">HTTP ${escHtml(e.CodeHttp)}</span>` : ''}</td>
                 <td style="padding:6px 10px">${escHtml(e.Login || '—')}</td>
                 <td style="padding:6px 10px;text-align:right;font-family:monospace;font-size:11px;color:${(e.DureeMs || 0) > 2000 ? 'var(--orange)' : 'var(--gray-text)'}">${e.DureeMs != null ? e.DureeMs + ' ms' : ''}</td>
-                <td style="padding:6px 10px;text-align:right"><button class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px" onclick="_jrDetail(${e.Id})">Détail</button></td>
+                <td style="padding:6px 10px;text-align:right"><button class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px" data-lk-click="${_lkN}_jrDetail(${e.Id})">Détail</button></td>
               </tr>`).join('')}
           </tbody>
         </table>
       </div>
       <div style="padding:10px 14px;display:flex;gap:8px;justify-content:center;border-top:1px solid var(--gray-border)">
-        <button class="btn btn-ghost btn-sm" ${_jrOffset === 0 ? 'disabled' : ''} onclick="_jrPage(-1)">← Précédent</button>
-        <button class="btn btn-ghost btn-sm" ${_jrOffset + items.length >= r.total ? 'disabled' : ''} onclick="_jrPage(1)">Suivant →</button>
+        <button class="btn btn-ghost btn-sm" ${_jrOffset === 0 ? 'disabled' : ''} data-lk-click="${_lkN}_jrPage(-1)">← Précédent</button>
+        <button class="btn btn-ghost btn-sm" ${_jrOffset + items.length >= r.total ? 'disabled' : ''} data-lk-click="${_lkN}_jrPage(1)">Suivant →</button>
       </div>
     </div>`;
 
@@ -282,7 +282,7 @@ async function _jrDetail(id) {
         <div style="font-size:12.5px;margin-bottom:6px">${_ceTexte(f.description)}</div>
         <div style="font-size:11px;font-weight:700;color:var(--gray-text);text-transform:uppercase;margin:6px 0 2px">Comment y remédier</div>
         <ol class="ce-remedes" style="font-size:12.5px">${(f.remedes || []).map(r => `<li>${_ceTexte(r)}</li>`).join('')}</ol>
-        <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="ouvrirCodeErreur(${jsArg(f.code)}, {message: ${jsArg(e.Message || '')}, reference: ${jsArg(e.RequestId || '')}})">${lk('book-open')} Fiche complète (causes, copie pour le support)</button>
+        <button class="btn btn-ghost btn-sm" style="margin-top:6px" data-lk-click="${_lkN}ouvrirCodeErreur(${jsArg(f.code)}, {message: ${jsArg(e.Message || '')}, reference: ${jsArg(e.RequestId || '')}})">${lk('book-open')} Fiche complète (causes, copie pour le support)</button>
       </div>`;
     }
   }

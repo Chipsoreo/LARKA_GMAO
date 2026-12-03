@@ -53,13 +53,13 @@ function showSuperAdminLogin() {
         <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:rgba(255,255,255,.7)">Login super admin</label>
         <input type="text" id="saLoginInput" placeholder="superadmin" autocomplete="username"
           style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-size:14px;box-sizing:border-box"
-          onkeydown="if(event.key==='Enter')doSuperAdminLogin()">
+          data-lk-keydown="${_lkN}if(event.key==='Enter')doSuperAdminLogin()">
       </div>
       <div style="margin-bottom:14px">
         <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:rgba(255,255,255,.7)">Mot de passe</label>
         <input type="password" id="saPasswordInput" placeholder="••••••••" autocomplete="current-password"
           style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-size:14px;box-sizing:border-box"
-          onkeydown="if(event.key==='Enter')doSuperAdminLogin()">
+          data-lk-keydown="${_lkN}if(event.key==='Enter')doSuperAdminLogin()">
       </div>
 
       <div id="saSetupFields" style="display:none">
@@ -77,7 +77,7 @@ function showSuperAdminLogin() {
 
       <div id="saLoginError" style="display:none;color:#fca5a5;font-size:12px;margin:0 0 12px;text-align:center"></div>
 
-      <button id="saLoginBtn" onclick="doSuperAdminLogin()"
+      <button id="saLoginBtn" data-lk-click="${_lkN}doSuperAdminLogin()"
         style="width:100%;padding:12px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;font-weight:600;font-size:14px;cursor:pointer;margin-bottom:12px">
         Connexion Super Admin
       </button>
@@ -89,7 +89,7 @@ function showSuperAdminLogin() {
           <span style="font-size:11px;color:rgba(255,255,255,.35)">ou</span>
           <div style="flex:1;height:1px;background:rgba(255,255,255,.12)"></div>
         </div>
-        <button onclick="doSuperAdminMicrosoftLogin()"
+        <button data-lk-click="${_lkN}doSuperAdminMicrosoftLogin()"
           style="width:100%;padding:11px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:rgba(255,255,255,.06);color:#fff;font-weight:500;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">
           <svg width="18" height="18" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
           Connexion Microsoft
@@ -368,19 +368,19 @@ function initSuperAdminApp(saUser) {
   const nav = document.getElementById('sidebarNav');
   nav.innerHTML = `
     <div class="nav-section-title" style="color:rgba(245,166,35,.6)">Super Administration</div>
-    <div class="nav-item active" data-page="superadmin" onclick="navigate('superadmin')">
+    <div class="nav-item active" data-page="superadmin" data-lk-click="${_lkN}navigate('superadmin')">
       <span class="icon">${lk('building-complex')}</span><span class="nav-label">Multi-Tenant</span>
     </div>
-    <div class="nav-item" data-page="superadmin_branding" onclick="navigate('superadmin_branding')">
+    <div class="nav-item" data-page="superadmin_branding" data-lk-click="${_lkN}navigate('superadmin_branding')">
       <span class="icon">${lk('palette')}</span><span class="nav-label">Personnalisation</span>
     </div>
-    <div class="nav-item" data-page="superadmin_rgpd" onclick="navigate('superadmin_rgpd')">
+    <div class="nav-item" data-page="superadmin_rgpd" data-lk-click="${_lkN}navigate('superadmin_rgpd')">
       <span class="icon">${lk('shield')}</span><span class="nav-label">Conformité RGPD</span>
     </div>
-    <div class="nav-item" data-page="superadmin_accounts" onclick="saShowAllAccounts()">
+    <div class="nav-item" data-page="superadmin_accounts" data-lk-click="${_lkN}saShowAllAccounts()">
       <span class="icon">${lk('users')}</span><span class="nav-label">Registre comptes</span>
     </div>
-    <div class="nav-item" data-page="superadmin_logs" onclick="saSuperAdminLogs()">
+    <div class="nav-item" data-page="superadmin_logs" data-lk-click="${_lkN}saSuperAdminLogs()">
       <span class="icon">${lk('chart-column')}</span><span class="nav-label">Monitoring</span>
     </div>
     <!-- Le journal d'audit était rangé sous « Administration », à côté de
@@ -388,17 +388,17 @@ function initSuperAdminApp(saUser) {
          trace de ce que TOUT LE MONDE a fait, y compris les administrateurs.
          Le laisser à portée de ceux qu'il surveille lui ôte une part de sa
          raison d'être. Il rejoint la Super Administration. -->
-    <div class="nav-item" data-page="journal" onclick="navigate('journal')">
+    <div class="nav-item" data-page="journal" data-lk-click="${_lkN}navigate('journal')">
       <span class="icon">${lk('scroll-text')}</span><span class="nav-label">Journal d'audit</span>
     </div>
-    <div class="nav-item" data-page="superadmin_serveur" onclick="saShowServerConfig()">
+    <div class="nav-item" data-page="superadmin_serveur" data-lk-click="${_lkN}saShowServerConfig()">
       <span class="icon">${lk('monitor')}</span><span class="nav-label">Config serveur</span>
     </div>
     <div class="nav-section-title" style="margin-top:12px">Actions</div>
-    <div class="nav-item" onclick="saChangePasswordModal()">
+    <div class="nav-item" data-lk-click="${_lkN}saChangePasswordModal()">
       <span class="icon">${lk('key-round')}</span><span class="nav-label">Changer mot de passe</span>
     </div>
-    <div class="nav-item" onclick="doSuperAdminLogout()">
+    <div class="nav-item" data-lk-click="${_lkN}doSuperAdminLogout()">
       <span class="icon">${lk('door-open')}</span><span class="nav-label">Déconnexion SA</span>
     </div>
   `;
@@ -514,7 +514,7 @@ async function saShowServerConfig() {
       } catch(e) {
         content.innerHTML = `<div style="padding:40px;text-align:center;color:var(--red)">
           <p>${lk('circle-x', 'ko')} Impossible de charger la configuration serveur.</p>
-          <p style="font-size:12px;margin-top:8px;color:var(--gray-text)">${e.message || ''}</p>
+          <p style="font-size:12px;margin-top:8px;color:var(--gray-text)">${escHtml(e.message || '')}</p>
         </div>`;
         return;
       }
@@ -537,7 +537,7 @@ async function saLoadMonitoring() {
     <div style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <h2 style="margin:0;font-size:20px;color:var(--on-content)">${lk('chart-column')} Monitoring Multi-Tenant</h2>
       <div style="flex:1"></div>
-      <button class="btn" onclick="saLoadMonitoring()" style="display:flex;align-items:center;gap:6px">${lk('refresh-cw')} Rafraîchir</button>
+      <button class="btn" data-lk-click="${_lkN}saLoadMonitoring()" style="display:flex;align-items:center;gap:6px">${lk('refresh-cw')} Rafraîchir</button>
     </div>
     <div id="saMonGlobal" style="margin-bottom:20px"></div>
     <div id="saMonGrid" style="display:grid;gap:16px">
@@ -668,7 +668,7 @@ async function saShowAllAccounts() {
     <div style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <h2 style="margin:0;font-size:20px;color:var(--on-content)">${lk('users')} Registre centralisé des comptes locaux</h2>
       <div style="flex:1"></div>
-      <button class="btn" onclick="saSyncAccounts()" style="display:flex;align-items:center;gap:6px">
+      <button class="btn" data-lk-click="${_lkN}saSyncAccounts()" style="display:flex;align-items:center;gap:6px">
         ${lk('refresh-cw')} Synchroniser
       </button>
     </div>

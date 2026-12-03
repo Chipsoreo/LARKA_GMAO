@@ -106,17 +106,17 @@ function _anRenderShell(main) {
         ${typeof plansTabBar==='function'?plansTabBar('annuaire'):''}
         <div class="form-group" style="margin:0;min-width:160px">
           <label class="form-label">Bâtiment</label>
-          <select class="form-control" id="anBat" onchange="_anOnBat(this.value)">${batOpts}</select>
+          <select class="form-control" id="anBat" data-lk-change="${_lkN}_anOnBat(this.value)">${batOpts}</select>
         </div>
         <div class="form-group" style="margin:0;min-width:160px">
           <label class="form-label">Étage</label>
-          <select class="form-control" id="anEtg" onchange="_anOnEtage(this.value)">${etgOpts || '<option>—</option>'}</select>
+          <select class="form-control" id="anEtg" data-lk-change="${_lkN}_anOnEtage(this.value)">${etgOpts || '<option>—</option>'}</select>
         </div>
         <div class="form-group" style="margin:0;flex:1;min-width:220px">
           <label class="form-label">Rechercher une personne</label>
           <div id="anSearchMount"></div>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="_anOpenConsent()" title="Choisir si votre présence est visible sur les plans">${lk('lock')} Mon partage</button>
+        <button class="btn btn-secondary btn-sm" data-lk-click="${_lkN}_anOpenConsent()" title="Choisir si votre présence est visible sur les plans">${lk('lock')} Mon partage</button>
       </div>
 
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:stretch">
@@ -318,7 +318,7 @@ function _anAddMarker(pt, selected) {
   const size = Math.round((selected ? 40 : 34) * scale);
   const html = (window.PersonPicker)
     ? PersonPicker.pinHtml(u, { selected, color: pt.Couleur, scale })
-    : '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + (pt.Couleur || '#2b7be6') + '"></div>';
+    : '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + couleurCss(pt.Couleur, '#2b7be6') + '"></div>';
   const icon = L.divIcon({ html, className: 'anu-pin', iconSize: [size, size + 7], iconAnchor: [size / 2, size + 7] });
   const m = L.marker(ll, { icon, zIndexOffset: selected ? 1000 : 0 }).addTo(_an.map);
   m.on('click', () => _anSelect(pt.ElementId));
@@ -329,7 +329,7 @@ function _anAddMarker(pt, selected) {
 function _anAddTexte(t) {
   const ll = _anLatLng(t);
   if (!ll) return;
-  const color = t.Couleur || '#e11d48';
+  const color = couleurCss(t.Couleur, '#e11d48');
   const fontSize = parseInt(t.SousType) || 14;
   const html = '<div style="color:' + color + ';font-size:' + fontSize + 'px;font-weight:600;white-space:nowrap;'
     + 'text-shadow:1px 1px 2px rgba(0,0,0,.3);pointer-events:none">' + _anEsc(t.Nom || '') + '</div>';
@@ -386,7 +386,7 @@ function _anRenderList(query, keepQuery) {
   });
   document.getElementById('anCount').textContent = '· ' + rows.length;
   const header = '<div style="padding:6px 8px;border-bottom:1px solid var(--gray-border)">'
-    + ('<input id="anListQuery" class="form-control" placeholder="Filtrer la liste…" value="') + _anEsc(keepQuery ? query : '') + '" oninput="_anRenderList(this.value,true)" style="height:32px;font-size:13px"></div>';
+    + ('<input id="anListQuery" class="form-control" placeholder="Filtrer la liste…" value="') + _anEsc(keepQuery ? query : '') + ('" data-lk-input="' + _lkN + '_anRenderList(this.value,true)" style="height:32px;font-size:13px"></div>');
   const list = rows.map(pt => {
     const u = pt.user || {}, on = String(pt.ElementId) === String(_an.selected);
     const av = window.PersonPicker ? PersonPicker.avatarHtml(u, 30, pt.Couleur) : '';
@@ -394,14 +394,14 @@ function _anRenderList(query, keepQuery) {
     const sub = [u.Poste, u.Service].filter(Boolean).join(' · ');
     const pr = (u.Id && _an.presence[u.Id]) ? _anPresenceInfo(_an.presence[u.Id].availability, _an.presence[u.Id].activity) : null;
     const dot = pr ? '<span title="' + _anEsc(pr.label) + '" style="width:9px;height:9px;border-radius:50%;background:' + pr.c + ';flex-shrink:0;box-shadow:0 0 0 2px var(--card-bg,#fff)"></span>' : '';
-    return '<div id="anRow_' + pt.ElementId + '" onclick="_anSelect(' + pt.ElementId + ')" '
+    return '<div id="anRow_' + pt.ElementId + ('" data-lk-click="' + _lkN + '_anSelect(') + pt.ElementId + ')" '
       + 'style="display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer;border-top:1px solid var(--gray-border);'
       + (on ? 'background:var(--gray-bg);' : '') + '">'
       + av
       + '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:500">' + _anEsc(name) + '</div>'
       + '<div style="font-size:12px;color:var(--gray-text)">' + _anEsc(sub) + '</div></div>'
       + dot
-      + '<span style="color:' + (on ? (pt.Couleur || '#2b7be6') : 'var(--gray-text)') + ('">' + lk('map-pin') + '</span></div>');
+      + '<span style="color:' + (on ? couleurCss(pt.Couleur, '#2b7be6') : 'var(--gray-text)') + ('">' + lk('map-pin') + '</span></div>');
   }).join('') || '<div style="padding:14px;color:var(--gray-text);font-size:13px">Aucun résultat.</div>';
   box.innerHTML = header + list;
   if (keepQuery) {
@@ -452,7 +452,7 @@ function _anShowFiche(pt) {
       ? '<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500"><span style="width:10px;height:10px;border-radius:50%;background:' + pr.c + '"></span>' + _anEsc(pr.label) + '</span>'
       : '<span style="font-size:12px;color:var(--gray-text);cursor:help;border-bottom:1px dotted var(--gray-text)" title="' + _anEsc(_anPresenceWhy()) + '">Statut indisponible ⓘ</span>'
         + (_anReconnexionUtile(_an.presenceReason)
-          ? (' <button type="button" class="btn btn-sm btn-secondary" style="margin-left:8px;font-size:11px;padding:2px 8px" onclick="_anReconnecterMs()">' + lk('key-round') + ' Reconnecter Microsoft</button>')
+          ? ((' <button type="button" class="btn btn-sm btn-secondary" style="margin-left:8px;font-size:11px;padding:2px 8px" data-lk-click="' + _lkN + '_anReconnecterMs()">') + lk('key-round') + ' Reconnecter Microsoft</button>')
           : '');
     // L'agenda a désormais son propre panneau (#anCal) sous la fiche : ici on
     // ne garde que la pastille de statut, qui doit rester collée à l'identité.
@@ -539,8 +539,8 @@ function _anCalHeader(s, e) {
   if (v === 'jour') label = _anCal.anchor.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
   else if (v === 'semaine') label = s.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' – ' + e.toLocaleDateString([], { day: 'numeric', month: 'short' });
   else label = _anCal.anchor.toLocaleDateString([], { month: 'long', year: 'numeric' });
-  const btn = (id, txt) => '<button onclick="_anCalSet(\'' + id + '\')" style="padding:3px 10px;font-size:11px;border:1px solid var(--gray-border);border-radius:5px;cursor:pointer;background:' + (v === id ? 'var(--primary,#2b7be6)' : 'transparent') + ';color:' + (v === id ? '#fff' : 'var(--text)') + '">' + txt + '</button>';
-  const nav = (d, t) => '<button onclick="_anCalNav(' + d + ')" style="padding:1px 9px;border:1px solid var(--gray-border);border-radius:5px;cursor:pointer;background:transparent;color:var(--text)">' + t + '</button>';
+  const btn = (id, txt) => ('<button data-lk-click="' + _lkN + '_anCalSet(') + jsArg(id) + ')" style="padding:3px 10px;font-size:11px;border:1px solid var(--gray-border);border-radius:5px;cursor:pointer;background:' + (v === id ? 'var(--primary,#2b7be6)' : 'transparent') + ';color:' + (v === id ? '#fff' : 'var(--text)') + '">' + txt + '</button>';
+  const nav = (d, t) => ('<button data-lk-click="' + _lkN + '_anCalNav(') + d + ')" style="padding:1px 9px;border:1px solid var(--gray-border);border-radius:5px;cursor:pointer;background:transparent;color:var(--text)">' + t + '</button>';
   const iso = new Date(_anCal.anchor.getTime() - _anCal.anchor.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   // Tout sur une ligne : le bandeau est large, inutile d'empiler comme dans
   // l'ancienne colonne étroite. Il s'enroule seulement sur petit écran.
@@ -551,8 +551,8 @@ function _anCalHeader(s, e) {
     + nav(-1, '‹')
     + '<span style="min-width:190px;text-align:center;font-weight:500;color:var(--text);font-size:12px">' + _anEsc(label) + '</span>'
     + nav(1, '›')
-    + '<button onclick="_anCalToday()" style="padding:2px 9px;font-size:11px;border:1px solid var(--gray-border);border-radius:5px;cursor:pointer;background:transparent;color:var(--text)">Auj.</button>'
-    + '<input type="date" value="' + iso + '" onchange="_anCalPick(this.value)" style="font-size:11px;padding:2px 5px;border:1px solid var(--gray-border);border-radius:5px;background:transparent;color:var(--text);color-scheme:light dark">'
+    + ('<button data-lk-click="' + _lkN + '_anCalToday()" style="padding:2px 9px;font-size:11px;border:1px solid var(--gray-border);border-radius:5px;cursor:pointer;background:transparent;color:var(--text)">Auj.</button>')
+    + '<input type="date" value="' + iso + ('" data-lk-change="' + _lkN + '_anCalPick(this.value)" style="font-size:11px;padding:2px 5px;border:1px solid var(--gray-border);border-radius:5px;background:transparent;color:var(--text);color-scheme:light dark">')
     + '</span></div>';
 }
 
@@ -647,7 +647,7 @@ async function _anLoadAgenda(userId, u) {
     c.innerHTML = _anCalHeader(s, e)
       + '<div style="cursor:help;border-bottom:1px dotted var(--gray-text)" title="' + _anEsc(_anAgendaWhy(res && res.reason)) + '">Agenda indisponible ⓘ</div>'
       + (_anReconnexionUtile(res && res.reason)
-        ? ('<button type="button" class="btn btn-sm btn-secondary" style="margin-top:6px;font-size:11px;padding:2px 8px" onclick="_anReconnecterMs()">' + lk('key-round') + ' Reconnecter Microsoft</button>')
+        ? (('<button type="button" class="btn btn-sm btn-secondary" style="margin-top:6px;font-size:11px;padding:2px 8px" data-lk-click="' + _lkN + '_anReconnecterMs()">') + lk('key-round') + ' Reconnecter Microsoft</button>')
         : '');
     return;
   }

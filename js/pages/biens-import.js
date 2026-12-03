@@ -581,7 +581,7 @@ function _biRenderStep1() {
 
   // Carte AUTO (par défaut, recommandée)
   const autoActive = t === 'auto';
-  html += '<div onclick="_biSetTarget(\'auto\')" style="cursor:pointer;padding:14px;border:2px solid '+(autoActive?'#16a34a':'var(--gray-border)')+';border-radius:10px;background:'+(autoActive?'#f0fdf4':'var(--white)')+';transition:all .15s;position:relative">';
+  html += ('<div data-lk-click="' + _lkN + '_biSetTarget(\'auto\')" style="cursor:pointer;padding:14px;border:2px solid ')+(autoActive?'#16a34a':'var(--gray-border)')+';border-radius:10px;background:'+(autoActive?'#f0fdf4':'var(--white)')+';transition:all .15s;position:relative">';
   if (autoActive) html += '<div style="position:absolute;top:6px;right:6px;background:#16a34a;color:#fff;font-size:9px;padding:2px 6px;border-radius:8px;font-weight:700">RECOMMANDÉ</div>';
   html += ('<div style="font-size:24px;text-align:center;margin-bottom:6px">' + lk('wand-sparkles') + '</div>');
   html += '<div style="font-weight:700;text-align:center;font-size:13px;color:'+(autoActive?'#16a34a':'var(--text)')+'">Auto-détection</div>';
@@ -590,7 +590,7 @@ function _biRenderStep1() {
 
   // Carte Biens
   const biensActive = t === 'biens';
-  html += '<div onclick="_biSetTarget(\'biens\')" style="cursor:pointer;padding:14px;border:2px solid '+(biensActive?'var(--blue)':'var(--gray-border)')+';border-radius:10px;background:'+(biensActive?'var(--blue-pale)':'var(--white)')+';transition:all .15s">';
+  html += ('<div data-lk-click="' + _lkN + '_biSetTarget(\'biens\')" style="cursor:pointer;padding:14px;border:2px solid ')+(biensActive?'var(--blue)':'var(--gray-border)')+';border-radius:10px;background:'+(biensActive?'var(--blue-pale)':'var(--white)')+';transition:all .15s">';
   html += ('<div style="font-size:24px;text-align:center;margin-bottom:6px">' + lk('building-complex') + '</div>');
   html += '<div style="font-weight:700;text-align:center;font-size:13px;color:'+(biensActive?'var(--blue)':'var(--text)')+'">Tout en Biens</div>';
   html += '<div style="font-size:11px;color:var(--gray-text);margin-top:6px;text-align:center;line-height:1.4">Force toutes les lignes en Biens.</div>';
@@ -598,7 +598,7 @@ function _biRenderStep1() {
 
   // Carte Équipements
   const eqActive = t === 'equipements';
-  html += '<div onclick="_biSetTarget(\'equipements\')" style="cursor:pointer;padding:14px;border:2px solid '+(eqActive?'var(--blue)':'var(--gray-border)')+';border-radius:10px;background:'+(eqActive?'var(--blue-pale)':'var(--white)')+';transition:all .15s">';
+  html += ('<div data-lk-click="' + _lkN + '_biSetTarget(\'equipements\')" style="cursor:pointer;padding:14px;border:2px solid ')+(eqActive?'var(--blue)':'var(--gray-border)')+';border-radius:10px;background:'+(eqActive?'var(--blue-pale)':'var(--white)')+';transition:all .15s">';
   html += ('<div style="font-size:24px;text-align:center;margin-bottom:6px">' + lk('settings') + '</div>');
   html += '<div style="font-weight:700;text-align:center;font-size:13px;color:'+(eqActive?'var(--blue)':'var(--text)')+'">Tout en Équipements</div>';
   html += '<div style="font-size:11px;color:var(--gray-text);margin-top:6px;text-align:center;line-height:1.4">Force toutes les lignes en Équipements.</div>';
@@ -616,8 +616,8 @@ function _biRenderStep1() {
   }
 
   html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">';
-  html += '<button class="btn btn-secondary" onclick="closeModal()">Annuler</button>';
-  html += '<button class="btn btn-primary" onclick="_BIENS_IMPORT.step=2;_biRender()">Suivant ▶</button>';
+  html += ('<button class="btn btn-secondary" data-lk-click="' + _lkN + 'closeModal()">Annuler</button>');
+  html += ('<button class="btn btn-primary" data-lk-click="' + _lkN + '_BIENS_IMPORT.step=2;_biRender()">Suivant ▶</button>');
   html += '</div>';
   return html;
 }
@@ -636,15 +636,15 @@ function _biRenderStep2() {
   let html = '<div style="text-align:center;padding:24px 20px;border:2px dashed var(--gray-border);border-radius:10px;background:var(--gray-bg);margin-bottom:14px">';
   html += ('<div style="font-size:28px;margin-bottom:8px">' + lk('folder-open') + '</div>');
   html += '<div style="font-size:13px;color:var(--text);margin-bottom:12px">Fichier <strong>Excel (.xlsx, .xls)</strong> ou <strong>CSV</strong></div>';
-  html += '<input type="file" id="biFile" accept=".xlsx,.xls,.csv" onchange="_biFileSelected(event)" style="display:none">';
-  html += ('<button class="btn btn-primary" onclick="document.getElementById(\'biFile\').click()">' + lk('folder') + ' Choisir un fichier</button>');
+  html += ('<input type="file" id="biFile" accept=".xlsx,.xls,.csv" data-lk-change="' + _lkN + '_biFileSelected(event)" style="display:none">');
+  html += (('<button class="btn btn-primary" data-lk-click="' + _lkN + 'Lk.cliquer(\'biFile\')">') + lk('folder') + ' Choisir un fichier</button>');
   html += '<div id="biFileInfo" style="margin-top:12px;font-size:12px;color:var(--gray-text)"></div>';
   html += '</div>';
 
   if (_BIENS_IMPORT.sheetNames.length > 0) {
     html += '<div style="display:flex;gap:14px;margin-bottom:12px;align-items:end;flex-wrap:wrap">';
     html += '<div style="flex:1;min-width:200px"><label class="form-label">Feuille à importer</label>';
-    html += '<select class="form-control" id="biSheet" onchange="_biSheetSelected(this.value)">';
+    html += ('<select class="form-control" id="biSheet" data-lk-change="' + _lkN + '_biSheetSelected(this.value)">');
     _BIENS_IMPORT.sheetNames.forEach(s => {
       html += '<option value="'+_esc(s)+'" '+(s===_BIENS_IMPORT.selectedSheet?'selected':'')+'>'+_esc(s)+'</option>';
     });
@@ -653,7 +653,7 @@ function _biRenderStep2() {
     if (_BIENS_IMPORT.rawRows.length > 0) {
       const enCol = _BIENS_IMPORT.orientation === 'colonnes';
       html += '<div><label class="form-label">' + (enCol ? 'Colonne des titres' : 'Ligne d\'en-tête') + '</label>';
-      html += '<select class="form-control" id="biHeaderRow" onchange="_biHeaderRowChanged(this.value)">';
+      html += ('<select class="form-control" id="biHeaderRow" data-lk-change="' + _lkN + '_biHeaderRowChanged(this.value)">');
       for (let i = 0; i < Math.min(20, _BIENS_IMPORT.rawRows.length); i++) {
         const apercu = (_BIENS_IMPORT.rawRows[i] || []).map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(' · ');
         html += '<option value="'+i+'" '+(i===_BIENS_IMPORT.headerRowIdx?'selected':'')+'>'+_esc(_biRefLong(_BIENS_IMPORT.orientation, _BIENS_IMPORT.refs[i] || i + 1))+(apercu ? ' — '+_esc(apercu.substring(0, 50)) : '')+'</option>';
@@ -667,8 +667,8 @@ function _biRenderStep2() {
   }
 
   html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">';
-  html += '<button class="btn btn-secondary" onclick="_BIENS_IMPORT.step=1;_biRender()">◀ Retour</button>';
-  html += '<button class="btn btn-primary" onclick="_biGoStep3()" '+(_BIENS_IMPORT.rawRows.length===0?'disabled':'')+'>Suivant ▶</button>';
+  html += ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_BIENS_IMPORT.step=1;_biRender()">◀ Retour</button>');
+  html += ('<button class="btn btn-primary" data-lk-click="' + _lkN + '_biGoStep3()" ')+(_BIENS_IMPORT.rawRows.length===0?'disabled':'')+'>Suivant ▶</button>';
   html += '</div>';
   return html;
 }
@@ -864,7 +864,7 @@ function _biOrientationHtml(etat, fonction) {
   const o = etat.orientation;
   const bouton = (val, icone, titre, aide) => {
     const a = o === val;
-    return '<button type="button" onclick="' + fonction + '(\'' + val + '\')" style="flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 12px;border-radius:8px;cursor:pointer;border:2px solid '
+    return ('<button type="button" data-lk-click="' + _lkN + '') + fonction + '(' + jsArg(val) + ')" style="flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 12px;border-radius:8px;cursor:pointer;border:2px solid '
       + (a ? 'var(--blue)' : 'var(--gray-border)') + ';background:' + (a ? 'var(--blue-pale)' : 'var(--white)') + '">'
       + '<span style="font-size:20px;color:' + (a ? 'var(--blue)' : 'var(--gray-text)') + '">' + lk(icone) + '</span>'
       + '<span><span style="display:block;font-weight:700;font-size:12px;color:' + (a ? 'var(--blue)' : 'var(--text)') + '">' + titre + '</span>'
@@ -1278,17 +1278,17 @@ function _biRenderStep3() {
   if (highConfidence > 0) html += ('<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p vert') + ' ')+highConfidence+' sûres</span>';
   if (lowConfidence > 0)  html += ('<span style="background:#fef3c7;color:#854d0e;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p jaune') + ' ')+lowConfidence+' à vérifier</span>';
   html += '<div style="flex:1;height:6px;background:var(--gray-border);border-radius:3px;overflow:hidden;min-width:80px"><div style="width:'+Math.round(mappedCols/totalCols*100)+'%;height:100%;background:linear-gradient(90deg,#16a34a 0%,#16a34a '+Math.round(highConfidence/totalCols*100)+'%,#eab308 '+Math.round(highConfidence/totalCols*100)+'%,#eab308 '+Math.round(mappedCols/totalCols*100)+'%);transition:width .2s"></div></div>';
-  html += '<button onclick="_biAutoMap()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>';
+  html += ('<button data-lk-click="' + _lkN + '_biAutoMap()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>');
   if (_BIENS_IMPORT.iaDispo) {
-    html += ('<button id="biBtnIa" onclick="_biProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">' + lk('bot') + ' Proposer avec l\'IA</button>');
+    html += (('<button id="biBtnIa" data-lk-click="' + _lkN + '_biProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">') + lk('bot') + ' Proposer avec l\'IA</button>');
   }
-  html += '<button onclick="_biClearMapping()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>';
+  html += ('<button data-lk-click="' + _lkN + '_biClearMapping()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>');
   html += '</div>';
   const libres = _BIENS_IMPORT.headers.filter(h => !_BIENS_IMPORT.mapping[h.idx] && (h.samples || []).length).length;
   if (libres) {
     html += '<div style="display:flex;align-items:center;gap:10px;margin:-4px 0 12px;padding:8px 12px;background:#f5f3ff;border:1px dashed #7c3aed;border-radius:8px;font-size:12px;color:#5b21b6">'
       + '<span style="flex:1"><b>'+libres+'</b> <span>colonne(s) remplie(s) sans champ Larka : elles peuvent devenir des cases de la fiche (section « Informations complémentaires »).</span></span>'
-      + ('<button type="button" class="btn btn-ghost btn-sm" onclick="_biCasesPourNonAssociees()">' + lk('folders') + ' Créer les cases</button></div>');
+      + (('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biCasesPourNonAssociees()">') + lk('folders') + ' Créer les cases</button></div>');
   }
 
   // Tableau des colonnes avec code couleur
@@ -1322,7 +1322,7 @@ function _biRenderStep3() {
     html += '<td style="padding:8px 10px;font-weight:600;color:var(--text)">'+_esc(h.label)+'</td>';
     html += '<td style="padding:8px 10px;color:var(--gray-text);font-style:italic;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+_esc((h.samples||[]).slice(0,10).join('\n'))+'">'+(h.sample?_esc(h.sample):'<span style="opacity:.5">(vide)</span>')+'</td>';
     html += '<td style="padding:6px 10px">';
-    html += '<select class="form-control" style="font-size:12px;padding:4px 8px;'+(isRequired?'border-color:var(--blue);background:var(--blue-pale)':'')+'" onchange="_biSetMapping('+h.idx+',this.value)">';
+    html += '<select class="form-control" style="font-size:12px;padding:4px 8px;'+(isRequired?'border-color:var(--blue);background:var(--blue-pale)':'')+('" data-lk-change="' + _lkN + '_biSetMapping(')+h.idx+',this.value)">';
     html += '<option value="">— Ne pas importer —</option>';
     html += '<optgroup label="Champs Larka">';
     fields.forEach(f => {
@@ -1343,8 +1343,8 @@ function _biRenderStep3() {
     if (cur.startsWith('cp+:')) {
       const nc = _BIENS_IMPORT.nouvellesCases[h.idx] || {};
       html += '<div style="display:flex;gap:4px;margin-top:4px">'
-        + '<input class="form-control" style="font-size:11px;padding:3px 6px" value="'+_esc(nc.libelle||'')+'" title="Nom de la case dans les fiches" onchange="_biRenommerCase('+h.idx+',this.value);_biRender()">'
-        + '<select class="form-control" style="font-size:11px;padding:3px 6px;width:110px" title="Type de la case" onchange="_BIENS_IMPORT.nouvellesCases['+h.idx+'].type=this.value">'
+        + '<input class="form-control" style="font-size:11px;padding:3px 6px" value="'+_esc(nc.libelle||'')+('" title="Nom de la case dans les fiches" data-lk-change="' + _lkN + '_biRenommerCase(')+h.idx+',this.value);_biRender()">'
+        + ('<select class="form-control" style="font-size:11px;padding:3px 6px;width:110px" title="Type de la case" data-lk-change="' + _lkN + '_importTypeNouvelleCase(\'_BIENS_IMPORT\', ')+h.idx+', this.value)">'
         + (ChampsPerso.TYPES || []).map(([v, l]) => '<option value="'+v+'" '+(nc.type===v?'selected':'')+'>'+l+'</option>').join('')
         + '</select></div>';
     }
@@ -1362,13 +1362,13 @@ function _biRenderStep3() {
   // Stratégie de doublon
   html += '<div style="margin-top:14px;padding:12px;background:var(--gray-bg);border-radius:8px">';
   html += ('<div style="font-weight:600;margin-bottom:6px;font-size:13px">' + lk('repeat') + ' Si un numéro existe déjà</div>');
-  html += '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="biDedup" value="update" '+(_BIENS_IMPORT.dedupStrategy==='update'?'checked':'')+' onchange="_BIENS_IMPORT.dedupStrategy=this.value"> Mettre à jour les fiches existantes</label>';
-  html += '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="radio" name="biDedup" value="skip" '+(_BIENS_IMPORT.dedupStrategy==='skip'?'checked':'')+' onchange="_BIENS_IMPORT.dedupStrategy=this.value"> Ignorer (créer uniquement les nouveaux)</label>';
+  html += '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="biDedup" value="update" '+(_BIENS_IMPORT.dedupStrategy==='update'?'checked':'')+(' data-lk-change="' + _lkN + '_BIENS_IMPORT.dedupStrategy=this.value"> Mettre à jour les fiches existantes</label>');
+  html += '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="radio" name="biDedup" value="skip" '+(_BIENS_IMPORT.dedupStrategy==='skip'?'checked':'')+(' data-lk-change="' + _lkN + '_BIENS_IMPORT.dedupStrategy=this.value"> Ignorer (créer uniquement les nouveaux)</label>');
   html += '</div>';
 
   html += '<div style="display:flex;justify-content:space-between;margin-top:18px;padding-top:14px;border-top:1px solid var(--gray-border)">';
-  html += '<button class="btn btn-secondary" onclick="_BIENS_IMPORT.step=2;_biRender()">◀ Retour</button>';
-  html += '<button class="btn btn-primary" onclick="_biGoStep4()" '+(missingRequired.length?'disabled title="Champs obligatoires manquants"':'')+'>Choisir les lignes ▶</button>';
+  html += ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_BIENS_IMPORT.step=2;_biRender()">◀ Retour</button>');
+  html += ('<button class="btn btn-primary" data-lk-click="' + _lkN + '_biGoStep4()" ')+(missingRequired.length?'disabled title="Champs obligatoires manquants"':'')+'>Choisir les lignes ▶</button>';
   html += '</div>';
   return html;
 }
@@ -1408,7 +1408,7 @@ function _biRenderValueMapBlock(field, label, colIdx, gmaoVals) {
     const cur = _BIENS_IMPORT.valueMap[field][v] || '';
     html += '<div style="padding:4px 8px;background:var(--white);border-radius:4px;border:1px solid var(--gray-border)"><strong>'+_esc(v)+'</strong></div>';
     html += '<div style="text-align:center;color:var(--gray-text)">→</div>';
-    html += '<select class="form-control" style="font-size:12px;padding:4px 8px" onchange="_BIENS_IMPORT.valueMap['+jsArg(field)+']['+jsArg(v)+']=this.value">';
+    html += ('<select class="form-control" style="font-size:12px;padding:4px 8px" data-lk-change="' + _lkN + '_importValeurCorrespondance(\'_BIENS_IMPORT\', ')+jsArg(field)+', '+jsArg(v)+', this.value)">';
     html += '<option value="">— Garder « '+_esc(v)+' » —</option>';
     gmaoVals.forEach(g => {
       html += '<option value="'+_esc(g)+'" '+(cur===g?'selected':'')+'>'+_esc(g)+'</option>';
@@ -1524,8 +1524,8 @@ function _biRenderStep4() {
   let html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">';
   html += '<div style="padding:10px;background:var(--blue-pale);border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:var(--blue)">'+coches.length+'</div><div style="font-size:11px;color:var(--gray-text)"><span>lignes cochées sur</span> '+L.length+'</div></div>';
   html += '<div style="padding:10px;background:var(--gray-bg);border-radius:8px;text-align:center"><div style="font-size:18px;font-weight:700;line-height:26px">'+_esc(_biFmtEuro(somme))+'</div><div style="font-size:11px;color:var(--gray-text)">valeur des lignes cochées</div></div>';
-  html += '<div onclick="_biSelFiltre(\'erreurs\')" style="cursor:pointer;padding:10px;background:'+(nErr?'#fee':'var(--gray-bg)')+';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:'+(nErr?'#c0392b':'var(--gray-text)')+'">'+nErr+'</div><div style="font-size:11px;color:var(--gray-text)">lignes en erreur</div></div>';
-  html += '<div onclick="_biSelFiltre(\'avert\')" style="cursor:pointer;padding:10px;background:'+(nAv?'#fef9c3':'var(--gray-bg)')+';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:'+(nAv?'#a16207':'var(--gray-text)')+'">'+nAv+'</div><div style="font-size:11px;color:var(--gray-text)">avec avertissement</div></div>';
+  html += ('<div data-lk-click="' + _lkN + '_biSelFiltre(\'erreurs\')" style="cursor:pointer;padding:10px;background:')+(nErr?'#fee':'var(--gray-bg)')+';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:'+(nErr?'#c0392b':'var(--gray-text)')+'">'+nErr+'</div><div style="font-size:11px;color:var(--gray-text)">lignes en erreur</div></div>';
+  html += ('<div data-lk-click="' + _lkN + '_biSelFiltre(\'avert\')" style="cursor:pointer;padding:10px;background:')+(nAv?'#fef9c3':'var(--gray-bg)')+';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:'+(nAv?'#a16207':'var(--gray-text)')+'">'+nAv+'</div><div style="font-size:11px;color:var(--gray-text)">avec avertissement</div></div>';
   html += '</div>';
 
   // Règles de sélection
@@ -1535,9 +1535,9 @@ function _biRenderStep4() {
   html += '<input id="biPrixMin" class="form-control" type="text" inputmode="decimal" placeholder="min (ex. 500)" value="'+_esc(_BIENS_IMPORT.prixMin)+'" style="width:120px;font-size:12px;padding:4px 8px">';
   html += '<span>–</span>';
   html += '<input id="biPrixMax" class="form-control" type="text" inputmode="decimal" placeholder="max" value="'+_esc(_BIENS_IMPORT.prixMax)+'" style="width:110px;font-size:12px;padding:4px 8px">';
-  html += '<button class="btn btn-ghost btn-sm" onclick="_biAppliquerSeuil()" title="Décoche les lignes dont le prix est hors de cette plage">Appliquer le seuil</button>';
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biAppliquerSeuil()" title="Décoche les lignes dont le prix est hors de cette plage">Appliquer le seuil</button>');
   html += '<span style="flex:1"></span>';
-  if (nSortis) html += '<button class="btn btn-ghost btn-sm" onclick="_biSelSortis(false)" title="Biens marqués sortis, jetés, donnés ou vendus"><span>Décocher les biens sortis</span> ('+nSortis+')</button>';
+  if (nSortis) html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biSelSortis(false)" title="Biens marqués sortis, jetés, donnés ou vendus"><span>Décocher les biens sortis</span> (')+nSortis+')</button>';
   html += '</div>';
   // Familles
   const fam = {};
@@ -1548,7 +1548,7 @@ function _biRenderStep4() {
     familles.slice(0, 40).forEach(([k, v]) => {
       const etat = (v.c === v.n) ? 'checked' : '';   // partielle : non cochée + indéterminée (un clic coche toute la famille)
       html += '<label style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--gray-border);border-radius:12px;background:var(--white);cursor:pointer" title="'+v.c+' / '+v.n+' cochées">'
-        + '<input type="checkbox" '+etat+' '+(v.c > 0 && v.c < v.n ? 'data-partiel="1"' : '')+' onchange="_biSelFamille('+jsArg(k)+',this.checked)"> '+_esc(k)+' <span style="color:var(--gray-text)">('+v.n+')</span></label>';
+        + '<input type="checkbox" '+etat+' '+(v.c > 0 && v.c < v.n ? 'data-partiel="1"' : '')+(' data-lk-change="' + _lkN + '_biSelFamille(')+jsArg(k)+',this.checked)"> '+_esc(k)+' <span style="color:var(--gray-text)">('+v.n+')</span></label>';
     });
     if (familles.length > 40) html += '<span style="color:var(--gray-text)">… +'+(familles.length - 40)+'</span>';
     html += '</div>';
@@ -1558,17 +1558,17 @@ function _biRenderStep4() {
   // Barre d'outils de la liste
   const vis = _biLignesVisibles();
   html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">';
-  html += ('<input class="form-control" type="text" placeholder="Filtrer (n°, famille, désignation, site…)" value="')+_esc(_BIENS_IMPORT.selRecherche)+'" oninput="_biSelRecherche(this.value)" style="max-width:280px;font-size:12px;padding:4px 8px">';
-  html += '<select class="form-control" style="width:auto;font-size:12px;padding:4px 8px" onchange="_biSelFiltre(this.value)">';
+  html += ('<input class="form-control" type="text" placeholder="Filtrer (n°, famille, désignation, site…)" value="')+_esc(_BIENS_IMPORT.selRecherche)+('" data-lk-input="' + _lkN + '_biSelRecherche(this.value)" style="max-width:280px;font-size:12px;padding:4px 8px">');
+  html += ('<select class="form-control" style="width:auto;font-size:12px;padding:4px 8px" data-lk-change="' + _lkN + '_biSelFiltre(this.value)">');
   [['toutes','Toutes les lignes'],['cochees','Cochées'],['decochees','Non cochées'],['erreurs','En erreur'],['avert','Avec avertissement']].forEach(([v, l]) => {
     html += '<option value="'+v+'" '+(_BIENS_IMPORT.selFiltre===v?'selected':'')+'>'+l+'</option>';
   });
   html += '</select>';
   html += '<span style="flex:1"></span>';
   html += '<span style="font-size:11px;color:var(--gray-text)"><span>Sur les</span> '+vis.length+' <span>lignes affichées :</span></span>';
-  html += '<button class="btn btn-ghost btn-sm" onclick="_biSelVisibles(true)">Tout cocher</button>';
-  html += '<button class="btn btn-ghost btn-sm" onclick="_biSelVisibles(false)">Tout décocher</button>';
-  html += '<button class="btn btn-ghost btn-sm" onclick="_biSelVisibles(null)">Inverser</button>';
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biSelVisibles(true)">Tout cocher</button>');
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biSelVisibles(false)">Tout décocher</button>');
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biSelVisibles(null)">Inverser</button>');
   html += '</div>';
 
   // Tableau paginé
@@ -1586,7 +1586,7 @@ function _biRenderStep4() {
     const pb = [...l.erreurs.map(e => '' + (e.champ ? e.champ + ' : ' : '') + e.message + (e.valeur ? ' (« ' + e.valeur + ' »)' : '')),
                 ...l.avert.map(e => '' + (e.champ ? e.champ + ' : ' : '') + e.message + (e.valeur ? ' (« ' + e.valeur + ' »)' : ''))];
     html += '<tr style="border-top:1px solid var(--gray-bg);'+fond+'">';
-    html += '<td style="padding:4px 8px"><input type="checkbox" '+(l.inclus?'checked':'')+' '+(bloque?'disabled title="Ligne en erreur : elle ne peut pas être importée"':'')+' onchange="_biSelLigne('+l.i+',this.checked)"></td>';
+    html += '<td style="padding:4px 8px"><input type="checkbox" '+(l.inclus?'checked':'')+' '+(bloque?'disabled title="Ligne en erreur : elle ne peut pas être importée"':'')+(' data-lk-change="' + _lkN + '_biSelLigne(')+l.i+',this.checked)"></td>';
     html += '<td style="padding:4px 8px;color:var(--gray-text)">'+_esc(_biRefCourt(_BIENS_IMPORT.orientation, l.row))+'</td>';
     html += '<td style="padding:4px 8px;font-weight:600">'+_esc(l.item.numero||'')+'</td>';
     html += '<td style="padding:4px 8px">'+_esc(l.item.famille||'')+'</td>';
@@ -1604,14 +1604,14 @@ function _biRenderStep4() {
   if (pages > 1) {
     const p = _BIENS_IMPORT.selPage;
     html += '<div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:6px;font-size:12px">'
-      + '<button class="btn btn-ghost btn-sm" '+(p<=1?'disabled':'')+' onclick="_BIENS_IMPORT.selPage--;_biRender()">←</button>'
+      + '<button class="btn btn-ghost btn-sm" '+(p<=1?'disabled':'')+(' data-lk-click="' + _lkN + '_importPage(\'_BIENS_IMPORT\', -1)">←</button>')
       + '<span>Page '+p+' / '+pages+'</span>'
-      + '<button class="btn btn-ghost btn-sm" '+(p>=pages?'disabled':'')+' onclick="_BIENS_IMPORT.selPage++;_biRender()">→</button></div>';
+      + '<button class="btn btn-ghost btn-sm" '+(p>=pages?'disabled':'')+(' data-lk-click="' + _lkN + '_importPage(\'_BIENS_IMPORT\', 1)">→</button></div>');
   }
 
   html += '<div style="display:flex;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid var(--gray-border)">';
-  html += '<button class="btn btn-secondary" onclick="_BIENS_IMPORT.step=3;_biRender()">◀ Retour</button>';
-  html += '<button class="btn btn-primary" onclick="_biGoStep5()" '+(coches.length?'':'disabled')+'><span>Aperçu</span> ('+coches.length+' <span>lignes</span>) ▶</button>';
+  html += ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_BIENS_IMPORT.step=3;_biRender()">◀ Retour</button>');
+  html += ('<button class="btn btn-primary" data-lk-click="' + _lkN + '_biGoStep5()" ')+(coches.length?'':'disabled')+'><span>Aperçu</span> ('+coches.length+' <span>lignes</span>) ▶</button>';
   html += '</div>';
   return html;
 }
@@ -1924,7 +1924,7 @@ function _biShowApiError(result, context) {
     html += '</details>';
   }
   html += '</div>';
-  html += '<div style="display:flex;justify-content:space-between;margin-top:12px"><button class="btn btn-secondary" onclick="_BIENS_IMPORT.step=4;_biRender()">◀ Retour à la sélection</button></div>';
+  html += ('<div style="display:flex;justify-content:space-between;margin-top:12px"><button class="btn btn-secondary" data-lk-click="' + _lkN + '_BIENS_IMPORT.step=4;_biRender()">◀ Retour à la sélection</button></div>');
   c.innerHTML = html;
 }
 
@@ -1980,7 +1980,7 @@ function _biRapportHtml(lignes, titre) {
   });
   let html = '<div style="padding:12px;background:'+(nErr?'#fff5f5':'#fffbeb')+';border:1px solid '+(nErr?'#e74c3c':'#eab308')+';border-radius:8px;margin-bottom:12px">';
   html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="font-weight:600;font-size:13px;flex:1">'+titre+'</div>'
-    + ('<button class="btn btn-ghost btn-sm" onclick="_biTelechargerRapport()" title="Toutes les lignes du rapport, pour corriger le fichier d\'origine">' + lk('arrow-down') + ' Télécharger le rapport (CSV)</button></div>');
+    + (('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biTelechargerRapport()" title="Toutes les lignes du rapport, pour corriger le fichier d\'origine">') + lk('arrow-down') + ' Télécharger le rapport (CSV)</button></div>');
   Object.entries(groupes).sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach(([k, arr]) => {
     const grav = arr[0].gravite, champ = arr[0].champ, msg = arr[0].message;
     html += '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px">'+(grav === 'erreur' ? lk('octagon-x', 'ko') : lk('triangle-exclamation-point', 'warn'))+' <strong>'+arr.length+'</strong> × '
@@ -2057,7 +2057,7 @@ function _biRenderPreviewResult(result, items) {
       html += '<div style="font-size:12px;margin-top:6px"><strong>'+_esc(cat)+'</strong> : ';
       [...set].sort().forEach(v => {
         html += '<label style="display:inline-flex;align-items:center;gap:3px;margin:2px 6px 2px 0;padding:1px 6px;background:var(--white);border:1px solid var(--gray-border);border-radius:10px;cursor:pointer">'
-          + '<input type="checkbox" '+(exclues.has(v)?'':'checked')+' onchange="_biListeBasculer('+jsArg(cat)+','+jsArg(v)+',this.checked)"> '+_esc(v)+'</label>';
+          + '<input type="checkbox" '+(exclues.has(v)?'':'checked')+(' data-lk-change="' + _lkN + '_biListeBasculer(')+jsArg(cat)+','+jsArg(v)+',this.checked)"> '+_esc(v)+'</label>';
       });
       html += '</div>';
     });
@@ -2087,7 +2087,7 @@ function _biRenderPreviewResult(result, items) {
             ? 'la case retirée « ' + _esc(r.ressemble_a) + ' »' + (r.nb_fiches ? ' (' + r.nb_fiches + ' fiche' + (r.nb_fiches > 1 ? 's' : '') + ' en gardent une valeur)' : '')
             : 'la case « ' + _esc(r.ressemble_a) + ' »';
           return '<div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>« ' + _esc(r.libelle) + ' » ressemble à ' + pct + ' % à ' + quoi + '.</span>'
-            + (col ? '<button type="button" class="btn btn-ghost btn-sm" onclick="_biUtiliserCaseConnue(' + col[0] + ',' + _esc(JSON.stringify(r)) + ')">'
+            + (col ? ('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_biUtiliserCaseConnue(') + col[0] + ',' + _esc(JSON.stringify(r)) + ')">'
               + (r.statut === 'supprimee' ? lk('rotate-ccw') + ' Restaurer « ' + _esc(r.ressemble_a) + ' »' : 'Utiliser « ' + _esc(r.ressemble_a) + ' »') + '</button>' : '')
             + '</div>';
         }).join('')
@@ -2125,9 +2125,9 @@ function _biRenderPreviewResult(result, items) {
   html += '</div>';
 
   html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">';
-  html += '<button class="btn btn-secondary" onclick="_BIENS_IMPORT.step=4;_biRender()">◀ Retour à la sélection</button>';
+  html += ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_BIENS_IMPORT.step=4;_biRender()">◀ Retour à la sélection</button>');
   if (result.toCreate + result.toUpdate > 0) {
-    html += ('<button class="btn btn-primary" onclick="_biRunImport()">' + lk('circle-check', 'ok') + ' Importer (')+(result.toCreate+result.toUpdate)+' '+targetLabel+')</button>';
+    html += (('<button class="btn btn-primary" data-lk-click="' + _lkN + '_biRunImport()">') + lk('circle-check', 'ok') + ' Importer (')+(result.toCreate+result.toUpdate)+' '+targetLabel+')</button>';
   } else {
     html += '<button class="btn btn-primary" disabled>Aucun à importer</button>';
   }
@@ -2199,7 +2199,7 @@ async function _biRunImport() {
   html += '<div style="text-align:left;max-width:680px;margin:0 auto">' + _biRapportHtml(rapport, (lk('triangle-exclamation-point', 'warn') + ' <b>')+rapport.length+'</b> <span>point(s) à reprendre</span>') + '</div>';
 
   const reloadFn = _BIENS_IMPORT.target === 'equipements' ? 'renderEquipements' : 'renderBiens';
-  html += '<div style="text-align:center;margin-top:10px"><button class="btn btn-primary" onclick="closeModal();typeof '+reloadFn+'===\'function\'&&'+reloadFn+'()">Fermer & rafraîchir</button></div>';
+  html += ('<div style="text-align:center;margin-top:10px"><button class="btn btn-primary" data-lk-click="' + _lkN + 'closeModal();Lk.apres(0, ') + jsArg(reloadFn) + ')">Fermer & rafraîchir</button></div>';
   c.innerHTML = html;
   if (typeof toast === 'function') toast('Import : '+r.created+' créés, '+r.updated+' mis à jour'+(r.failed ? ', '+r.failed+' échecs' : ''), r.failed ? 'warning' : 'success');
 }

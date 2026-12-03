@@ -646,7 +646,7 @@ function _frRenderResults(data,items){
     var url=_legiUrl(item.id);
     return'<div class="lfr-result-item" data-fr-index="'+idx+'"><div style="min-width:0">\
 <div class="lfr-result-title">'+_escFr(item.titre)+'</div>\
-<div class="lfr-result-meta">'+_frBadge(item.etat)+(item.parentCode?('<span class="lfr-badge lfr-badge-blue lfr-badge-sm">' + lk('book-open') + ' ')+_escFr(item.parentCode)+'</span>':'')+(item.nature?'<span class="lfr-badge lfr-badge-sm">'+_escFr(item.nature)+'</span>':'')+(item.num?'<span class="lfr-badge lfr-badge-blue lfr-badge-sm">n° '+_escFr(item.num)+'</span>':'')+(item.nor?'<span class="lfr-badge lfr-badge-sm" style="font-family:\'DM Mono\',monospace">'+_escFr(item.nor)+'</span>':'')+(item.date?'<span style="font-size:11px;color:var(--gray-text)">'+_escFr(_fmtDate(item.date))+'</span>':'')+(url?'<a href="'+url+'" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--blue);text-decoration:none;margin-left:auto" onclick="event.stopPropagation()">Voir sur Légifrance ↗</a>':'')+'</div>\
+<div class="lfr-result-meta">'+_frBadge(item.etat)+(item.parentCode?('<span class="lfr-badge lfr-badge-blue lfr-badge-sm">' + lk('book-open') + ' ')+_escFr(item.parentCode)+'</span>':'')+(item.nature?'<span class="lfr-badge lfr-badge-sm">'+_escFr(item.nature)+'</span>':'')+(item.num?'<span class="lfr-badge lfr-badge-blue lfr-badge-sm">n° '+_escFr(item.num)+'</span>':'')+(item.nor?'<span class="lfr-badge lfr-badge-sm" style="font-family:\'DM Mono\',monospace">'+_escFr(item.nor)+'</span>':'')+(item.date?'<span style="font-size:11px;color:var(--gray-text)">'+_escFr(_fmtDate(item.date))+'</span>':'')+(url?'<a href="'+url+('" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--blue);text-decoration:none;margin-left:auto" data-lk-click="' + _lkN + 'event.stopPropagation()">Voir sur Légifrance ↗</a>'):'')+'</div>\
 '+(item.resume?'<div class="lfr-result-excerpt">'+_escFr(item.resume.slice(0,280))+'</div>':'')+ep+'</div>\
 <div class="lfr-result-arrow">'+(item.consult?'→':'')+'</div></div>';
   }).join('');
@@ -687,7 +687,7 @@ function _frRenderSearchDetail(item){
     h+='<div class="lfr-detail-block"><div class="lfr-detail-label">Articles trouvés ('+item.extracts.length+')</div>';
     item.extracts.forEach(function(ext){
       var url=_legiUrl(ext.id);
-      h+='<div class="lfr-detail-section-item"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-weight:700;color:var(--navy)">'+_escFr(ext.num||ext.title||ext.id)+'</span>'+_frBadge(ext.etat)+(url?'<a href="'+url+'" target="_blank" rel="noopener noreferrer" class="lfr-open-link" onclick="event.stopPropagation()">Ouvrir ↗</a>':'')+'</div>';
+      h+='<div class="lfr-detail-section-item"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-weight:700;color:var(--navy)">'+_escFr(ext.num||ext.title||ext.id)+'</span>'+_frBadge(ext.etat)+(url?'<a href="'+url+('" target="_blank" rel="noopener noreferrer" class="lfr-open-link" data-lk-click="' + _lkN + 'event.stopPropagation()">Ouvrir ↗</a>'):'')+'</div>';
       if(ext.values.length)h+='<div style="font-size:12px;color:var(--text-mid);line-height:1.6">'+_escFr(_stripHtml(ext.values.join(' ')).slice(0,500))+'</div>';
       h+='</div>';
     });
@@ -845,7 +845,7 @@ function _frRenderArticleList(articles){
       var modDate=_fmtDate(art.modificatorDate);
       modInfo='<div class="lfr-article-mod">';
       modInfo+='<span style="font-size:10px;color:var(--gray-text)">Modifié par : </span>';
-      if(modUrl)modInfo+='<a href="'+modUrl+'" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--blue);text-decoration:none" onclick="event.stopPropagation()">'+_escFr(modLabel)+'</a>';
+      if(modUrl)modInfo+='<a href="'+modUrl+('" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--blue);text-decoration:none" data-lk-click="' + _lkN + 'event.stopPropagation()">')+_escFr(modLabel)+'</a>';
       else modInfo+='<span style="font-size:10px;color:var(--text-mid)">'+_escFr(modLabel)+'</span>';
       if(modDate)modInfo+=' <span style="font-size:10px;color:var(--gray-text)">('+modDate+')</span>';
       modInfo+='</div>';
@@ -866,7 +866,7 @@ function _frRenderArticleList(articles){
     h+=versionInfo;
     if(dateLabel)h+='<span style="font-size:10px;color:var(--gray-text)">'+_escFr(dateLabel)+'</span>';
     h+='</div>';
-    if(artUrl)h+='<a href="'+artUrl+'" target="_blank" rel="noopener noreferrer" class="lfr-open-link" onclick="event.stopPropagation()">Ouvrir ↗</a>';
+    if(artUrl)h+='<a href="'+artUrl+('" target="_blank" rel="noopener noreferrer" class="lfr-open-link" data-lk-click="' + _lkN + 'event.stopPropagation()">Ouvrir ↗</a>');
     h+='</div>';
     if(modInfo)h+='<div style="padding:0 14px 6px;background:var(--white)">'+modInfo+'</div>';
     if(hasContent) h+='<div class="lfr-article-content" id="'+uid+'" style="display:none"><div class="lfr-detail-content" style="max-height:300px">'+content+'</div></div>';

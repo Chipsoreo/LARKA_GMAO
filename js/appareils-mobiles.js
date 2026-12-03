@@ -25,7 +25,7 @@ function ouvrirMesAppareils() {
   openModal('Mes appareils mobiles', `<div id="appMob">
       <p style="margin-top:0">L'app mobile Larka fonctionne hors ligne. Reliée à ce serveur, elle se synchronise dès que le réseau le permet.
         Un appareil relié ici utilise <b>votre compte (${escHtml(u.Login || '')})</b> : il pourra modifier sur le serveur ce que vous avez le droit de modifier.</p>
-      <button class="btn btn-primary" onclick="appMobInviter()">Relier un de mes appareils</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}appMobInviter()">Relier un de mes appareils</button>
       <div id="appMobInvit" style="margin-top:12px"></div>
       <h4 style="margin:18px 0 6px">Mes appareils reliés</h4>
       <div id="appMobListe">Chargement…</div>
@@ -52,7 +52,7 @@ async function appMobListe() {
     z.innerHTML = `<table class="table" style="width:100%;font-size:13px"><thead><tr><th>Appareil</th>${_appMob.tous ? '<th>Compte</th>' : ''}<th>Relié le</th><th>Dernière synchronisation</th><th></th></tr></thead><tbody>
       ${l.map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}"><td>${escHtml(a.nom || '')}</td>${_appMob.tous ? `<td>${escHtml(a.login || '')}</td>` : ''}<td>${escHtml((a.relie_le || '').slice(0, 16))}</td>
         <td>${a.actif ? escHtml((a.vu_le || '').slice(0, 16)) : 'délié'}</td>
-        <td>${a.actif ? `<button class="btn btn-ghost btn-sm" onclick="appMobRevoquer(${a.id})">Délier</button>` : ''}</td></tr>`).join('')}
+        <td>${a.actif ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}appMobRevoquer(${a.id})">Délier</button>` : ''}</td></tr>`).join('')}
       </tbody></table>`;
   } catch (e) { z.innerHTML = errorHtml(e.message); }
 }
@@ -103,7 +103,7 @@ async function appMobInviter() {
           <p style="margin:0 0 4px">Ou saisissez le code :</p>
           <div id="appMobCode" style="font-size:26px;font-weight:700;letter-spacing:3px;font-family:monospace">${escHtml(inv.code)}</div>
           <label style="display:block;margin-top:8px;font-size:12px">Adresse du serveur vue par l'appareil
-            <input id="appMobUrl" class="form-control" value="${escHtml(url)}" onchange="appMobQr()"></label>
+            <input id="appMobUrl" class="form-control" value="${escHtml(url)}" data-lk-change="${_lkN}appMobQr()"></label>
           ${local ? `<p style="font-size:12px;color:var(--orange,#b45309);margin:6px 0 0">Ce navigateur utilise ${escHtml(location.host)} : l'appareil ne peut pas joindre cette adresse. Vérifiez l'adresse ci-dessus (réseau local) ; le serveur doit être démarré ouvert au réseau (option --host 0.0.0.0) et le pare-feu doit laisser passer le port.</p>` : ''}
           <p style="font-size:12px;color:var(--gray-text);margin:6px 0 0">Code valable 15 minutes, une seule fois, pour votre compte uniquement.</p>
         </div>
@@ -143,9 +143,9 @@ async function appMobSuivre() {
           <p style="margin:0">Code de vérification : <span id="appMobVerif" style="font-size:24px;font-weight:700;letter-spacing:3px;font-family:monospace">${escHtml(String(e.verif).replace(/^(\d{3})(\d{3})$/, '$1 $2'))}</span></p>
           <p style="margin:2px 0 8px;font-size:12px">Vérifiez que l'appareil affiche <b>le même code</b>. <span id="appMobTel">${tel}</span></p>
           ${_appMobLocal() ? `<label style="font-size:12px;display:block;max-width:320px">Votre mot de passe, pour confirmer
-            <input id="appMobMdp" type="password" class="form-control" autocomplete="current-password" onkeydown="if(event.key==='Enter') appMobDecider(true)"></label>` : ''}
-          <div style="margin-top:8px"><button class="btn btn-primary" onclick="appMobDecider(true)">Accepter</button>
-          <button class="btn btn-ghost" onclick="appMobDecider(false)">Refuser</button></div>
+            <input id="appMobMdp" type="password" class="form-control" autocomplete="current-password" data-lk-keydown="${_lkN}if(event.key==='Enter') appMobDecider(true)"></label>` : ''}
+          <div style="margin-top:8px"><button class="btn btn-primary" data-lk-click="${_lkN}appMobDecider(true)">Accepter</button>
+          <button class="btn btn-ghost" data-lk-click="${_lkN}appMobDecider(false)">Refuser</button></div>
         </div>`;
     } else {
       const t = document.getElementById('appMobTel');

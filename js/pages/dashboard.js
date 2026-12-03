@@ -74,16 +74,16 @@ async function renderDashboard() {
           <div class="card-title">${lk('file-pen-line')} Dernières demandes</div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <div style="display:flex;border:1px solid var(--gray-border);border-radius:6px;overflow:hidden;background:var(--gray-bg)">
-              <button id="dbTab_tech" onclick="switchDashboardDemTab('tech')"
+              <button id="dbTab_tech" data-lk-click="${_lkN}switchDashboardDemTab('tech')"
                 style="padding:4px 12px;border:none;font-size:12px;cursor:pointer;background:var(--blue);color:white;font-weight:600;display:flex;align-items:center;gap:4px">
                 ${lk('wrench')} Technique<span style="background:rgba(255,255,255,.3);border-radius:8px;padding:0 5px;font-size:10px;margin-left:2px">${demandesTech.length}</span>
               </button>
-              <button id="dbTab_arch" onclick="switchDashboardDemTab('arch')"
+              <button id="dbTab_arch" data-lk-click="${_lkN}switchDashboardDemTab('arch')"
                 style="padding:4px 12px;border:none;font-size:12px;cursor:pointer;background:transparent;color:var(--gray-text);font-weight:400;display:flex;align-items:center;gap:4px">
                 ${lk('archive')} Archive<span style="background:var(--gray-border);border-radius:8px;padding:0 5px;font-size:10px;margin-left:2px;color:${demandesArch.length>0?'var(--orange)':'var(--gray-text)'}">${demandesArch.length}</span>
               </button>
             </div>
-            <button class="btn btn-ghost btn-sm" id="dbTabLink" onclick="navigate('demandes')">Voir tout →</button>
+            <button class="btn btn-ghost btn-sm" id="dbTabLink" data-lk-click="${_lkN}navigate('demandes')">Voir tout →</button>
           </div>
         </div>
 
@@ -103,8 +103,8 @@ async function renderDashboard() {
       demandesTech.forEach(d => {
         const jours = Math.floor((Date.now()-new Date(d.DateCreation).getTime())/(864e5));
         html += `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer"
-          onclick="navigate('demandes')"
-          onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+          data-lk-click="${_lkN}navigate('demandes')"
+          data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td style="padding:10px 16px;font-weight:500">${escHtml(d.Titre||'')}</td>
           <td style="padding:10px 16px">${badgeU(d.Urgence)}</td>
           <td style="padding:10px 16px">${badgeS(d.Statut)}</td>
@@ -135,8 +135,8 @@ async function renderDashboard() {
         const prestaLabel = {Archivage:(lk('package') + ' Archivage'), Desarchivage:(lk('folders') + ' Désarchivage')}[archInfo?.prestaArchive] || '—';
         const jours = Math.floor((Date.now()-new Date(d.DateCreation).getTime())/(864e5));
         html += `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer"
-          onclick="navigate('archives')"
-          onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+          data-lk-click="${_lkN}navigate('archives')"
+          data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
           <td style="padding:10px 16px;font-weight:500">${prestaLabel}</td>
           <td style="padding:10px 16px">${badgeS(d.Statut)}</td>
           <td style="padding:10px 16px;color:var(--gray-text)">${escHtml(d.NomDeclarant||'—')}</td>
@@ -155,7 +155,7 @@ async function renderDashboard() {
         <div class="card">
           <div class="card-header">
             <div class="card-title">${lk('package')} Alertes stock</div>
-            <button class="btn btn-ghost btn-sm" onclick="navigate('stock')">Gérer →</button>
+            <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate('stock')">Gérer →</button>
           </div>
           <div class="stock-alert-list">`;
 
@@ -184,7 +184,7 @@ async function renderDashboard() {
           <div class="card-header" style="flex-wrap:wrap;gap:8px">
             <div class="card-title">${lk('trending-up')} Interventions <span id="dbIntervTotal" style="font-size:12px;font-weight:400;color:var(--gray-text)"></span></div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-              <select id="dbIntervPeriod" onchange="_dbIntervPeriodChange(this.value)"
+              <select id="dbIntervPeriod" data-lk-change="${_lkN}_dbIntervPeriodChange(this.value)"
                 style="padding:4px 8px;border:1px solid var(--gray-border);border-radius:6px;background:var(--card-bg);font-size:12px;color:var(--text);cursor:pointer">
                 <option value="3">3 mois</option>
                 <option value="6" selected>6 mois</option>
@@ -196,7 +196,7 @@ async function renderDashboard() {
                 <input type="month" id="dbIntervDebut" style="padding:3px 6px;border:1px solid var(--gray-border);border-radius:6px;background:var(--card-bg);font-size:12px;color:var(--text)">
                 <span style="color:var(--gray-text)">→</span>
                 <input type="month" id="dbIntervFin" style="padding:3px 6px;border:1px solid var(--gray-border);border-radius:6px;background:var(--card-bg);font-size:12px;color:var(--text)">
-                <button onclick="_dbIntervApplyRange()" style="padding:4px 10px;border:none;border-radius:6px;background:var(--blue);color:#fff;font-size:12px;cursor:pointer">OK</button>
+                <button data-lk-click="${_lkN}_dbIntervApplyRange()" style="padding:4px 10px;border:none;border-radius:6px;background:var(--blue);color:#fff;font-size:12px;cursor:pointer">OK</button>
               </span>
             </div>
           </div>
@@ -444,19 +444,19 @@ function _dbIntPeindre() {
           <div class="card-title">${lk('wrench')} Interventions</div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <div style="display:flex;border:1px solid var(--gray-border);border-radius:6px;overflow:hidden;background:var(--gray-bg)">
-              ${ongletsInt.map(([k, ic, l, n, coul]) => `<button id="dbIntTab_${k}" onclick="_dbOngletInterventions('${k}')"
+              ${ongletsInt.map(([k, ic, l, n, coul]) => `<button id="dbIntTab_${k}" data-lk-click="${_lkN}_dbOngletInterventions(${jsArg(k)})"
                 style="padding:4px 12px;border:none;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px;${k === ongletActif ? 'background:var(--blue);color:white;font-weight:600' : 'background:transparent;color:var(--gray-text);font-weight:400'}">
                 ${ic} ${l}<span class="db-int-compte" style="border-radius:8px;padding:0 5px;font-size:10px;margin-left:2px;${k === ongletActif ? 'background:rgba(255,255,255,.3)' : 'background:var(--gray-border)'}${n && coul ? ';color:' + (k === ongletActif ? 'white' : coul) : ''}">${n.toLocaleString('fr-FR')}</span>
               </button>`).join('')}
             </div>
-            <button class="btn btn-ghost btn-sm" onclick="navigate('${({ 'Préventive': 'preventif', 'Contrôle réglementaire': 'controles' })[type] || 'interventions'}')">Voir tout →</button>
+            <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate(${jsArg(({ 'Préventive': 'preventif', 'Contrôle réglementaire': 'controles' })[type] || 'interventions')})">Voir tout →</button>
           </div>
         </div>
         <div id="dbIntTypes" role="tablist" aria-label="Type d'intervention (vaut aussi pour le graphe)"
           style="display:flex;gap:2px;flex-wrap:wrap;padding:0 16px;border-bottom:1px solid var(--gray-border)">
           ${ongletsType.map(([t, l]) => {
             const on = t === type;
-            return `<button type="button" role="tab" aria-selected="${on}" onclick="_dbTypeInterv(${jsArg(t)})"
+            return `<button type="button" role="tab" aria-selected="${on}" data-lk-click="${_lkN}_dbTypeInterv(${jsArg(t)})"
               style="padding:8px 12px;border:none;background:transparent;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:5px;
                 border-bottom:3px solid ${on ? 'var(--blue)' : 'transparent'};color:${on ? 'var(--blue)' : 'var(--gray-text)'};font-weight:${on ? '600' : '400'}">
               ${escHtml(l)}<span style="border-radius:8px;padding:0 6px;font-size:10px;background:${on ? 'var(--blue-pale, #dbeafe)' : 'var(--gray-border)'}">${compteType(t).toLocaleString('fr-FR')}</span>
@@ -476,7 +476,7 @@ function _dbIntPeindre() {
     const cache = k >= DB_LIGNES_PREVUES;
     const li = lieu(ip);
     return `<tr style="border-bottom:1px solid var(--gray-border)${cache ? ';display:none' : ''}" ${cache ? `data-db-plus="${cle}"` : ''}
-      onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+      data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
       <td style="padding:8px 10px;white-space:nowrap">
         <div style="font-weight:500">${datePrev}</div>
         <div style="font-size:11px">${joursLabel}</div>
@@ -491,9 +491,9 @@ function _dbIntPeindre() {
       <td style="padding:8px 10px;text-align:center;white-space:nowrap">
         <div style="display:flex;gap:4px;justify-content:center">
           ${canEdit() ? `<button class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 8px;color:var(--blue);border-color:var(--blue)"
-            onclick="event.stopPropagation();modifierDatePrevue(${ip.Id},${jsArg(ip.DateIntervention || '')},${jsArg(ip.Description || '')})">${lk('calendar')} Date</button>` : ''}
+            data-lk-click="${_lkN}event.stopPropagation();modifierDatePrevue(${ip.Id},${jsArg(ip.DateIntervention || '')},${jsArg(ip.Description || '')})">${lk('calendar')} Date</button>` : ''}
           ${canEdit() ? `<button class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 8px;color:var(--teal);border-color:var(--teal)"
-            onclick="event.stopPropagation();realiserPrevue(${ip.Id},${jsArg(ip.Description || '')})">${lk('circle-check', 'ok')} Réalisé</button>` : ''}
+            data-lk-click="${_lkN}event.stopPropagation();realiserPrevue(${ip.Id},${jsArg(ip.Description || '')})">${lk('circle-check', 'ok')} Réalisé</button>` : ''}
         </div>
       </td>
     </tr>`;
@@ -532,8 +532,8 @@ function _dbIntPeindre() {
       const cache = k >= DB_LIGNES_EN_COURS;
       const li = lieu(ic);
       html += `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer${cache ? ';display:none' : ''}" ${cache ? 'data-db-plus="encours"' : ''}
-        onclick="navigate('${({ 'Préventive': 'preventif', 'Contrôle réglementaire': 'controles' })[ic.Type] || 'interventions'}');setTimeout(()=>editInterv(${parseInt(ic.Id)}),300)"
-        onmouseover="this.style.background='var(--gray-bg)'" onmouseout="this.style.background=''">
+        data-lk-click="${_lkN}navigate(${jsArg(({ 'Préventive': 'preventif', 'Contrôle réglementaire': 'controles' })[ic.Type] || 'interventions')});Lk.apres(300, 'editInterv', ${parseInt(ic.Id)})"
+        data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'" data-lk-mouseout="${_lkN}this.style.background=''">
         <td style="padding:8px 10px">
           <div style="font-weight:600;color:var(--blue)">${escHtml(qui)}</div>
           ${ic.AgentEmail ? `<div style="font-size:10px;color:var(--gray-text)">${escHtml(ic.AgentEmail || '')}</div>` : ''}
@@ -567,8 +567,8 @@ function _dbPiedListe(cle, charges, visibles, totalReel) {
   const caches = charges - visibles;
   return `<div id="dbPied_${cle}" style="padding:10px 16px;display:flex;gap:10px;align-items:center;font-size:12px;color:var(--gray-text)">
     <span>${visibles} sur ${total.toLocaleString('fr-FR')}</span>
-    ${caches > 0 ? `<button class="btn btn-ghost btn-sm" onclick="_dbDeplier('${cle}', this)">Afficher ${caches > 1 ? 'les ' + caches + ' autres' : "l'autre"}</button>` : ''}
-    ${total > charges ? `<button class="btn btn-ghost btn-sm" onclick="navigate('interventions')">Toutes dans Interventions →</button>` : ''}
+    ${caches > 0 ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_dbDeplier(${jsArg(cle)}, this)">Afficher ${caches > 1 ? 'les ' + caches + ' autres' : "l'autre"}</button>` : ''}
+    ${total > charges ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate('interventions')">Toutes dans Interventions →</button>` : ''}
   </div>`;
 }
 

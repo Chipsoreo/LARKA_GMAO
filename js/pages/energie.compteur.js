@@ -58,7 +58,7 @@ async function editCompteur(id, typeForce) {
     </div>
     <div class="form-group">
       <label class="form-label">Type</label>
-      <select class="form-control" id="f_type" onchange="document.getElementById('blocChauffageTED').style.display=this.value==='Chauffage'?'block':'none';_updateContratsParType(this.value)">
+      <select class="form-control" id="f_type" data-lk-change="${_lkN}_compteurTypeChange(this.value)">
         ${Object.keys(ENERGIE_CONFIG).map(k=>`<option ${type===k?'selected':''}>${k}</option>`).join('')}
       </select>
     </div>
@@ -93,7 +93,7 @@ async function editCompteur(id, typeForce) {
     <div class="form-group" style="grid-column:span 2">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--blue)">
         <input type="checkbox" id="f_multi" ${isMulti?'checked':''}
-          onchange="toggleSousCompteursCfg()" style="width:18px;height:18px;accent-color:var(--blue)">
+          data-lk-change="${_lkN}toggleSousCompteursCfg()" style="width:18px;height:18px;accent-color:var(--blue)">
         ${lk('plug')} Plusieurs compteurs (multi-compteur)
       </label>
       <div style="font-size:11px;color:var(--gray-text);margin-top:4px">
@@ -105,7 +105,7 @@ async function editCompteur(id, typeForce) {
   <div id="blocSousCompteursCfg" style="display:${isMulti?'block':'none'};margin-top:12px;border-top:1px solid var(--gray-border);padding-top:12px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
       <div style="font-size:12px;font-weight:700;color:var(--gray-text)">Sous-compteurs</div>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="addSousCompteurLigne()" style="color:var(--blue);font-size:12px">+ Ajouter</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}addSousCompteurLigne()" style="color:var(--blue);font-size:12px">+ Ajouter</button>
     </div>
     <div id="sousCompteursLignes" style="display:flex;flex-direction:column;gap:8px"></div>
     <div style="font-size:11px;color:var(--gray-text);margin-top:8px">
@@ -144,7 +144,7 @@ async function editCompteur(id, typeForce) {
           <div style="display:flex;gap:6px">
             <input class="form-control" id="f_reseauChaleurNom" value="${escHtml(tedCfg.reseauNom||'')}"
               placeholder="Nom du réseau (ex: CPCU Paris)" style="flex:1">
-            <button type="button" class="btn btn-sm" onclick="rechercherReseauChaleur()"
+            <button type="button" class="btn btn-sm" data-lk-click="${_lkN}rechercherReseauChaleur()"
               style="background:#16a34a;color:white;border:none;font-size:11px;white-space:nowrap">
               ${lk('search')} Chercher
             </button>
@@ -160,7 +160,7 @@ async function editCompteur(id, typeForce) {
           <input class="form-control" type="number" step="0.0001" id="f_coeffCO2"
             value="${tedCfg.coeffCO2||''}" placeholder="0.112"
             style="font-weight:700;color:#16a34a;border-color:#16a34a"
-            oninput="_previewCO2Chauffage()">
+            data-lk-input="${_lkN}_previewCO2Chauffage()">
           <div style="font-size:10px;color:var(--gray-text);margin-top:3px" id="co2ChauffPreview">
             ${tedCfg.coeffCO2 ? '→ ' + (tedCfg.coeffCO2 * 1000).toFixed(1) + ' gCO₂/kWh' : 'Défaut : 0.112 kgCO₂/kWh (mix moyen France)'}
           </div>
@@ -174,7 +174,7 @@ async function editCompteur(id, typeForce) {
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--blue)">
         <input type="checkbox" id="f_repartitionActive" ${hasRepart?'checked':''}
-          onchange="toggleRepartitionPresta()" style="width:18px;height:18px;accent-color:var(--blue)">
+          data-lk-change="${_lkN}toggleRepartitionPresta()" style="width:18px;height:18px;accent-color:var(--blue)">
         ${lk('wallet')} Répartir la facture entre plusieurs prestataires
       </label>
     </div>
@@ -189,7 +189,7 @@ async function editCompteur(id, typeForce) {
       </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="addRepartitionLigne()" style="color:var(--blue);font-size:12px">
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}addRepartitionLigne()" style="color:var(--blue);font-size:12px">
           + Ajouter un prestataire
         </button>
         <div style="display:flex;align-items:center;gap:8px">
@@ -352,7 +352,7 @@ function addRepartitionLigne(data) {
   ligne.innerHTML = `
     <div style="flex:2;min-width:0">
       <div style="font-size:10px;color:var(--gray-text);margin-bottom:3px">Prestataire (contrat ou nom libre)</div>
-      <select class="form-control repart-contrat" onchange="onRepartContratChange(this)" style="font-size:12px">
+      <select class="form-control repart-contrat" data-lk-change="${_lkN}onRepartContratChange(this)" style="font-size:12px">
         ${optsContrats}
       </select>
       <input class="form-control repart-nom" value="${!contratId ? nomPresta : ''}"
@@ -363,12 +363,12 @@ function addRepartitionLigne(data) {
       <div style="font-size:10px;color:var(--gray-text);margin-bottom:3px">Pourcentage</div>
       <div style="display:flex;align-items:center;gap:4px">
         <input class="form-control repart-pct" type="number" min="0" max="100" step="0.1"
-          value="${pct}" oninput="updateRepartitionTotal()" style="font-size:13px;font-weight:600;text-align:center">
+          value="${pct}" data-lk-input="${_lkN}updateRepartitionTotal()" style="font-size:13px;font-weight:600;text-align:center">
         <span style="font-weight:700;color:var(--gray-text)">%</span>
       </div>
     </div>
     <div style="flex:0 0 auto;padding-top:14px">
-      <button type="button" class="icon-btn delete" onclick="removeRepartitionLigne(this)" title="Supprimer"
+      <button type="button" class="icon-btn delete" data-lk-click="${_lkN}removeRepartitionLigne(this)" title="Supprimer"
         style="font-size:14px;padding:4px">${lk('trash')}</button>
     </div>
   `;
@@ -478,7 +478,7 @@ function addSousCompteurLigne(data) {
       <input class="form-control souscpt-nom" value="${escHtml(nom)}" placeholder="Ex: Cuisine" style="font-size:12px">
     </div>
     <div style="flex:0 0 auto;padding-top:14px">
-      <button type="button" class="icon-btn delete" onclick="removeSousCompteurLigne(this)" title="Supprimer" style="font-size:14px;padding:4px">${lk('trash')}</button>
+      <button type="button" class="icon-btn delete" data-lk-click="${_lkN}removeSousCompteurLigne(this)" title="Supprimer" style="font-size:14px;padding:4px">${lk('trash')}</button>
     </div>
   `;
   cont.appendChild(ligne);
@@ -550,7 +550,7 @@ function _afficherResultatsReseau(reseaux) {
   var html = '<div style="margin-top:8px;border:1px solid #bbf7d0;border-radius:8px;background:#f0fdf4;padding:12px;max-height:260px;overflow-y:auto">';
   html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
   html += '<span style="font-size:11px;color:#166534;font-weight:600">' + reseaux.length + ' réseau(x) trouvé(s) — cliquez pour sélectionner</span>';
-  html += '<button type="button" onclick="document.getElementById(\'reseauResultats\').innerHTML=\'\'" style="font-size:10px;background:none;border:none;color:var(--gray-text);cursor:pointer">✕ Fermer</button>';
+  html += ('<button type="button" data-lk-click="' + _lkN + 'Lk.vider(\'reseauResultats\')" style="font-size:10px;background:none;border:none;color:var(--gray-text);cursor:pointer">✕ Fermer</button>');
   html += '</div>';
   html += '<table style="width:100%;border-collapse:collapse;font-size:11px">';
   html += '<thead><tr style="background:#dcfce7">';
@@ -570,7 +570,7 @@ function _afficherResultatsReseau(reseaux) {
     var co2Color = (r.co2 !== null && r.co2 <= 100) ? '#16a34a' : (r.co2 !== null && r.co2 <= 200) ? '#f59e0b' : '#ef4444';
     var rJson = escHtml(JSON.stringify(r));
 
-    html += '<tr style="border-bottom:1px solid #d1fae5;cursor:pointer" onclick="_selectReseau(' + rJson + ')" onmouseover="this.style.background=\'#dcfce7\'" onmouseout="this.style.background=\'\'">';
+    html += ('<tr style="border-bottom:1px solid #d1fae5;cursor:pointer" data-lk-click="' + _lkN + '_selectReseau(') + rJson + (')" data-lk-mouseover="' + _lkN + 'this.style.background=\'#dcfce7\'" data-lk-mouseout="' + _lkN + 'this.style.background=\'\'">');
     html += '<td style="padding:5px 6px;font-weight:600">' + escHtml(r.nom || '—') + '</td>';
     html += '<td style="padding:5px 6px;color:var(--gray-text)">' + escHtml(r.commune || '—') + '</td>';
     html += '<td style="padding:5px 6px;text-align:center;font-family:monospace;font-size:10px">' + escHtml(r.id_reseau || '—') + '</td>';
@@ -620,10 +620,17 @@ function _selectReseau(r) {
   var co2Val = r.co2_acv || r.co2 || '?';
   previewEl.innerHTML = '<div style="padding:8px 12px;background:#dcfce7;border:1px solid #86efac;border-radius:6px;font-size:11px;color:#166534;display:flex;align-items:center;gap:8px">' +
     ('<span style="font-size:16px">' + lk('circle-check', 'ok') + '</span>') +
-    '<div><strong>' + (r.nom || r.id_reseau) + '</strong> — ' + (r.commune || '') +
+    '<div><strong>' + escHtml(r.nom || r.id_reseau) + '</strong> — ' + escHtml(r.commune || '') +
     '<br>CO₂ ACV : <strong>' + co2Val + ' gCO₂/kWh</strong> → <strong>' + (co2Val / 1000).toFixed(4) + ' kgCO₂/kWh</strong>' +
     (r.taux_enrr !== null ? ' · EnR&R : ' + r.taux_enrr + '%' : '') +
     ' · ID : ' + (r.id_reseau || '—') + '</div></div>';
 
   toast('Réseau « ' + (r.nom || r.id_reseau) + ' » sélectionné.', 'success');
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _compteurTypeChange(type) {
+  const b = document.getElementById('blocChauffageTED');
+  if (b) b.style.display = type === 'Chauffage' ? 'block' : 'none';
+  _updateContratsParType(type);
 }

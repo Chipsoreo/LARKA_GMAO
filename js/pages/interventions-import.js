@@ -224,8 +224,8 @@ function _iiRenderStepper() {
 
 function _iiPied(retour, suivant, suivantActif = true, libelleSuivant = 'Suivant ▶') {
   return '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">'
-    + (retour ? '<button class="btn btn-secondary" onclick="' + retour + '">◀ Retour</button>' : '<button class="btn btn-secondary" onclick="closeModal()">Annuler</button>')
-    + '<button class="btn btn-primary" onclick="' + suivant + '" ' + (suivantActif ? '' : 'disabled') + '>' + libelleSuivant + '</button></div>';
+    + (retour ? ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '') + retour + '">◀ Retour</button>' : ('<button class="btn btn-secondary" data-lk-click="' + _lkN + 'closeModal()">Annuler</button>'))
+    + ('<button class="btn btn-primary" data-lk-click="' + _lkN + '') + suivant + '" ' + (suivantActif ? '' : 'disabled') + '>' + libelleSuivant + '</button></div>';
 }
 
 // ══════════════ ÉTAPE 1 — Type des interventions ══════════════
@@ -233,7 +233,7 @@ function _iiStep1() {
   const m = _II.mode;
   const carte = (val, icone, titre, texte, couleur, reco) => {
     const a = m === val;
-    return '<div onclick="_iiSetMode(' + jsArg(val) + ')" style="cursor:pointer;padding:14px;border:2px solid ' + (a ? couleur : 'var(--gray-border)') + ';border-radius:10px;background:' + (a ? (val === 'auto' ? '#f0fdf4' : 'var(--blue-pale)') : 'var(--white)') + ';transition:all .15s;position:relative">'
+    return ('<div data-lk-click="' + _lkN + '_iiSetMode(') + jsArg(val) + ')" style="cursor:pointer;padding:14px;border:2px solid ' + (a ? couleur : 'var(--gray-border)') + ';border-radius:10px;background:' + (a ? (val === 'auto' ? '#f0fdf4' : 'var(--blue-pale)') : 'var(--white)') + ';transition:all .15s;position:relative">'
       + (a && reco ? '<div style="position:absolute;top:6px;right:6px;background:#16a34a;color:#fff;font-size:9px;padding:2px 6px;border-radius:8px;font-weight:700">RECOMMANDÉ</div>' : '')
       + '<div style="font-size:24px;text-align:center;margin-bottom:6px">' + lk(icone) + '</div>'
       + '<div style="font-weight:700;text-align:center;font-size:13px;color:' + (a ? couleur : 'var(--text)') + '">' + titre + '</div>'
@@ -251,7 +251,7 @@ function _iiStep1() {
       + '<strong>' + lk('wand-sparkles') + ' Comment fonctionne l\'auto-détection ?</strong><br>'
       + '• <strong>Préventif, entretien, visite…</strong> → Préventive ; <strong>VGP, vérification périodique, réglementaire…</strong> → Contrôle réglementaire<br>'
       + '• <strong>Correctif, curatif, dépannage, réparation…</strong> → Curative ; un type inconnu est proposé à l\'ajout dans la liste des types<br>'
-      + '• Ligne sans type : <select class="form-control" style="display:inline-block;width:auto;font-size:12px;padding:2px 6px" onchange="_II.typeDefaut=this.value">'
+      + ('• Ligne sans type : <select class="form-control" style="display:inline-block;width:auto;font-size:12px;padding:2px 6px" data-lk-change="' + _lkN + '_II.typeDefaut=this.value">')
       + _iiTypes().map(t => '<option ' + (t === _II.typeDefaut ? 'selected' : '') + '>' + _esc(t) + '</option>').join('') + '</select></div>';
   } else if (_II_NATURES.includes(m)) {
     html += '<div style="padding:12px;background:var(--blue-pale);border:1px solid var(--blue);border-radius:8px;margin-bottom:14px;font-size:12px">'
@@ -267,17 +267,17 @@ function _iiStep2() {
   let html = '<div style="text-align:center;padding:24px 20px;border:2px dashed var(--gray-border);border-radius:10px;background:var(--gray-bg);margin-bottom:14px">';
   html += '<div style="font-size:28px;margin-bottom:8px">' + lk('folder-open') + '</div>';
   html += '<div style="font-size:13px;color:var(--text);margin-bottom:12px">Fichier <strong>Excel (.xlsx, .xls)</strong> ou <strong>CSV</strong> : une intervention par ligne</div>';
-  html += '<input type="file" id="iiFile" accept=".xlsx,.xls,.csv" onchange="_iiFileSelected(event)" style="display:none">';
-  html += '<button class="btn btn-primary" onclick="document.getElementById(\'iiFile\').click()">' + lk('folder') + ' Choisir un fichier</button> ';
-  html += '<button class="btn btn-ghost" onclick="_iiModele()" title="Un fichier CSV avec les colonnes reconnues et deux exemples">' + lk('download') + ' Télécharger un modèle</button>';
+  html += ('<input type="file" id="iiFile" accept=".xlsx,.xls,.csv" data-lk-change="' + _lkN + '_iiFileSelected(event)" style="display:none">');
+  html += ('<button class="btn btn-primary" data-lk-click="' + _lkN + 'Lk.cliquer(\'iiFile\')">') + lk('folder') + ' Choisir un fichier</button> ';
+  html += ('<button class="btn btn-ghost" data-lk-click="' + _lkN + '_iiModele()" title="Un fichier CSV avec les colonnes reconnues et deux exemples">') + lk('download') + ' Télécharger un modèle</button>';
   html += '<div id="iiFileInfo" style="margin-top:12px;font-size:12px;color:var(--gray-text)"></div>';
   html += '</div>';
   if (_II.sheetNames.length) {
     html += '<div style="display:flex;gap:14px;margin-bottom:12px;align-items:end;flex-wrap:wrap">';
-    html += '<div style="flex:1;min-width:200px"><label class="form-label">Feuille à importer</label><select class="form-control" onchange="_iiSheetSelected(this.value)">'
+    html += ('<div style="flex:1;min-width:200px"><label class="form-label">Feuille à importer</label><select class="form-control" data-lk-change="' + _lkN + '_iiSheetSelected(this.value)">')
       + _II.sheetNames.map(s => '<option value="' + _esc(s) + '" ' + (s === _II.selectedSheet ? 'selected' : '') + '>' + _esc(s) + '</option>').join('') + '</select></div>';
     if (_II.rawRows.length && _II.orientation !== 'planning') {
-      html += '<div><label class="form-label">' + (_II.orientation === 'colonnes' ? 'Colonne des titres' : 'Ligne d\'en-tête') + '</label><select class="form-control" onchange="_iiHeaderRowChanged(this.value)">';
+      html += '<div><label class="form-label">' + (_II.orientation === 'colonnes' ? 'Colonne des titres' : 'Ligne d\'en-tête') + ('</label><select class="form-control" data-lk-change="' + _lkN + '_iiHeaderRowChanged(this.value)">');
       for (let i = 0; i < Math.min(20, _II.rawRows.length); i++) {
         const ap = (_II.rawRows[i] || []).map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(' · ');
         html += '<option value="' + i + '" ' + (i === _II.headerRowIdx ? 'selected' : '') + '>' + _esc(_biRefLong(_II.orientation, _II.refs[i] || i + 1)) + (ap ? ' — ' + _esc(ap.substring(0, 50)) : '') + '</option>';
@@ -574,7 +574,7 @@ function _iiPlanningHtml() {
   let html = '';
   if (feuilles.length > 1) {
     html += '<label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;font-size:12px;cursor:pointer;padding:8px 10px;background:var(--gray-bg);border-radius:8px">'
-      + '<input type="checkbox" ' + (_II.planningToutes ? 'checked' : '') + ' onchange="_iiPlanningToutes(this.checked)" style="margin-top:2px">'
+      + '<input type="checkbox" ' + (_II.planningToutes ? 'checked' : '') + (' data-lk-change="' + _lkN + '_iiPlanningToutes(this.checked)" style="margin-top:2px">')
       + '<span><strong>Importer les ' + feuilles.length + ' feuilles de ce planning</strong> (' + _esc(feuilles.join(', ')) + ')'
       + '<br><span style="color:var(--gray-text)">Le nom de la feuille (le site) devient le lieu / bâtiment de chaque passage.</span></span></label>';
   }
@@ -883,16 +883,16 @@ function _iiStep3() {
   if (aVoir) html += '<span style="background:#fef3c7;color:#854d0e;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p jaune') + ' ' + aVoir + ' à vérifier</span>';
   const pS = total ? Math.round(sures / total * 100) : 0, pA = total ? Math.round(assignees / total * 100) : 0;
   html += '<div style="flex:1;height:6px;background:var(--gray-border);border-radius:3px;overflow:hidden;min-width:80px"><div style="width:' + pA + '%;height:100%;background:linear-gradient(90deg,#16a34a 0%,#16a34a ' + pS + '%,#eab308 ' + pS + '%,#eab308 ' + pA + '%);transition:width .2s"></div></div>';
-  html += '<button onclick="_iiUpdateHeaders();_iiPrepareValueMaps();_iiRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>';
-  if (_II.iaDispo) html += '<button id="iiBtnIa" onclick="_iiProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">' + lk('bot') + ' Proposer avec l\'IA</button>';
-  html += '<button onclick="_II.mapping={};_II.nouvellesCases={};_II.headers.forEach(h=>{h.score=0;h.reasons=[]});_iiPrepareValueMaps();_iiRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>';
+  html += ('<button data-lk-click="' + _lkN + '_iiUpdateHeaders();_iiPrepareValueMaps();_iiRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>');
+  if (_II.iaDispo) html += ('<button id="iiBtnIa" data-lk-click="' + _lkN + '_iiProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">') + lk('bot') + ' Proposer avec l\'IA</button>';
+  html += ('<button data-lk-click="' + _lkN + '_iiOublierCorrespondances()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>');
   html += '</div>';
 
   const libres = _II.headers.filter(h => !_II.mapping[h.idx] && (h.samples || []).length).length;
   if (libres && typeof ChampsPerso !== 'undefined') {
     html += '<div style="display:flex;align-items:center;gap:10px;margin:-4px 0 12px;padding:8px 12px;background:#f5f3ff;border:1px dashed #7c3aed;border-radius:8px;font-size:12px;color:#5b21b6">'
       + '<span style="flex:1"><b>' + libres + '</b> <span>colonne(s) remplie(s) sans champ d\'intervention : elles peuvent devenir des cases de la fiche (section « Informations complémentaires »).</span></span>'
-      + '<button type="button" class="btn btn-ghost btn-sm" onclick="_iiCasesPourNonAssociees()">' + lk('folders') + ' Créer les cases</button></div>';
+      + ('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_iiCasesPourNonAssociees()">') + lk('folders') + ' Créer les cases</button></div>';
   }
   const utilises = new Set(Object.values(_II.mapping).filter(Boolean));
   html += '<div style="border:1px solid var(--gray-border);border-radius:8px;overflow:hidden;max-height:400px;overflow-y:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">';
@@ -912,7 +912,7 @@ function _iiStep3() {
     html += '<td style="padding:8px 10px;text-align:center" title="' + _esc(titre + (raisons ? '\n\n' + raisons : '')) + '">' + icone + '</td>';
     html += '<td style="padding:8px 10px;font-weight:600;color:var(--text)">' + _esc(h.label) + '</td>';
     html += '<td style="padding:8px 10px;color:var(--gray-text);font-style:italic;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + _esc((h.samples || []).slice(0, 10).join('\n')) + '">' + (h.sample ? _esc(h.sample) : '<span style="opacity:.5">(vide)</span>') + '</td>';
-    html += '<td style="padding:6px 10px"><select class="form-control" style="font-size:12px;padding:4px 8px;' + (f && f.required ? 'border-color:var(--blue);background:var(--blue-pale)' : '') + '" onchange="_iiSetMapping(' + h.idx + ',this.value)">'
+    html += '<td style="padding:6px 10px"><select class="form-control" style="font-size:12px;padding:4px 8px;' + (f && f.required ? 'border-color:var(--blue);background:var(--blue-pale)' : '') + ('" data-lk-change="' + _lkN + '_iiSetMapping(') + h.idx + ',this.value)">'
       + '<option value="">— Ne pas importer —</option>'
       + '<optgroup label="Champs de l\'intervention">'
       + _II_CHAMPS.map(x => { const u = utilises.has(x.key) && x.key !== cur; return '<option value="' + x.key + '" ' + (cur === x.key ? 'selected' : '') + (u ? ' style="color:#999"' : '') + '>' + _esc(x.label) + (x.required ? ' *' : '') + (u ? ' — déjà utilisé' : '') + '</option>'; }).join('')
@@ -926,8 +926,8 @@ function _iiStep3() {
       + (cur.startsWith('cp+:') ? (function () {
           const nc = _II.nouvellesCases[h.idx] || {};
           return '<div style="display:flex;gap:4px;margin-top:4px">'
-            + '<input class="form-control" style="font-size:11px;padding:3px 6px" value="' + _esc(nc.libelle || '') + '" title="Nom de la case dans les fiches" onchange="_iiRenommerCase(' + h.idx + ',this.value);_iiRender()">'
-            + '<select class="form-control" style="font-size:11px;padding:3px 6px;width:110px" title="Type de la case" onchange="_II.nouvellesCases[' + h.idx + '].type=this.value">'
+            + '<input class="form-control" style="font-size:11px;padding:3px 6px" value="' + _esc(nc.libelle || '') + ('" title="Nom de la case dans les fiches" data-lk-change="' + _lkN + '_iiRenommerCase(') + h.idx + ',this.value);_iiRender()">'
+            + ('<select class="form-control" style="font-size:11px;padding:3px 6px;width:110px" title="Type de la case" data-lk-change="' + _lkN + '_importTypeNouvelleCase(\'_II\', ') + h.idx + ', this.value)">'
             + (ChampsPerso.TYPES || []).map(([v, l]) => '<option value="' + v + '" ' + (nc.type === v ? 'selected' : '') + '>' + l + '</option>').join('')
             + '</select></div>';
         })() : '')
@@ -947,7 +947,7 @@ function _iiStep3() {
       + '<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;font-size:12px">';
     vals.forEach(v => {
       html += '<div style="padding:4px 8px;background:var(--white);border-radius:4px;border:1px solid var(--gray-border)"><strong>' + _esc(v) + '</strong></div><div style="text-align:center;color:var(--gray-text)">→</div>'
-        + '<select class="form-control" style="font-size:12px;padding:4px 8px" onchange="_II.valueMap[' + jsArg(ch) + '][' + jsArg(v) + ']=this.value">'
+        + ('<select class="form-control" style="font-size:12px;padding:4px 8px" data-lk-change="' + _lkN + '_importValeurCorrespondance(\'_II\', ') + jsArg(ch) + ', ' + jsArg(v) + ', this.value)">'
         + '<option value="">' + (ch === 'statut' ? '— Statut par défaut —' : '— Garder « ' + _esc(v) + ' » ' + vide + ' —') + '</option>'
         + _iiCibles(ch).map(g => '<option value="' + _esc(g) + '" ' + (_II.valueMap[ch][v] === g ? 'selected' : '') + '>' + _esc(_II_STATUT_LIB[g] || g) + '</option>').join('')
         + '</select>';
@@ -958,13 +958,13 @@ function _iiStep3() {
   // Règles : doublons, statut par défaut
   html += '<div style="margin-top:14px;padding:12px;background:var(--gray-bg);border-radius:8px;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px">';
   html += '<div><div style="font-weight:600;margin-bottom:6px;font-size:13px">' + lk('repeat') + ' Si un n° d\'intervention existe déjà</div>'
-    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="iiDedup" value="update" ' + (_II.dedup === 'update' ? 'checked' : '') + ' onchange="_II.dedup=this.value"> Mettre à jour la fiche (seules les colonnes du fichier)</label>'
-    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="radio" name="iiDedup" value="skip" ' + (_II.dedup === 'skip' ? 'checked' : '') + ' onchange="_II.dedup=this.value"> Laisser la fiche telle quelle</label></div>';
+    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="iiDedup" value="update" ' + (_II.dedup === 'update' ? 'checked' : '') + (' data-lk-change="' + _lkN + '_II.dedup=this.value"> Mettre à jour la fiche (seules les colonnes du fichier)</label>')
+    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="radio" name="iiDedup" value="skip" ' + (_II.dedup === 'skip' ? 'checked' : '') + (' data-lk-change="' + _lkN + '_II.dedup=this.value"> Laisser la fiche telle quelle</label></div>');
   html += '<div><div style="font-weight:600;margin-bottom:6px;font-size:13px">' + lk('copy') + ' Ligne sans n°, identique à une intervention existante</div>'
-    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="iiDoublons" value="ignorer" ' + (_II.doublons === 'ignorer' ? 'checked' : '') + ' onchange="_II.doublons=this.value"> Ne pas la recréer (même type, date, équipement, description)</label>'
-    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="radio" name="iiDoublons" value="importer" ' + (_II.doublons === 'importer' ? 'checked' : '') + ' onchange="_II.doublons=this.value"> L\'importer quand même</label></div>';
+    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="iiDoublons" value="ignorer" ' + (_II.doublons === 'ignorer' ? 'checked' : '') + (' data-lk-change="' + _lkN + '_II.doublons=this.value"> Ne pas la recréer (même type, date, équipement, description)</label>')
+    + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="radio" name="iiDoublons" value="importer" ' + (_II.doublons === 'importer' ? 'checked' : '') + (' data-lk-change="' + _lkN + '_II.doublons=this.value"> L\'importer quand même</label></div>');
   html += '<div style="grid-column:1 / -1"><div style="font-weight:600;margin-bottom:6px;font-size:13px">' + lk('list-checks') + ' Statut des lignes sans statut</div>'
-    + '<select class="form-control" style="font-size:12px;padding:4px 8px;max-width:520px" onchange="_II.statutDefaut=this.value">'
+    + ('<select class="form-control" style="font-size:12px;padding:4px 8px;max-width:520px" data-lk-change="' + _lkN + '_II.statutDefaut=this.value">')
     + '<option value="auto" ' + (_II.statutDefaut === 'auto' ? 'selected' : '') + '>Automatique : réalisée si une date de réalisation est donnée, sinon planifiée</option>'
     + _II_STATUTS.map(s => '<option value="' + s + '" ' + (_II.statutDefaut === s ? 'selected' : '') + '>' + _esc(_II_STATUT_LIB[s] || s) + '</option>').join('') + '</select></div>';
   html += '</div>';
@@ -1126,7 +1126,7 @@ function _iiPuces(titre, icone, cle, valeur) {
   if (liste.length < 2) return '';
   return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><strong style="margin-right:4px">' + lk(icone) + ' ' + titre + '</strong>'
     + liste.slice(0, 30).map(([k, v]) => '<label style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid var(--gray-border);border-radius:12px;background:var(--white);cursor:pointer" title="' + v.c + ' / ' + v.n + ' cochées">'
-      + '<input type="checkbox" ' + (v.c === v.n ? 'checked' : '') + ' ' + (v.c > 0 && v.c < v.n ? 'data-partiel="1"' : '') + ' onchange="_iiSelGroupe(' + jsArg(cle) + ',' + jsArg(k) + ',this.checked)"> '
+      + '<input type="checkbox" ' + (v.c === v.n ? 'checked' : '') + ' ' + (v.c > 0 && v.c < v.n ? 'data-partiel="1"' : '') + (' data-lk-change="' + _lkN + '_iiSelGroupe(') + jsArg(cle) + ',' + jsArg(k) + ',this.checked)"> '
       + _esc(_II_STATUT_LIB[k] || k) + ' <span style="color:var(--gray-text)">(' + v.n + ')</span></label>').join('')
     + '</div>';
 }
@@ -1138,8 +1138,8 @@ function _iiStep4() {
   let html = '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">';
   html += '<div style="padding:10px;background:var(--blue-pale);border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:var(--blue)">' + coches.length + '</div><div style="font-size:11px;color:var(--gray-text)"><span>lignes cochées sur</span> ' + L.length + '</div></div>';
   html += '<div style="padding:10px;background:var(--gray-bg);border-radius:8px;text-align:center"><div style="font-size:18px;font-weight:700;line-height:26px">' + _esc(_biFmtEuro(somme)) + '</div><div style="font-size:11px;color:var(--gray-text)">montant HT des lignes cochées</div></div>';
-  html += '<div onclick="_iiSelFiltre(\'erreurs\')" style="cursor:pointer;padding:10px;background:' + (nErr ? '#fee' : 'var(--gray-bg)') + ';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:' + (nErr ? '#c0392b' : 'var(--gray-text)') + '">' + nErr + '</div><div style="font-size:11px;color:var(--gray-text)">lignes en erreur</div></div>';
-  html += '<div onclick="_iiSelFiltre(\'avert\')" style="cursor:pointer;padding:10px;background:' + (nAv ? '#fef9c3' : 'var(--gray-bg)') + ';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:' + (nAv ? '#a16207' : 'var(--gray-text)') + '">' + nAv + '</div><div style="font-size:11px;color:var(--gray-text)">avec avertissement</div></div>';
+  html += ('<div data-lk-click="' + _lkN + '_iiSelFiltre(\'erreurs\')" style="cursor:pointer;padding:10px;background:') + (nErr ? '#fee' : 'var(--gray-bg)') + ';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:' + (nErr ? '#c0392b' : 'var(--gray-text)') + '">' + nErr + '</div><div style="font-size:11px;color:var(--gray-text)">lignes en erreur</div></div>';
+  html += ('<div data-lk-click="' + _lkN + '_iiSelFiltre(\'avert\')" style="cursor:pointer;padding:10px;background:') + (nAv ? '#fef9c3' : 'var(--gray-bg)') + ';border-radius:8px;text-align:center"><div style="font-size:22px;font-weight:700;color:' + (nAv ? '#a16207' : 'var(--gray-text)') + '">' + nAv + '</div><div style="font-size:11px;color:var(--gray-text)">avec avertissement</div></div>';
   html += '</div>';
 
   // Règles de sélection : période, types, statuts
@@ -1149,7 +1149,7 @@ function _iiStep4() {
   html += '<input id="iiDu" class="form-control" type="date" value="' + _esc(_II.periodeDu) + '" style="width:150px;font-size:12px;padding:4px 8px" title="Du">';
   html += '<span>–</span>';
   html += '<input id="iiAu" class="form-control" type="date" value="' + _esc(_II.periodeAu) + '" style="width:150px;font-size:12px;padding:4px 8px" title="Au">';
-  html += '<button class="btn btn-ghost btn-sm" onclick="_iiAppliquerPeriode()" title="Décoche les lignes dont la date (réalisation, sinon prévue, sinon demande) est hors de la période">Appliquer la période</button>';
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_iiAppliquerPeriode()" title="Décoche les lignes dont la date (réalisation, sinon prévue, sinon demande) est hors de la période">Appliquer la période</button>');
   html += '</div>';
   html += _iiPuces('Types', 'tag', 'type', l => l.typeEff);
   html += _iiPuces('Statuts', 'list-checks', 'statut', l => l.statutEff);
@@ -1158,12 +1158,12 @@ function _iiStep4() {
   // Barre d'outils de la liste
   const vis = _iiLignesVisibles();
   html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">';
-  html += '<input class="form-control" type="text" placeholder="Filtrer (n°, description, équipement, prestataire…)" value="' + _esc(_II.selRecherche) + '" oninput="_iiSelRecherche(this.value)" style="max-width:300px;font-size:12px;padding:4px 8px">';
-  html += '<select class="form-control" style="width:auto;font-size:12px;padding:4px 8px" onchange="_iiSelFiltre(this.value)">'
+  html += '<input class="form-control" type="text" placeholder="Filtrer (n°, description, équipement, prestataire…)" value="' + _esc(_II.selRecherche) + ('" data-lk-input="' + _lkN + '_iiSelRecherche(this.value)" style="max-width:300px;font-size:12px;padding:4px 8px">');
+  html += ('<select class="form-control" style="width:auto;font-size:12px;padding:4px 8px" data-lk-change="' + _lkN + '_iiSelFiltre(this.value)">')
     + [['toutes', 'Toutes les lignes'], ['cochees', 'Cochées'], ['decochees', 'Non cochées'], ['erreurs', 'En erreur'], ['avert', 'Avec avertissement']]
       .map(([v, l]) => '<option value="' + v + '" ' + (_II.selFiltre === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select>';
   html += '<span style="flex:1"></span><span style="font-size:11px;color:var(--gray-text)"><span>Sur les</span> ' + vis.length + ' <span>lignes affichées :</span></span>';
-  html += '<button class="btn btn-ghost btn-sm" onclick="_iiSelVisibles(true)">Tout cocher</button><button class="btn btn-ghost btn-sm" onclick="_iiSelVisibles(false)">Tout décocher</button><button class="btn btn-ghost btn-sm" onclick="_iiSelVisibles(null)">Inverser</button>';
+  html += ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_iiSelVisibles(true)">Tout cocher</button><button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_iiSelVisibles(false)">Tout décocher</button><button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_iiSelVisibles(null)">Inverser</button>');
   html += '</div>';
 
   // Tableau paginé
@@ -1178,7 +1178,7 @@ function _iiStep4() {
     const pb = [...l.erreurs, ...l.avert].map(e => (e.champ ? e.champ + ' : ' : '') + e.message + (e.valeur ? ' (« ' + e.valeur + ' »)' : ''));
     const pr = l.erreurs[0] || l.avert[0];
     html += '<tr style="border-top:1px solid var(--gray-bg);' + (bloque ? 'background:#fff5f5' : (l.inclus ? '' : 'opacity:.55')) + '">';
-    html += '<td style="padding:4px 8px"><input type="checkbox" ' + (l.inclus ? 'checked' : '') + ' ' + (bloque ? 'disabled title="Ligne en erreur : elle ne peut pas être importée"' : '') + ' onchange="_iiSelLigne(' + l.i + ',this.checked)"></td>';
+    html += '<td style="padding:4px 8px"><input type="checkbox" ' + (l.inclus ? 'checked' : '') + ' ' + (bloque ? 'disabled title="Ligne en erreur : elle ne peut pas être importée"' : '') + (' data-lk-change="' + _lkN + '_iiSelLigne(') + l.i + ',this.checked)"></td>';
     html += '<td style="padding:4px 8px;color:var(--gray-text);white-space:nowrap">' + _esc(_iiRef(l.row)) + '</td>';
     html += '<td style="padding:4px 8px;font-weight:600;white-space:nowrap">' + _esc(l.item.numero || '') + '</td>';
     html += '<td style="padding:4px 8px;white-space:nowrap">' + _esc(l.typeEff) + '</td>';
@@ -1196,8 +1196,8 @@ function _iiStep4() {
   if (pages > 1) {
     const p = _II.selPage;
     html += '<div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:6px;font-size:12px">'
-      + '<button class="btn btn-ghost btn-sm" ' + (p <= 1 ? 'disabled' : '') + ' onclick="_II.selPage--;_iiRender()">←</button><span>Page ' + p + ' / ' + pages + '</span>'
-      + '<button class="btn btn-ghost btn-sm" ' + (p >= pages ? 'disabled' : '') + ' onclick="_II.selPage++;_iiRender()">→</button></div>';
+      + '<button class="btn btn-ghost btn-sm" ' + (p <= 1 ? 'disabled' : '') + (' data-lk-click="' + _lkN + '_importPage(\'_II\', -1)">←</button><span>Page ') + p + ' / ' + pages + '</span>'
+      + '<button class="btn btn-ghost btn-sm" ' + (p >= pages ? 'disabled' : '') + (' data-lk-click="' + _lkN + '_importPage(\'_II\', 1)">→</button></div>');
   }
   return html + _iiPied('_II.step=3;_iiRender()', '_iiGoStep5()', coches.length > 0, '<span>Aperçu</span> (' + coches.length + ' <span>lignes</span>) ▶');
 }
@@ -1269,11 +1269,11 @@ function _iiErreur(r, contexte) {
   if (!c) return;
   c.innerHTML = '<div style="padding:14px;background:#fff5f5;border:1px solid #e74c3c;border-radius:8px;font-size:13px">'
     + lk('circle-x', 'ko') + ' <strong>' + _esc(contexte) + ' : ' + _esc(r.error) + '</strong>'
-    + (r.code && typeof codeErreurBadge === 'function' ? ' ' + codeErreurBadge(r.code) + ' <a href="#" onclick="event.preventDefault();ouvrirCodeErreur(' + _esc(JSON.stringify(r.code)) + ')">Que faire ?</a>' : '')
+    + (r.code && typeof codeErreurBadge === 'function' ? ' ' + codeErreurBadge(r.code) + (' <a href="#" data-lk-click="' + _lkN + 'event.preventDefault();ouvrirCodeErreur(') + _esc(JSON.stringify(r.code)) + ')">Que faire ?</a>' : '')
     + (r.hint ? '<div style="margin-top:6px">' + _esc(r.hint) + '</div>' : '')
     + (r.brut ? '<details style="margin-top:6px"><summary>Réponse brute</summary><pre style="white-space:pre-wrap;font-size:10px">' + _esc(r.brut) + '</pre></details>' : '')
     + '</div><div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">'
-    + '<button class="btn btn-secondary" onclick="_II.step=4;_iiRender()">◀ Retour à la sélection</button><button class="btn btn-primary" onclick="_iiGoStep5()">↺ Réessayer</button></div>';
+    + ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_II.step=4;_iiRender()">◀ Retour à la sélection</button><button class="btn btn-primary" data-lk-click="' + _lkN + '_iiGoStep5()">↺ Réessayer</button></div>');
 }
 
 function _iiGoStep5() {
@@ -1326,7 +1326,7 @@ function _iiRapportHtml(lignes, titre) {
   lignes.forEach(l => { const k = l.gravite + '|' + (l.champ || '') + '|' + l.message; (groupes[k] = groupes[k] || []).push(l); });
   let html = '<div style="padding:12px;background:' + (nErr ? '#fff5f5' : '#fffbeb') + ';border:1px solid ' + (nErr ? '#e74c3c' : '#eab308') + ';border-radius:8px;margin-bottom:12px">';
   html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="font-weight:600;font-size:13px;flex:1">' + titre + '</div>'
-    + '<button class="btn btn-ghost btn-sm" onclick="_iiTelechargerRapport()" title="Toutes les lignes du rapport, pour corriger le fichier d\'origine">' + lk('arrow-down') + ' Télécharger le rapport (CSV)</button></div>';
+    + ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_iiTelechargerRapport()" title="Toutes les lignes du rapport, pour corriger le fichier d\'origine">') + lk('arrow-down') + ' Télécharger le rapport (CSV)</button></div>';
   Object.entries(groupes).sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach(([, arr]) => {
     const { gravite, champ, message } = arr[0];
     html += '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px">' + (gravite === 'erreur' ? lk('octagon-x', 'ko') : lk('triangle-exclamation-point', 'warn')) + ' <strong>' + arr.length + '</strong> × '
@@ -1377,7 +1377,7 @@ function _iiRenderApercu(a) {
       + '<div style="color:var(--gray-text);margin-bottom:6px">Décochez une valeur pour ne pas l\'ajouter à la liste : les interventions la gardent quand même.</div>'
       + Object.entries(listes).map(([cat, vals]) => '<div style="margin-top:4px"><strong>' + (cat === 'TypeIntervention' ? 'Types' : 'Priorités') + ' :</strong> '
         + vals.map(v => '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px;cursor:pointer"><input type="checkbox" ' + ((_II.listesNePasCreer[cat] || new Set()).has(v) ? '' : 'checked')
-          + ' onchange="_iiListeBasculer(' + jsArg(cat) + ',' + jsArg(v) + ',this.checked)"> ' + _esc(v) + '</label>').join('') + '</div>').join('')
+          + (' data-lk-change="' + _lkN + '_iiListeBasculer(') + jsArg(cat) + ',' + jsArg(v) + ',this.checked)"> ' + _esc(v) + '</label>').join('') + '</div>').join('')
       + '</div>';
   }
 
@@ -1406,9 +1406,9 @@ function _iiRenderApercu(a) {
   html += '</table></div>';
 
   html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">';
-  html += '<button class="btn btn-secondary" onclick="_II.step=4;_iiRender()">◀ Retour à la sélection</button>';
+  html += ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_II.step=4;_iiRender()">◀ Retour à la sélection</button>');
   html += aImporter > 0
-    ? '<button class="btn btn-primary" onclick="_iiRunImport()">' + lk('circle-check', 'ok') + ' Importer (' + aImporter + ' intervention' + (aImporter > 1 ? 's' : '') + ')</button>'
+    ? ('<button class="btn btn-primary" data-lk-click="' + _lkN + '_iiRunImport()">') + lk('circle-check', 'ok') + ' Importer (' + aImporter + ' intervention' + (aImporter > 1 ? 's' : '') + ')</button>'
     : '<button class="btn btn-primary" disabled>Aucune à importer</button>';
   html += '</div>';
   c.innerHTML = html;
@@ -1467,8 +1467,8 @@ async function _iiRunImport() {
   html += '<div style="font-size:12px;color:var(--gray-text)">L\'import est inscrit au Journal. Les préventives et contrôles réglementaires importés sont sur leurs écrans, dans « Hors plan ».</div>';
   html += '</div>';
   html += '<div style="text-align:left;max-width:680px;margin:0 auto">' + _iiRapportHtml(rapport, lk('triangle-exclamation-point', 'warn') + ' <b>' + rapport.length + '</b> <span>ligne(s) à reprendre</span>') + '</div>';
-  html += '<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" onclick="openImportInterventions(_II.origine)">Importer un autre fichier</button> '
-    + '<button class="btn btn-primary" onclick="closeModal();_iiRafraichir()">Fermer & rafraîchir</button></div>';
+  html += ('<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" data-lk-click="' + _lkN + '_iiRouvrir()">Importer un autre fichier</button> ')
+    + ('<button class="btn btn-primary" data-lk-click="' + _lkN + 'closeModal();_iiRafraichir()">Fermer & rafraîchir</button></div>');
   c.innerHTML = html;
   _iiRafraichir();
   if (typeof toast === 'function') toast('Import : ' + t.crees + ' créées, ' + t.misesAJour + ' mises à jour' + (t.echecs.length ? ', ' + t.echecs.length + ' échecs' : ''), t.echecs.length ? 'warning' : 'success');
@@ -1479,3 +1479,38 @@ function _iiRafraichir() {
   if (typeof _intervRafraichir === 'function' && _II.origine === 'interventions') { try { _intervRafraichir(); } catch (_) {} }
   else if (typeof App !== 'undefined' && typeof App.renderCurrentPage === 'function') { try { App.renderCurrentPage(); } catch (_) {} }
 }
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+/** États des trois assistants d'import (biens/équipements, interventions, stock). */
+function _importEtat(nom) {
+  return ({ _II: () => _II, _SI: () => (typeof _SI !== 'undefined' ? _SI : null),
+            _BIENS_IMPORT: () => (typeof _BIENS_IMPORT !== 'undefined' ? _BIENS_IMPORT : null) })[nom]?.() || null;
+}
+function _importRendre(nom) {
+  if (nom === '_II') _iiRender();
+  else if (nom === '_SI') _siRender();
+  else if (nom === '_BIENS_IMPORT') _biRender();
+}
+function _importTypeNouvelleCase(nom, idx, type) {
+  const e = _importEtat(nom);
+  if (e && e.nouvellesCases && e.nouvellesCases[idx]) e.nouvellesCases[idx].type = type;
+}
+function _importValeurCorrespondance(nom, champ, valeur, cible) {
+  const e = _importEtat(nom);
+  if (!e) return;
+  e.valueMap = e.valueMap || {};
+  e.valueMap[champ] = e.valueMap[champ] || {};
+  e.valueMap[champ][valeur] = cible;
+}
+function _importPage(nom, delta) {
+  const e = _importEtat(nom);
+  if (!e) return;
+  e.selPage = (e.selPage || 0) + (+delta || 0);
+  if (nom === '_SI') _siSelRendre(); else _importRendre(nom);
+}
+function _iiOublierCorrespondances() {
+  _II.mapping = {}; _II.nouvellesCases = {};
+  _II.headers.forEach(h => { h.score = 0; h.reasons = []; });
+  _iiPrepareValueMaps(); _iiRender();
+}
+function _iiRouvrir() { return openImportInterventions(_II.origine); }

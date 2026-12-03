@@ -188,7 +188,7 @@
     try {
       const brut = e.target;
       if (!brut || !brut.closest) return;
-      const el = brut.closest('button, a, [role="button"], .nav-item, .btn, input[type="checkbox"], input[type="radio"], select, tr[onclick], [onclick]') || brut;
+      const el = brut.closest('button, a, [role="button"], .nav-item, .btn, input[type="checkbox"], input[type="radio"], select, tr[onclick], [onclick], tr[data-lk-click], [data-lk-click]') || brut;
       if (estSensible(el)) return;
 
       empiler('clic', {

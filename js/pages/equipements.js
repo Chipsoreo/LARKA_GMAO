@@ -62,8 +62,8 @@ async function renderEquipements() {
         { key:'Batiment',    label:'Bâtiment' },
       ],
       addBtnFn: canEdit() ? 'editEquip' : null,
-      extraButtons: canEdit() ? ('<button class="btn btn-ghost btn-sm" onclick="openImportEquipements()" title="Importer des équipements depuis un fichier Excel">' + lk('download') + ' Importer</button>')
-        + ('<button class="btn btn-ghost btn-sm" onclick="ChampsPerso.ouvrirGestion(\'equipements\', renderEquipements)" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">' + lk('folders') + ' Cases des fiches</button>') : '',
+      extraButtons: canEdit() ? (('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'openImportEquipements()" title="Importer des équipements depuis un fichier Excel">') + lk('download') + ' Importer</button>')
+        + (('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'ouvrirChampsPerso(\'equipements\', \'renderEquipements\')" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">') + lk('folders') + ' Cases des fiches</button>') : '',
       searchTerm: App.searchTerm, currentFilter: App.currentFilter,
       canEdit: canEdit(), canDelete: canDelete(),
       selection: { cle: 'equipements', supprimerFn: 'supprimerEquipementsSelection' },
@@ -158,8 +158,8 @@ async function editEquip(id, readOnly = false) {
           <div style="position:relative">
             <input class="form-control" id="f_nomPrenom" value="${escHtml(eq.NomPrenom||'')}" ${dis}
               autocomplete="off" placeholder="Taper un nom…"
-              oninput="_bienSearchUser(this.value)"
-              onfocus="_bienSearchUser(this.value)"
+              data-lk-input="${_lkN}_bienSearchUser(this.value)"
+              data-lk-focus="${_lkN}_bienSearchUser(this.value)"
             >
             <div id="f_nomPrenom_dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:9999;max-height:200px;overflow-y:auto;background:var(--card-bg,#fff);border:1px solid var(--gray-border);border-radius:0 0 8px 8px;box-shadow:0 4px 12px rgba(0,0,0,.12)"></div>
           </div>

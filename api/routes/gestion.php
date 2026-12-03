@@ -60,10 +60,27 @@ if ($action === 'utilisateurs') {
     // Super Administrateur. Mêmes caractères que les comptes Super Admin
     // (superadmin_account_add), plus « + » (adresses de messagerie).
     $loginValide = static fn(string $l): bool => (bool)preg_match('/^[A-Za-z0-9._@+\-]{1,120}$/', $l);
+    // ⚠️ SÉCURITÉ (élévation de privilèges) : règles communes web / mobile (api/ComptesAcl.php).
+    require_once __DIR__ . '/../ComptesAcl.php';
+    $refusCompte = static function (?array $cible, ?array $nouveau) use ($user): void {
+        $r = ComptesAcl::refus($user, $cible, $nouveau, !empty($_SESSION['superadmin']['authenticated']));
+        if ($r === null) return;
+        if (class_exists('SecurityLog')) {
+            SecurityLog::audit('access_denied', ['login' => (string)($user['Login'] ?? ''), 'role' => (string)($user['Role'] ?? ''),
+                'action' => 'utilisateurs', 'target_user' => $cible !== null ? (string)($cible['Id'] ?? '') : 'nouveau', 'reason' => $r, 'http_code' => 403]);
+        }
+        json_error($r, 403);
+    };
     if ($method==='POST') {
         $body = get_body();
+        $refusCompte(null, ['Role' => $body['role'] ?? null, 'Actif' => $body['actif'] ?? 1]);
         $newLogin = trim($body['login'] ?? '');
         if (!$loginValide($newLogin)) json_error('Identifiant invalide : lettres, chiffres et . _ @ + - uniquement.', 400);
+        // L'identifiant d'un Super Administrateur est réservé : « Entrer dans l'organisation »
+        // reprendrait sinon un compte préparé (et dont le mot de passe est connu) par l'organisation.
+        if (ComptesAcl::compteSuperAdmin(['Login' => $newLogin]) && empty($_SESSION['superadmin']['authenticated'])) {
+            json_error('Cet identifiant est réservé.', 409);
+        }
         // Vérification doublon cross-tenant
         if ($newLogin && class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()) {
             $currentTenant = $_SESSION['tenant_key'] ?? 'default';
@@ -76,8 +93,8 @@ if ($action === 'utilisateurs') {
         }
         // FIX : un gestionnaire pouvait poser un mot de passe d'un caractère
         // (« a »), alors que l'utilisateur, lui, ne peut pas descendre sous 8.
-        if (($body['motDePasse'] ?? '') !== '' && strlen((string)$body['motDePasse']) < 8) {
-            json_error('Le mot de passe doit contenir au moins 8 caractères.', 400);
+        if (($body['motDePasse'] ?? '') !== '' && ($faible = LarkaProduction::motDePasseFaible((string)$body['motDePasse'], $newLogin)) !== null) {
+            json_error($faible, 400);
         }
         $newId = $db->addUtilisateur($body);
         // Enregistrer dans le registre centralisé
@@ -92,7 +109,15 @@ if ($action === 'utilisateurs') {
     }
     if ($method==='PUT') {
         $body = get_body();
+        $cibleCompte = $id ? $db->fetchOne('SELECT Id, Login, Role, Actif FROM Utilisateurs WHERE Id = :id', ['id' => (int)$id]) : null;
+        if (!$cibleCompte) json_error('Utilisateur introuvable.', 404);
+        if (!isset($body['role']) || $body['role'] === '') $body['role'] = $cibleCompte['Role'] ?? $cibleCompte['role'] ?? null;
+        $refusCompte($cibleCompte, ['Role' => $body['role'], 'Actif' => $body['actif'] ?? null]);
         $newLogin = trim($body['login'] ?? '');
+        if ($newLogin !== '' && strcasecmp($newLogin, (string)($cibleCompte['Login'] ?? '')) !== 0
+            && ComptesAcl::compteSuperAdmin(['Login' => $newLogin]) && empty($_SESSION['superadmin']['authenticated'])) {
+            json_error('Cet identifiant est réservé.', 409);
+        }
         if ($newLogin !== '' && !$loginValide($newLogin)) {
             $actuel = $id ? $db->fetchOne('SELECT Login FROM Utilisateurs WHERE Id = :id', ['id' => (int)$id]) : null;
             // Un identifiant ancien qu'on ne change pas reste accepté.
@@ -123,8 +148,8 @@ if ($action === 'utilisateurs') {
                 }
             }
         }
-        if (($body['motDePasse'] ?? '') !== '' && strlen((string)$body['motDePasse']) < 8) {
-            json_error('Le mot de passe doit contenir au moins 8 caractères.', 400);
+        if (($body['motDePasse'] ?? '') !== '' && ($faible = LarkaProduction::motDePasseFaible((string)$body['motDePasse'], (string)($cibleCompte['Login'] ?? $newLogin))) !== null) {
+            json_error($faible, 400);
         }
         $db->updateUtilisateur($id, $body);
         // Sa propre fiche, mot de passe compris : cette session reste ouverte (les autres tombent).
@@ -132,7 +157,10 @@ if ($action === 'utilisateurs') {
         json_ok('OK');
     }
     if ($method==='DELETE') {
-        if ($id === $user['Id']) json_error('Impossible de supprimer son propre compte.');
+        if ((int)$id === (int)$user['Id']) json_error('Impossible de supprimer son propre compte.');
+        $cibleCompte = $id ? $db->fetchOne('SELECT Id, Login, Role FROM Utilisateurs WHERE Id = :id', ['id' => (int)$id]) : null;
+        if (!$cibleCompte) json_error('Utilisateur introuvable.', 404);
+        $refusCompte($cibleCompte, null);
         // Retirer du registre centralisé
         if ($id && class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()) {
             // FIX PERFS : lookup indexé (idx_utilisateurs_login) au lieu de
@@ -976,6 +1004,11 @@ function lf_http(string $method, string $url, array $headers = [], $body = null)
     $status = 0;
     $respBody = '';
     $tls = lf_tls_config();
+    // ⚠️ SÉCURITÉ (SSRF) : adresse vérifiée et épinglée, aucune redirection suivie
+    // (le jeton OAuth et le secret client ne partent que vers l'hôte configuré).
+    require_once __DIR__ . '/../Sortie.php';
+    [$lfCible, $lfRefus] = LarkaSortie::url($url, (bool)lf_cfg('autoriser_reseau_interne', false));
+    if ($lfRefus !== null) json_error('Adresse Légifrance refusée : ' . $lfRefus . '.', 400);
 
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
@@ -983,7 +1016,7 @@ function lf_http(string $method, string $url, array $headers = [], $body = null)
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HEADER => true,
             CURLOPT_CUSTOMREQUEST => $method,
-            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 12,
             CURLOPT_TIMEOUT => 45,
             CURLOPT_HTTPHEADER => $headers,
@@ -993,6 +1026,7 @@ function lf_http(string $method, string $url, array $headers = [], $body = null)
         if ($tls['verify'] && $tls['cafile'] !== '') {
             curl_setopt($ch, CURLOPT_CAINFO, $tls['cafile']);
         }
+        LarkaSortie::epingler($ch, $lfCible);
         if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         $raw = curl_exec($ch);
         if ($raw === false) {
@@ -1016,6 +1050,7 @@ function lf_http(string $method, string $url, array $headers = [], $body = null)
                 'header' => implode("\r\n", $headers),
                 'ignore_errors' => true,
                 'timeout' => 45,
+                'follow_location' => 0,
             ],
             'ssl' => $ssl,
         ];
@@ -1124,7 +1159,10 @@ if ($action === 'legifrance_consult') {
 
 // ── Test SMTP ────────────────────────────────────────────────────────────────
 if ($action === 'smtp_test') {
-    $user = require_auth(); require_role($user, ['Admin','Gestionnaire']);
+    // SMTP du serveur : bouton de la configuration serveur, réservé à son
+    // exploitant (sinon un relais de courrier pour chaque organisation).
+    $user = exiger_exploitant_serveur();
+    check_rate_limit('smtp_test', 10, 600);
     $b = get_body();
     $email = $b['email'] ?? '';
     if (!$email || !str_contains($email, '@')) json_error('Adresse email invalide.');

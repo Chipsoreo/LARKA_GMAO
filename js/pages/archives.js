@@ -59,7 +59,7 @@ async function _renderArchivesPage(c) {
   const ong = ArchivesState.onglet;
 
   const tabBtn = (id, icon, label) =>
-    `<button onclick="switchArchivesOnglet('${id}')"
+    `<button data-lk-click="${_lkN}switchArchivesOnglet(${jsArg(id)})"
       style="padding:8px 18px;border:none;background:${ong===id?'var(--blue)':'transparent'};
       color:${ong===id?'white':'var(--gray-text)'};border-radius:6px;cursor:pointer;
       font-size:13px;font-weight:${ong===id?'700':'400'};display:flex;align-items:center;gap:6px">
@@ -112,10 +112,10 @@ async function _renderDossiers() {
         <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--gray-text)">${lk('search')}</span>
         <input class="form-control" type="text" placeholder="Rechercher un dossier…"
           style="padding-left:32px" value="${_esc_a(App.searchTerm||'')}"
-          oninput="App.handleSearch(this.value)">
+          data-lk-input="${_lkN}App.handleSearch(this.value)">
       </div>
-      <button class="btn btn-primary" onclick="openModalNouveauDossier()">+ Nouveau dossier</button>
-      <button class="btn" onclick="switchArchivesOnglet('recherche')" style="background:#f0f9ff;color:var(--blue);border:1px solid #bae6fd">${lk('search')} Recherche avancée</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}openModalNouveauDossier()">+ Nouveau dossier</button>
+      <button class="btn" data-lk-click="${_lkN}switchArchivesOnglet('recherche')" style="background:#f0f9ff;color:var(--blue);border:1px solid #bae6fd">${lk('search')} Recherche avancée</button>
     </div>
 
     ${filtered.length === 0 ? `
@@ -153,8 +153,8 @@ async function _renderDossiers() {
             <td><span style="font-size:11px;background:${d.SortFinal==='Destruction'?'#fee2e2':'#f0fdf4'};padding:2px 6px;border-radius:4px">${_esc_a(d.SortFinal||'—')}</span></td>
             <td>${badgeStatutArch(d.Statut)}</td>
             <td style="white-space:nowrap">
-              <button class="btn btn-sm" onclick="openModalEditDossier(${d.Id})" title="Modifier">${lk('pencil')} Modifier</button>
-              ${canEdit() ? `<button class="btn btn-sm btn-danger" onclick="supprimerDossier(${d.Id})" title="Supprimer">${lk('trash')} Supprimer</button>` : ''}
+              <button class="btn btn-sm" data-lk-click="${_lkN}openModalEditDossier(${d.Id})" title="Modifier">${lk('pencil')} Modifier</button>
+              ${canEdit() ? `<button class="btn btn-sm btn-danger" data-lk-click="${_lkN}supprimerDossier(${d.Id})" title="Supprimer">${lk('trash')} Supprimer</button>` : ''}
             </td>
           </tr>`).join('')}
         </tbody>
@@ -182,9 +182,9 @@ async function _renderBoites() {
         <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--gray-text)">${lk('search')}</span>
         <input class="form-control" type="text" placeholder="Rechercher une boîte…"
           style="padding-left:32px" value="${_esc_a(App.searchTerm||'')}"
-          oninput="App.handleSearch(this.value)">
+          data-lk-input="${_lkN}App.handleSearch(this.value)">
       </div>
-      <button class="btn btn-primary" onclick="openModalNouvelleBoite()">+ Nouvelle boîte</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}openModalNouvelleBoite()">+ Nouvelle boîte</button>
     </div>
 
     ${filtered.length === 0 ? `
@@ -194,7 +194,7 @@ async function _renderBoites() {
     </div>` : `
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px">
       ${filtered.map(b => `
-      <div style="border:1px solid var(--gray-border);border-radius:10px;padding:0;background:white;transition:box-shadow .15s;overflow:hidden" onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,.08)'" onmouseout="this.style.boxShadow=''">
+      <div style="border:1px solid var(--gray-border);border-radius:10px;padding:0;background:white;transition:box-shadow .15s;overflow:hidden" data-lk-mouseover="${_lkN}this.style.boxShadow='0 4px 12px rgba(0,0,0,.08)'" data-lk-mouseout="${_lkN}this.style.boxShadow=''">
 
         <!-- En-tête boîte -->
         <div style="background:linear-gradient(135deg,#1565c0,#1976d2);color:white;padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start">
@@ -203,11 +203,11 @@ async function _renderBoites() {
             <div style="font-size:11px;opacity:.85;margin-top:2px">${_esc_a(b.Service||'—')}</div>
           </div>
           <div style="display:flex;gap:6px">
-            <button class="btn btn-sm" onclick="openFicheBoite(${b.Id})" title="Voir la fiche officielle"
+            <button class="btn btn-sm" data-lk-click="${_lkN}openFicheBoite(${b.Id})" title="Voir la fiche officielle"
               style="background:rgba(255,255,255,.2);color:white;border:1px solid rgba(255,255,255,.4);font-size:11px;padding:5px 10px">${lk('clipboard-list')} Fiche</button>
-            <button class="btn btn-sm" onclick="openModalEditBoite(${b.Id})" title="Modifier"
+            <button class="btn btn-sm" data-lk-click="${_lkN}openModalEditBoite(${b.Id})" title="Modifier"
               style="background:rgba(255,255,255,.2);color:white;border:1px solid rgba(255,255,255,.4);font-size:11px;padding:5px 10px">${lk('pencil')} Modifier</button>
-            ${canEdit() ? `<button class="btn btn-sm btn-danger" onclick="supprimerBoite(${b.Id})" title="Supprimer"
+            ${canEdit() ? `<button class="btn btn-sm btn-danger" data-lk-click="${_lkN}supprimerBoite(${b.Id})" title="Supprimer"
               style="background:rgba(220,38,38,.5);color:white;border:1px solid rgba(220,38,38,.6);font-size:11px;padding:5px 10px">${lk('trash')} Suppr.</button>` : ''}
           </div>
         </div>
@@ -257,8 +257,8 @@ async function _renderBordereaux() {
               <td>${_esc_a(b.Service||'—')}</td>
               <td>${_renderStatutBordereau(b.Statut)}</td>
               <td>${_renderLocBordereau(b.Localisation)}</td>
-              <td>${b.NomFichier ? `<button class="btn btn-sm" onclick="ArchivesApi.downloadBordereau(${b.Id},${jsArg(b.NomFichier)})" style="font-size:11px">${lk('download')} ${_esc_a(b.NomFichier)}</button>` : '—'}</td>
-              <td>${canEdit() ? `<button class="btn btn-sm btn-danger" onclick="supprimerBordereau(${b.Id})">${lk('trash')} Supprimer</button>` : ''}</td>
+              <td>${b.NomFichier ? `<button class="btn btn-sm" data-lk-click="${_lkN}ArchivesApi.downloadBordereau(${b.Id},${jsArg(b.NomFichier)})" style="font-size:11px">${lk('download')} ${_esc_a(b.NomFichier)}</button>` : '—'}</td>
+              <td>${canEdit() ? `<button class="btn btn-sm btn-danger" data-lk-click="${_lkN}supprimerBordereau(${b.Id})">${lk('trash')} Supprimer</button>` : ''}</td>
             </tr>`).join('')}
           </tbody>
         </table>
@@ -267,8 +267,8 @@ async function _renderBordereaux() {
   return `
   <div style="padding:16px 20px">
     <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
-      <button class="btn btn-primary" onclick="openModalNouveauBordereau('Versement')">+ Bordereau de versement</button>
-      <button class="btn" onclick="openModalNouveauBordereau('Elimination')" style="background:#fff5f5;color:#e11d48;border:1px solid #fecdd3">+ Bordereau d'élimination</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}openModalNouveauBordereau('Versement')">+ Bordereau de versement</button>
+      <button class="btn" data-lk-click="${_lkN}openModalNouveauBordereau('Elimination')" style="background:#fff5f5;color:#e11d48;border:1px solid #fecdd3">+ Bordereau d'élimination</button>
     </div>
 
     <div style="margin-bottom:24px">
@@ -308,8 +308,8 @@ async function _renderDemandesArchive() {
 
     return `
     <div style="border:1px solid var(--gray-border);border-radius:10px;padding:16px;background:white;cursor:pointer;transition:box-shadow .15s"
-      onmouseover="this.style.boxShadow='0 2px 12px rgba(0,0,0,.1)'" onmouseout="this.style.boxShadow=''"
-      onclick="voirDetailDemandeArchive(${d.Id})">
+      data-lk-mouseover="${_lkN}this.style.boxShadow='0 2px 12px rgba(0,0,0,.1)'" data-lk-mouseout="${_lkN}this.style.boxShadow=''"
+      data-lk-click="${_lkN}voirDetailDemandeArchive(${d.Id})">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
@@ -334,7 +334,7 @@ async function _renderDemandesArchive() {
         </div>
         ${isManager && !['Traité','Refusé'].includes(d.Statut) ? `
         <div style="flex-shrink:0">
-          <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();traiterDemandeArchive_byId(${d.Id})">${lk('pencil')} Traiter</button>
+          <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}event.stopPropagation();traiterDemandeArchive_byId(${d.Id})">${lk('pencil')} Traiter</button>
         </div>` : ''}
       </div>
     </div>`;
@@ -423,7 +423,7 @@ async function voirDetailDemandeArchive(id) {
     ${d.CommentaireAdmin ? `<div style="background:#f0fdf4;border-radius:8px;padding:12px"><strong>${lk('message-circle')} Réponse :</strong><br>${_esc_a(d.CommentaireAdmin)}</div>` : ''}
 
     <div style="display:flex;gap:8px">
-      ${isManager && !['Traité','Refusé'].includes(d.Statut) ? `<button class="btn btn-primary btn-sm" onclick="closeModal();traiterDemandeArchive_byId(${d.Id})">${lk('pencil')} Traiter</button>` : ''}
+      ${isManager && !['Traité','Refusé'].includes(d.Statut) ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}closeModal();traiterDemandeArchive_byId(${d.Id})">${lk('pencil')} Traiter</button>` : ''}
     </div>
   </div>`, null, null, 'Fermer');
 }
@@ -439,7 +439,7 @@ function _renderRecherche() {
     `<div class="form-group">
       <label class="form-label">${label}</label>
       <input class="form-control" type="${type}" id="rch_${id}" value="${_esc_a(f[id]||'')}" placeholder="${placeholder}"
-        onkeydown="if(event.key==='Enter')lancerRechercheArchives()">
+        data-lk-keydown="${_lkN}if(event.key==='Enter')lancerRechercheArchives()">
     </div>`;
 
   const sel = (id, label, options) =>
@@ -485,7 +485,7 @@ function _renderRecherche() {
                 <td>${_esc_a(d.SortFinal||'—')}</td>
                 <td>${_esc_a(d.Emplacement||'—')}</td>
                 <td>${badgeStatutArch(d.Statut)}</td>
-                <td><button class="btn btn-sm" onclick="openModalEditDossier(${d.Id})">${lk('pencil')} Modifier</button></td>
+                <td><button class="btn btn-sm" data-lk-click="${_lkN}openModalEditDossier(${d.Id})">${lk('pencil')} Modifier</button></td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -523,8 +523,8 @@ function _renderRecherche() {
     </div>
 
     <div style="display:flex;gap:10px;margin-bottom:8px">
-      <button class="btn btn-primary" onclick="lancerRechercheArchives()">${lk('search')} Lancer la recherche</button>
-      <button class="btn" onclick="reinitialiserRechercheArchives()">↺ Réinitialiser</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}lancerRechercheArchives()">${lk('search')} Lancer la recherche</button>
+      <button class="btn" data-lk-click="${_lkN}reinitialiserRechercheArchives()">↺ Réinitialiser</button>
     </div>
 
     ${resultatsHtml}
@@ -790,7 +790,7 @@ async function openFicheBoite(id) {
 
     <!-- Bouton impression -->
     <div style="text-align:right;margin-top:14px">
-      <button class="btn btn-primary btn-sm" onclick="printFicheBoite()" style="font-size:12px">${lk('printer')} Imprimer la fiche</button>
+      <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}printFicheBoite()" style="font-size:12px">${lk('printer')} Imprimer la fiche</button>
     </div>
   </div>`, null, null, 'Fermer', '880px');
 }
@@ -983,13 +983,13 @@ function openModalNouveauBordereau(type) {
       <div class="form-group span-2">
         <label class="form-label">${lk('map-pin')} Localisation de la boîte</label>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px" id="lbl_loc_nous" onclick="selectBordereauLoc('nous')">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px" id="lbl_loc_nous" data-lk-click="${_lkN}selectBordereauLoc('nous')">
             <input type="radio" name="fbo_loc" value="nous" style="accent-color:var(--blue)"> <span style="font-size:12px;font-weight:600">${lk('building-complex')} Nous</span>
           </label>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px" id="lbl_loc_presta" onclick="selectBordereauLoc('presta')">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px" id="lbl_loc_presta" data-lk-click="${_lkN}selectBordereauLoc('presta')">
             <input type="radio" name="fbo_loc" value="presta" style="accent-color:var(--blue)"> <span style="font-size:12px;font-weight:600">${lk('factory')} Presta</span>
           </label>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px" id="lbl_loc_boite" onclick="selectBordereauLoc('boite')">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--gray-border);border-radius:6px;padding:8px 10px" id="lbl_loc_boite" data-lk-click="${_lkN}selectBordereauLoc('boite')">
             <input type="radio" name="fbo_loc" value="boite" style="accent-color:var(--blue)"> <span style="font-size:12px;font-weight:600">${lk('package')} Dans la boîte</span>
           </label>
         </div>

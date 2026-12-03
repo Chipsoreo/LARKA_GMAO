@@ -616,7 +616,7 @@ function openUiPrefsPanel() {
   var h = '';
   h += '<div style="padding:16px 18px 12px;border-bottom:1px solid var(--gray-border);display:flex;align-items:center;justify-content:space-between">';
   h += ('<span style="font-size:14px;font-weight:700;color:var(--navy)">' + lk('palette') + ' Préférences interface</span>');
-  h += '<button onclick="closeUiPrefsPanel()" style="background:var(--gray-bg);border:none;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:15px;color:var(--gray-text)">✕</button>';
+  h += ('<button data-lk-click="' + _lkN + 'closeUiPrefsPanel()" style="background:var(--gray-bg);border:none;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:15px;color:var(--gray-text)">✕</button>');
   h += '</div>';
 
   // Position
@@ -627,7 +627,7 @@ function openUiPrefsPanel() {
   h += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">';
   positions.forEach(function(p) {
     var a = pos===p.id;
-    h += '<button id="pos_btn_'+p.id+'" onclick="setSidebarPosition(\''+p.id+'\')" style="padding:10px 4px;border-radius:10px;border:2px solid '+(a?'var(--blue)':'var(--gray-border)')+';background:'+(a?'var(--blue-pale)':'var(--white)')+';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s">';
+    h += '<button id="pos_btn_'+p.id+('" data-lk-click="' + _lkN + 'setSidebarPosition(') + jsArg(p.id) + ')" style="padding:10px 4px;border-radius:10px;border:2px solid '+(a?'var(--blue)':'var(--gray-border)')+';background:'+(a?'var(--blue-pale)':'var(--white)')+';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s">';
     h += '<span style="font-size:18px">'+p.icon+'</span>';
     h += '<span style="font-size:11px;font-weight:700;color:'+(a?'var(--blue)':'var(--gray-text)')+'">'+p.label+'</span>';
     h += '</button>';
@@ -646,7 +646,7 @@ function openUiPrefsPanel() {
   var horiz = _isHoriz(pos);
   [['etendu', SIDEBAR_FULL_DEF, '▐█ Étendu', !reduite], ['icones', SIDEBAR_ICON_W, '▐ Icônes', reduite]].forEach(function (b) {
     var a = b[3] && !horiz;
-    h += '<button id="taille_btn_' + b[0] + '" onclick="_quickResize(' + b[1] + ')"' + (horiz ? ' disabled title="La barre en haut ou en bas a toujours la même hauteur"' : '')
+    h += '<button id="taille_btn_' + b[0] + ('" data-lk-click="' + _lkN + '_quickResize(') + b[1] + ')"' + (horiz ? ' disabled title="La barre en haut ou en bas a toujours la même hauteur"' : '')
       + ' style="flex:1;padding:8px 0;border-radius:8px;border:' + (a ? '2px solid var(--blue)' : '1.5px solid var(--gray-border)') + ';background:' + (a ? 'var(--blue-pale)' : 'var(--white)')
       + ';cursor:' + (horiz ? 'not-allowed;opacity:.5' : 'pointer') + ';font-size:12px;font-weight:600;color:' + (a ? 'var(--blue)' : 'var(--text)') + '">' + b[2] + '</button>';
   });
@@ -664,7 +664,7 @@ function openUiPrefsPanel() {
     h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">';
     stylesIc.forEach(function (s) {
       var a = styleIc === s.id;
-      h += '<button id="icStyle_' + s.id + '" onclick="_setIconesStyle(\'' + s.id + '\')" data-icones="' + s.id + '" style="padding:10px 4px;border-radius:10px;border:2px solid ' + (a ? 'var(--blue)' : 'var(--gray-border)') + ';background:' + (a ? 'var(--blue-pale)' : 'var(--white)') + ';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .15s">';
+      h += '<button id="icStyle_' + s.id + ('" data-lk-click="' + _lkN + '_setIconesStyle(') + jsArg(s.id) + ')" data-icones="' + s.id + '" style="padding:10px 4px;border-radius:10px;border:2px solid ' + (a ? 'var(--blue)' : 'var(--gray-border)') + ';background:' + (a ? 'var(--blue-pale)' : 'var(--white)') + ';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:all .15s">';
       h += '<span style="font-size:15px;color:var(--navy);display:grid;grid-template-columns:repeat(3,auto);gap:4px 6px">' + apercu + '</span>';
       h += '<span style="font-size:11px;font-weight:700;color:' + (a ? 'var(--blue)' : 'var(--gray-text)') + '">' + s.label + '</span>';
       h += '</button>';
@@ -709,30 +709,30 @@ function openUiPrefsPanel() {
       ordered = ordered.filter(function (n) { return presentes[n.page]; });
     }
     var renderedSections = {};
-    h += '<div id="navOrderList" ondragover="event.preventDefault()" style="display:flex;flex-direction:column;gap:0">';
+    h += ('<div id="navOrderList" data-lk-dragover="' + _lkN + 'event.preventDefault()" style="display:flex;flex-direction:column;gap:0">');
     ordered.forEach(function(n) {
       if (!renderedSections[n.section]) {
         renderedSections[n.section] = true;
         var label = (typeof getSectionLabel === 'function') ? getSectionLabel(n.section) : n.section;
         // Bandeau de section éditable et droppable (déposer ici = changer la section de l'item)
         h += '<div data-section-header="'+_attr(n.section)+'" data-deroulante="'+((typeof _navEstDeroulante === 'function' && _navEstDeroulante(n.section)) ? '1' : '0')+'"'
-          +  ' ondragover="_navSectionDragOver(event,'+jsArg(n.section)+')"'
-          +  ' ondragleave="_navSectionDragLeave(event)"'
-          +  ' ondrop="_navSectionDrop(event,'+jsArg(n.section)+')"'
+          +  (' data-lk-dragover="' + _lkN + '_navSectionDragOver(event,')+jsArg(n.section)+')"'
+          +  (' data-lk-dragleave="' + _lkN + '_navSectionDragLeave(event)"')
+          +  (' data-lk-drop="' + _lkN + '_navSectionDrop(event,')+jsArg(n.section)+')"'
           +  ' style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--gray-text);padding:10px 6px 4px;display:flex;align-items:center;justify-content:space-between;border-radius:6px;transition:background .1s">';
-        h += '<span ondblclick="_navRenameSection('+jsArg(n.section)+',this)" title="Double-cliquez pour renommer" style="cursor:text;flex:1">'+_escPrefs(label)+'</span>';
+        h += ('<span data-lk-dblclick="' + _lkN + '_navRenameSection(')+jsArg(n.section)+',this)" title="Double-cliquez pour renommer" style="cursor:text;flex:1">'+_escPrefs(label)+'</span>';
         h += '<span style="display:flex;gap:4px;align-items:center">';
         h += _navDeroulanteBoutonHtml(n.section);
-        h += '<button onclick="_toggleNavSection('+jsArg(n.section)+',this)" style="background:transparent;border:none;color:var(--blue);font-size:10px;font-weight:700;cursor:pointer;padding:0 4px">tout</button>';
+        h += ('<button data-lk-click="' + _lkN + '_toggleNavSection(')+jsArg(n.section)+',this)" style="background:transparent;border:none;color:var(--blue);font-size:10px;font-weight:700;cursor:pointer;padding:0 4px">tout</button>';
         h += '</span></div>';
       }
       var v = vis[n.page] !== false;
       h += '<div id="row_'+n.page+'" data-page="'+n.page+'" data-section="'+_attr(n.section)+'" draggable="true"'
-        +  ' ondragstart="_navDragStart(event,\''+n.page+'\')"'
-        +  ' ondragend="_navDragEnd(event)"'
-        +  ' ondragover="_navDragOver(event,\''+n.page+'\')"'
-        +  ' ondragleave="_navDragLeave(event)"'
-        +  ' ondrop="_navDrop(event,\''+n.page+'\')"'
+        +  (' data-lk-dragstart="' + _lkN + '_navDragStart(event,') + jsArg(n.page) + ')"'
+        +  (' data-lk-dragend="' + _lkN + '_navDragEnd(event)"')
+        +  (' data-lk-dragover="' + _lkN + '_navDragOver(event,') + jsArg(n.page) + ')"'
+        +  (' data-lk-dragleave="' + _lkN + '_navDragLeave(event)"')
+        +  (' data-lk-drop="' + _lkN + '_navDrop(event,') + jsArg(n.page) + ')"'
         +  ' style="display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:grab;border:1px solid var(--gray-border);border-radius:6px;background:var(--white);margin-bottom:4px;transition:background .1s,border-color .1s,transform .15s">';
       h += '<span title="Glisser pour réordonner ou changer de section" style="color:var(--gray-text);font-size:14px;cursor:grab;user-select:none;line-height:1">⠿</span>';
       // « data-page » : l'enregistrement lit les cases AFFICHÉES plutôt qu'une
@@ -740,7 +740,7 @@ function openUiPrefsPanel() {
       // « Nouvelle demande » d'un demandeur ne se masque pas : sa case est
       // cochée et grisée plutôt qu'offerte sans effet.
       var fixe = isDemandeur && n.page === 'demandes';
-      h += '<input type="checkbox" data-page="'+n.page+'" id="uipref_'+n.page+'" '+(v||fixe?'checked':'')+(fixe?' disabled title="Toujours affiché"':'')+' onchange="_onNavChipChange(this,\''+n.page+'\')" style="width:16px;height:16px;accent-color:var(--blue);cursor:'+(fixe?'not-allowed':'pointer')+';flex-shrink:0">';
+      h += '<input type="checkbox" data-page="'+n.page+'" id="uipref_'+n.page+'" '+(v||fixe?'checked':'')+(fixe?' disabled title="Toujours affiché"':'')+(' data-lk-change="' + _lkN + '_onNavChipChange(this,') + jsArg(n.page) + ')" style="width:16px;height:16px;accent-color:var(--blue);cursor:'+(fixe?'not-allowed':'pointer')+';flex-shrink:0">';
       h += '<span style="font-size:14px;width:20px;text-align:center">'+n.icon+'</span>';
       h += '<span style="font-size:13px;color:var(--text);flex:1">'+n.label+'</span>';
       h += '</div>';
@@ -748,11 +748,11 @@ function openUiPrefsPanel() {
     h += '</div>';
 
     // Bouton pour créer une nouvelle section
-    h += '<button onclick="_navCreateSection()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px dashed var(--gray-border);background:transparent;color:var(--blue);font-size:12px;font-weight:600;cursor:pointer">＋ Nouvelle section</button>';
+    h += ('<button data-lk-click="' + _lkN + '_navCreateSection()" style="width:100%;margin-top:8px;padding:8px;border-radius:8px;border:1px dashed var(--gray-border);background:transparent;color:var(--blue);font-size:12px;font-weight:600;cursor:pointer">＋ Nouvelle section</button>');
 
     h += '<div style="display:flex;gap:8px;margin-top:12px">';
-    h += '<button onclick="_resetNavVis()" title="Tout afficher et restaurer l\'ordre par défaut" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--gray-border);background:var(--white);font-size:12px;font-weight:600;cursor:pointer;color:var(--gray-text)">↺ Réinitialiser</button>';
-    h += ('<button onclick="_saveNavVis()" style="flex:1;padding:8px;border-radius:8px;border:none;background:var(--blue);color:white;font-size:12px;font-weight:600;cursor:pointer">' + lk('save') + ' Enregistrer</button>');
+    h += ('<button data-lk-click="' + _lkN + '_resetNavVis()" title="Tout afficher et restaurer l\'ordre par défaut" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--gray-border);background:var(--white);font-size:12px;font-weight:600;cursor:pointer;color:var(--gray-text)">↺ Réinitialiser</button>');
+    h += (('<button data-lk-click="' + _lkN + '_saveNavVis()" style="flex:1;padding:8px;border-radius:8px;border:none;background:var(--blue);color:white;font-size:12px;font-weight:600;cursor:pointer">') + lk('save') + ' Enregistrer</button>');
     h += '</div></div>';
   }
 
@@ -764,11 +764,11 @@ function openUiPrefsPanel() {
     h += '<div style="padding:14px 18px;border-top:1px solid var(--gray-border)">';
     h += '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--gray-text);margin-bottom:10px">Affichage des notes</div>';
     h += '<div style="display:flex;gap:8px">';
-    h += '<button onclick="_setNotesMode(\'defilant\')" id="notesMode_defilant" style="flex:1;padding:10px 8px;border-radius:10px;border:2px solid '+(isDef?'var(--blue)':'var(--gray-border)')+';background:'+(isDef?'var(--blue-pale)':'var(--white)')+';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s">';
+    h += ('<button data-lk-click="' + _lkN + '_setNotesMode(\'defilant\')" id="notesMode_defilant" style="flex:1;padding:10px 8px;border-radius:10px;border:2px solid ')+(isDef?'var(--blue)':'var(--gray-border)')+';background:'+(isDef?'var(--blue-pale)':'var(--white)')+';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s">';
     h += ('<span style="font-size:18px">' + lk('megaphone') + '</span>');
     h += '<span style="font-size:11px;font-weight:700;color:'+(isDef?'var(--blue)':'var(--gray-text)')+'">Bandeau défilant</span>';
     h += '</button>';
-    h += '<button onclick="_setNotesMode(\'fixe\')" id="notesMode_fixe" style="flex:1;padding:10px 8px;border-radius:10px;border:2px solid '+(isFix?'var(--blue)':'var(--gray-border)')+';background:'+(isFix?'var(--blue-pale)':'var(--white)')+';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s">';
+    h += ('<button data-lk-click="' + _lkN + '_setNotesMode(\'fixe\')" id="notesMode_fixe" style="flex:1;padding:10px 8px;border-radius:10px;border:2px solid ')+(isFix?'var(--blue)':'var(--gray-border)')+';background:'+(isFix?'var(--blue-pale)':'var(--white)')+';cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s">';
     h += ('<span style="font-size:18px">' + lk('pin') + '</span>');
     h += '<span style="font-size:11px;font-weight:700;color:'+(isFix?'var(--blue)':'var(--gray-text)')+'">Note fixe</span>';
     h += '</button>';
@@ -783,7 +783,7 @@ function openUiPrefsPanel() {
     h += '<div style="padding:14px 18px;border-top:1px solid var(--gray-border)">';
     h += ('<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--gray-text);margin-bottom:10px">' + lk('bot') + ' Assistant IA</div>');
     h += '<label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px 0">';
-    h += '<input type="checkbox" id="assistantHlCheckbox" '+(hlOn?'checked':'')+' onchange="_toggleAssistantHighlight(this)" style="width:16px;height:16px;accent-color:var(--blue);cursor:pointer">';
+    h += '<input type="checkbox" id="assistantHlCheckbox" '+(hlOn?'checked':'')+(' data-lk-change="' + _lkN + '_toggleAssistantHighlight(this)" style="width:16px;height:16px;accent-color:var(--blue);cursor:pointer">');
     h += '<span style="flex:1">';
     h += ('<span style="font-size:13px;color:var(--text);font-weight:600">' + lk('target') + ' Surbrillance des éléments sur le plan</span>');
     h += '<div style="font-size:11px;color:var(--gray-text);margin-top:2px;line-height:1.4">Quand l\'IA vous montre des éléments sur un plan, ils sont mis en surbrillance avec une pulsation et un halo doré.</div>';
@@ -812,7 +812,7 @@ function openUiPrefsPanel() {
         h += '<div style="display:flex;align-items:center;justify-content:space-between;'
            + 'gap:10px;margin-bottom:8px"><span style="font-size:12px;color:var(--gray-text)">'
            + 'Thème</span><span style="flex:0 0 150px">'
-           + '<select onchange="uiPrefsSet({theme_module:this.value});'
+           + ('<select data-lk-change="' + _lkN + 'uiPrefsSet({theme_module:this.value});')
            + 'LarkaExtensions.appliquerHabillage()" '
            + 'style="width:100%;box-sizing:border-box;font-size:12px;padding:4px 6px;'
            + 'border:1px solid var(--gray-border);border-radius:6px;background:var(--white);'
@@ -830,7 +830,7 @@ function openUiPrefsPanel() {
         h += '<div style="display:flex;align-items:center;justify-content:space-between;'
            + 'gap:10px;margin-bottom:8px"><span style="font-size:12px;color:var(--gray-text)">'
            + 'Langue</span><span style="flex:0 0 150px">'
-           + '<select onchange="uiPrefsSet({langue:this.value});location.reload()" '
+           + ('<select data-lk-change="' + _lkN + 'uiPrefsSet({langue:this.value});location.reload()" ')
            + 'style="width:100%;box-sizing:border-box;font-size:12px;padding:4px 6px;'
            + 'border:1px solid var(--gray-border);border-radius:6px;background:var(--white);'
            + 'color:var(--navy)">'
@@ -984,7 +984,7 @@ function _toggleNavDeroulante(sec, btn) {
 function _navDeroulanteBoutonHtml(sec) {
   var on = (typeof _navEstDeroulante === 'function') ? _navEstDeroulante(sec) : false;
   return '<button type="button" class="nav-pref-deroulante' + (on ? ' actif' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
-    + ' onclick="_toggleNavDeroulante(' + jsArg(sec) + ',this)"'
+    + (' data-lk-click="' + _lkN + '_toggleNavDeroulante(') + jsArg(sec) + ',this)"'
     + ' title="' + (on ? 'Liste déroulante : cliquez pour revenir à une section simple' : 'Regrouper ces onglets dans une liste déroulante') + '">'
     + lk('list-tree') + ' Groupe</button>';
 }
@@ -1161,13 +1161,14 @@ function _navCreateSection() {
   // Bandeau de section, droppable mais sans bouton "tout" (pas d'items à toggler)
   var div = document.createElement('div');
   div.setAttribute('data-section-header', name);
-  div.setAttribute('ondragover', '_navSectionDragOver(event,'+ JSON.stringify(String(name)) +')');
-  div.setAttribute('ondragleave', '_navSectionDragLeave(event)');
-  div.setAttribute('ondrop', '_navSectionDrop(event,'+ JSON.stringify(String(name)) +')');
+  // Écouteurs directs (et non plus des attributs ondragover="…" : CSP sans JavaScript inline).
+  div.addEventListener('dragover', function (e) { _navSectionDragOver(e, String(name)); });
+  div.addEventListener('dragleave', function (e) { _navSectionDragLeave(e); });
+  div.addEventListener('drop', function (e) { _navSectionDrop(e, String(name)); });
   div.style.cssText = 'font-size:10px;font-weight:700;text-transform:uppercase;color:var(--gray-text);padding:10px 6px 4px;display:flex;align-items:center;justify-content:space-between;border-radius:6px;transition:background .1s';
   div.setAttribute('data-deroulante', '0');
   div.innerHTML =
-      '<span ondblclick="_navRenameSection('+ jsArg(name) +',this)" title="Double-cliquez pour renommer" style="cursor:text;flex:1">'+ _escPrefs(name) +'</span>'
+      ('<span data-lk-dblclick="' + _lkN + '_navRenameSection(')+ jsArg(name) +',this)" title="Double-cliquez pour renommer" style="cursor:text;flex:1">'+ _escPrefs(name) +'</span>'
     + '<span style="display:flex;gap:6px;align-items:center">' + _navDeroulanteBoutonHtml(name)
     + '<span style="font-size:10px;color:var(--gray-text);font-weight:600;opacity:.7">déposer ici</span></span>';
   list.appendChild(div);

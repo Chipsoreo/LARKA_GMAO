@@ -369,6 +369,39 @@ if ($action === 'interv_devis') {
     if ($method==='DELETE') { $db->deleteDevisIntervention($id); json_ok('OK'); }
 }
 
+/**
+ * Contrôle serveur d'une part de facture ventilée sur une intervention
+ * (api/FacturesVentilation.php) : montant lisible au centime, et pour une
+ * facture Chorus Pro, signe de la facture et somme jamais supérieure au TTC.
+ * Rend le corps avec le montant normalisé ; coupe la requête sinon.
+ */
+if (!function_exists('_facture_ventilation_controlee')) {
+    function _facture_ventilation_controlee(Database $db, array $body, ?int $ligneId, ?int $intervId = null): array {
+        require_once __DIR__ . '/../FacturesVentilation.php';
+        $fid = (int)($body['factureId'] ?? 0);
+        if ($fid <= 0) {
+            // Facture créée à la volée : ses montants doivent être lisibles.
+            [$body, $err] = FacturesVentilation::corpsModification([], $body);
+            if ($err !== null) json_error($err, 400);
+            $c = Montant::centimes($body['montantLigne'] ?? 0);
+            if ($c === null) json_error('Montant pour cette intervention invalide.', 400);
+            $body['montantLigne'] = Montant::euros($c);
+            return $body;
+        }
+        $f = $db->getFactureById($fid);
+        if (!$f) json_error('Facture introuvable.', 404);
+        // Rattacher une intervention déjà liée revient à modifier SA ligne : même contrôle, sa part actuelle exclue.
+        if ($ligneId === null && $intervId !== null) {
+            $ex = $db->fetchOne('SELECT Id FROM FactureInterventions WHERE FactureId = :f AND InterventionId = :i', ['f' => $fid, 'i' => $intervId]);
+            if ($ex) $ligneId = (int)($ex['Id'] ?? $ex['id']);
+        }
+        [$c, $err] = FacturesVentilation::controlerPart($db, $f, $body['montantLigne'] ?? 0, $ligneId);
+        if ($err !== null) json_error($err, 422);
+        $body['montantLigne'] = Montant::euros($c);
+        return $body;
+    }
+}
+
 // ── Factures (regroupement d'interventions) ──────────────────────────────────
 // Une facture (CBDC/CHMA, n° EJ, date EJ, montant) peut regrouper plusieurs
 // interventions. Le rattachement se pilote depuis la fiche intervention via
@@ -382,7 +415,22 @@ if ($action === 'factures') {
     $user = require_auth(); require_role($user, ['Admin','Gestionnaire','Visionneur']);
     if ($method==='GET')    json_ok($db->getAllFactures());
     if ($method==='POST')   { require_role($user, ['Admin','Gestionnaire']); json_ok(['id' => $db->addFacture(get_body(), $user['Login'])]); }
-    if ($method==='PUT')    { require_role($user, ['Admin','Gestionnaire']); $db->updateFacture($id, get_body(), $user['Login']); json_ok('OK'); }
+    if ($method==='PUT')    {
+        require_role($user, ['Admin','Gestionnaire']);
+        // Facture importée de Chorus Pro : numéro, montants, fournisseur et date font foi
+        // (relus sur Chorus) et ne se modifient pas depuis le navigateur.
+        require_once __DIR__ . '/../FacturesVentilation.php';
+        $fAct = $id ? $db->getFactureById((int)$id) : null;
+        if (!$fAct) json_error('Facture introuvable.', 404);
+        [$corps, $errF, $ignores] = FacturesVentilation::corpsModification($fAct, get_body());
+        if ($errF !== null) json_error($errF, 400);
+        if ($ignores && class_exists('SecurityLog')) {
+            SecurityLog::audit('facture_chorus_modif_refusee', ['login' => (string)($user['Login'] ?? ''), 'role' => (string)($user['Role'] ?? ''),
+                'target_action' => 'facture #' . (int)$id, 'success' => false, 'reason' => 'montants Chorus Pro non modifiables']);
+        }
+        $db->updateFacture($id, $corps, $user['Login']);
+        json_ok($ignores ? ['message' => 'Les montants, le numéro, le fournisseur et la date d\'une facture Chorus Pro ne se modifient pas : ils ont été conservés.'] : 'OK');
+    }
     if ($method==='DELETE') { require_role($user, ['Admin','Gestionnaire']); $db->deleteFacture($id, $user['Login']); json_ok('OK'); }
 }
 
@@ -447,10 +495,26 @@ if ($action === 'interv_factures') {
         $body = get_body();
         // Trace l'auteur pour la facture créée à la volée (champ technique).
         $body['__login'] = $user['Login'] ?? '';
+        if (!$db->fetchOne('SELECT Id FROM Interventions WHERE Id = :id', ['id' => $intervId])) json_error('Intervention introuvable.', 404);
+        $body = _facture_ventilation_controlee($db, $body, null, $intervId);
         json_ok(['id' => $db->attachFactureToIntervention($intervId, $body)]);
     }
-    if ($method==='PUT')    { if ($id === null) json_error('Identifiant de liaison manquant.'); $db->updateFactureLigne($id, get_body()); json_ok('OK'); }
-    if ($method==='DELETE') { if ($id === null) json_error('Identifiant de liaison manquant.'); $db->detachFactureLigne($id); json_ok('OK'); }
+    if ($method==='PUT')    {
+        if ($id === null) json_error('Identifiant de liaison manquant.');
+        $lien = $db->fetchOne('SELECT FactureId, InterventionId FROM FactureInterventions WHERE Id = :id', ['id' => (int)$id]);
+        // La ligne doit appartenir à l'intervention de l'URL (pas de modification d'une ligne quelconque par son Id).
+        if (!$lien || (int)($lien['InterventionId'] ?? $lien['interventionid'] ?? 0) !== $intervId) json_error('Liaison introuvable.', 404);
+        $body = get_body();
+        $body['factureId'] = (int)($lien['FactureId'] ?? $lien['factureid'] ?? 0);
+        $body = _facture_ventilation_controlee($db, $body, (int)$id);
+        $db->updateFactureLigne($id, $body); json_ok('OK');
+    }
+    if ($method==='DELETE') {
+        if ($id === null) json_error('Identifiant de liaison manquant.');
+        $lien = $db->fetchOne('SELECT InterventionId FROM FactureInterventions WHERE Id = :id', ['id' => (int)$id]);
+        if (!$lien || (int)($lien['InterventionId'] ?? $lien['interventionid'] ?? 0) !== $intervId) json_error('Liaison introuvable.', 404);
+        $db->detachFactureLigne($id); json_ok('OK');
+    }
 }
 
 // Lier une facture (existante OU nouvelle) à une intervention CHOISIE — qui peut
@@ -464,6 +528,8 @@ if ($action === 'facture_link' && $method === 'POST') {
     $body['__login'] = $user['Login'] ?? '';
     $targetInterv = (int)($body['interventionId'] ?? 0);
     if ($targetInterv <= 0) json_error('Intervention cible manquante.');
+    if (!$db->fetchOne('SELECT Id FROM Interventions WHERE Id = :id', ['id' => $targetInterv])) json_error('Intervention introuvable.', 404);
+    $body = _facture_ventilation_controlee($db, $body, null, $targetInterv);
     json_ok(['id' => $db->attachFactureToIntervention($targetInterv, $body)]);
 }
 

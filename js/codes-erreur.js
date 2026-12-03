@@ -77,7 +77,7 @@ function codeErreurBadge(code, titre = '') {
   const g = _CE_GRAVITE[(f && f.gravite) || ''] || { classe: '' };
   const t = titre || (f && f.titre) || 'Explication et marche à suivre';
   return `<button type="button" class="ce-badge ${g.classe}" title="${escHtml(t)}" aria-label="${escHtml(code + ' : ' + t)}"
-    onclick="event.stopPropagation();ouvrirCodeErreur(${jsArg(code)})">${escHtml(code)}</button>`;
+    data-lk-click="${_lkN}event.stopPropagation();ouvrirCodeErreur(${jsArg(code)})">${escHtml(code)}</button>`;
 }
 
 /** Ferme le panneau de la fiche (Échap, clic à côté, bouton). */
@@ -104,7 +104,7 @@ async function ouvrirCodeErreur(code, contexte = {}) {
   if (!panneau) return;
   if (!f) {
     panneau.innerHTML = `<div class="ce-corps"><p>Code « ${escHtml(code)} » inconnu de cette version de Larka.</p>
-      <div class="ce-actions"><button class="btn btn-ghost btn-sm" onclick="fermerCodeErreur()">Fermer</button></div></div>`;
+      <div class="ce-actions"><button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}fermerCodeErreur()">Fermer</button></div></div>`;
     return;
   }
   const g = _CE_GRAVITE[f.gravite] || { libelle: f.gravite, classe: '' };
@@ -116,7 +116,7 @@ async function ouvrirCodeErreur(code, contexte = {}) {
         <h3 id="ceTitre">${escHtml(f.titre)}</h3>
         <div class="ce-meta">${escHtml(g.libelle)} · ${escHtml(f.domaine_libelle || f.domaine)} · à traiter par : <strong>${escHtml(f.qui)}</strong></div>
       </div>
-      <button class="icon-btn" aria-label="Fermer" onclick="fermerCodeErreur()">${lk('x')}</button>
+      <button class="icon-btn" aria-label="Fermer" data-lk-click="${_lkN}fermerCodeErreur()">${lk('x')}</button>
     </div>
     <div class="ce-corps">
       ${message}
@@ -127,9 +127,9 @@ async function ouvrirCodeErreur(code, contexte = {}) {
       <ol class="ce-remedes">${(f.remedes || []).map(r => `<li>${_ceTexte(r)}</li>`).join('')}</ol>
       <p class="ce-doc">${lk('book-open')} Pour aller plus loin : <code>${escHtml(f.doc)}</code></p>
       <div class="ce-actions">
-        <button class="btn btn-ghost btn-sm" onclick="_ceCopier(${jsArg(f.code)}, ${jsArg(contexte.message || '')}, ${jsArg(contexte.reference || '')})">${lk('clipboard')} Copier pour le support</button>
-        <button class="btn btn-ghost btn-sm" onclick="fermerCodeErreur();ouvrirCatalogueCodes()">${lk('clipboard-list')} Tous les codes</button>
-        <button class="btn btn-primary btn-sm" onclick="fermerCodeErreur()">Compris</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_ceCopier(${jsArg(f.code)}, ${jsArg(contexte.message || '')}, ${jsArg(contexte.reference || '')})">${lk('clipboard')} Copier pour le support</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}fermerCodeErreur();ouvrirCatalogueCodes()">${lk('clipboard-list')} Tous les codes</button>
+        <button class="btn btn-primary btn-sm" data-lk-click="${_lkN}fermerCodeErreur()">Compris</button>
       </div>
     </div>`;
   panneau.querySelector('.btn-primary')?.focus();
@@ -159,9 +159,9 @@ async function ouvrirCatalogueCodes(recherche = '') {
   catch (e) { p.querySelector('.ce-corps').textContent = 'Catalogue indisponible : ' + (e.message || e); return; }
   p.querySelector('.ce-panneau').innerHTML = `
     <div class="ce-tete"><h3 style="flex:1">${lk('book-open')} Codes d'erreur de Larka (${cat.codes.length})</h3>
-      <button class="icon-btn" aria-label="Fermer" onclick="fermerCodeErreur()">${lk('x')}</button></div>
+      <button class="icon-btn" aria-label="Fermer" data-lk-click="${_lkN}fermerCodeErreur()">${lk('x')}</button></div>
     <div class="ce-corps">
-      <input class="form-control" id="ceRecherche" placeholder="Code, mot du message ou de l'explication…" value="${escHtml(recherche)}" oninput="_ceFiltrer()">
+      <input class="form-control" id="ceRecherche" placeholder="Code, mot du message ou de l'explication…" value="${escHtml(recherche)}" data-lk-input="${_lkN}_ceFiltrer()">
       <div id="ceListe" class="ce-liste"></div>
     </div>`;
   _ceFiltrer();
@@ -181,7 +181,7 @@ function _ceFiltrer() {
     const l = garde.filter(c => c.domaine === dom);
     if (!l.length) continue;
     h += `<div class="ce-domaine">${escHtml(dom)} — ${escHtml(lib)}</div>`
-       + l.map(c => `<button type="button" class="ce-ligne" onclick="ouvrirCodeErreur(${jsArg(c.code)})">
+       + l.map(c => `<button type="button" class="ce-ligne" data-lk-click="${_lkN}ouvrirCodeErreur(${jsArg(c.code)})">
            ${codeErreurBadge(c.code)}<span>${escHtml(c.titre)}</span><span class="ce-qui">${escHtml(c.qui)}</span></button>`).join('');
   }
   z.innerHTML = h || '<div class="cx-aide" style="padding:12px">Aucun code ne correspond.</div>';

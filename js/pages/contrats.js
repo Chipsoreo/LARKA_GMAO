@@ -104,7 +104,7 @@ async function editContrat(id) {
       </div>
       <div class="form-group">
         <label class="form-label">${reqLabel('Type','Type',rf)}</label>
-        <select class="form-control" id="f_type" onchange="toggleBlocEnergie()">${opts(types, ct.Type)}</select>
+        <select class="form-control" id="f_type" data-lk-change="${_lkN}toggleBlocEnergie()">${opts(types, ct.Type)}</select>
       </div>
       <div class="form-group">
         <label class="form-label">Statut</label>
@@ -112,11 +112,11 @@ async function editContrat(id) {
       </div>
       <div class="form-group">
         <label class="form-label">${reqLabel("Date début","DateDebut",rf)}</label>
-        <input class="form-control" type="date" id="f_dateDebut" value="${ct.DateDebut || ''}">
+        <input class="form-control" type="date" id="f_dateDebut" value="${escHtml(ct.DateDebut || '')}">
       </div>
       <div class="form-group">
         <label class="form-label">${reqLabel("Date fin","DateFin",rf)}</label>
-        <input class="form-control" type="date" id="f_dateFin" value="${ct.DateFin || ''}">
+        <input class="form-control" type="date" id="f_dateFin" value="${escHtml(ct.DateFin || '')}">
       </div>
       <div class="form-group" id="blocMontant" style="display:${ct.Type==='Energie'?'none':'block'}">
         <label class="form-label">Montant annuel (€)</label>
@@ -135,7 +135,7 @@ async function editContrat(id) {
       <div class="form-group span-2" style="grid-column:span 2">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <label class="form-label" style="margin:0">${lk('users')} Contacts du contrat</label>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="_ajouterContact()">+ Ajouter un contact</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_ajouterContact()">+ Ajouter un contact</button>
         </div>
         <div id="contactsList" style="display:flex;flex-direction:column;gap:8px">${(() => {
           let contacts = [];
@@ -150,7 +150,7 @@ async function editContrat(id) {
       </div>
       <div class="form-group">
         <label class="form-label">Alerte (jours avant fin)</label>
-        <input class="form-control" type="number" id="f_alerte" value="${ct.AlerteJoursAvant || 30}">
+        <input class="form-control" type="number" id="f_alerte" value="${escHtml(ct.AlerteJoursAvant || 30)}">
       </div>
       <div class="form-group span-2">
         <label class="form-label">Description / Périmètre</label>
@@ -163,7 +163,7 @@ async function editContrat(id) {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Fluide concerné</label>
-          <select class="form-control" id="f_fluide" onchange="toggleChampsFluide()">
+          <select class="form-control" id="f_fluide" data-lk-change="${_lkN}toggleChampsFluide()">
             ${['Electricite','Eau','Chauffage','Gaz'].map(x=>`<option ${ct.Fluide===x?'selected':''}>${x}</option>`).join('')}
           </select>
         </div>
@@ -184,7 +184,7 @@ async function editContrat(id) {
         <div id="blocElec" style="display:${(ct.Fluide||'Electricite')==='Electricite'?'contents':'none'}">
           <div class="form-group">
             <label class="form-label">Option tarifaire</label>
-            <select class="form-control" id="f_optionTarifaire" onchange="toggleBlocHPHC()">
+            <select class="form-control" id="f_optionTarifaire" data-lk-change="${_lkN}toggleBlocHPHC()">
               ${['Base','HP-HC','Tempo','EJP','HTA 5 plages','Je ne sais pas'].map(x=>`<option ${ct.OptionTarifaire===x?'selected':''}>${x}</option>`).join('')}
             </select>
           </div>
@@ -200,24 +200,24 @@ async function editContrat(id) {
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                 <div>
                   <label class="form-label" style="font-size:11px">Abonnement mensuel HT (€)</label>
-                  <input class="form-control" type="number" step="0.01" id="f_abonnement" value="${escHtml(ct.AbonnementHT||'')}" oninput="calcContratTTC()">
+                  <input class="form-control" type="number" step="0.01" id="f_abonnement" value="${escHtml(ct.AbonnementHT||'')}" data-lk-input="${_lkN}calcContratTTC()">
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">TVA abonnement (%)</label>
                   <div style="display:flex;gap:6px;align-items:center">
-                    <input class="form-control" type="number" step="0.1" id="f_tvaAbo" value="${escHtml(ct.TVAAbo||5.5)}" style="width:80px" oninput="calcContratTTC()">
+                    <input class="form-control" type="number" step="0.1" id="f_tvaAbo" value="${escHtml(ct.TVAAbo||5.5)}" style="width:80px" data-lk-input="${_lkN}calcContratTTC()">
                     <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
                     <input class="form-control" type="number" step="0.01" id="f_abonnementTTC" value="${escHtml(ct.AbonnementTTC||'')}" placeholder="Calculé" style="flex:1;background:var(--gray-bg)" readonly>
                   </div>
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">Prix kWh HT (€/kWh)</label>
-                  <input class="form-control" type="number" step="0.0001" id="f_prixBase" value="${escHtml(ct.PrixBaseHT||'')}" oninput="calcContratTTC()">
+                  <input class="form-control" type="number" step="0.0001" id="f_prixBase" value="${escHtml(ct.PrixBaseHT||'')}" data-lk-input="${_lkN}calcContratTTC()">
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">TVA kWh (%)</label>
                   <div style="display:flex;gap:6px;align-items:center">
-                    <input class="form-control" type="number" step="0.1" id="f_tvaKwh" value="${escHtml(ct.TVAKwh||20)}" style="width:80px" oninput="calcContratTTC()">
+                    <input class="form-control" type="number" step="0.1" id="f_tvaKwh" value="${escHtml(ct.TVAKwh||20)}" style="width:80px" data-lk-input="${_lkN}calcContratTTC()">
                     <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
                     <input class="form-control" type="number" step="0.0001" id="f_prixBaseTTC" value="${escHtml(ct.PrixBaseTTC||'')}" placeholder="Calculé" style="flex:1;background:var(--gray-bg)" readonly>
                   </div>
@@ -233,19 +233,19 @@ async function editContrat(id) {
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                 <div>
                   <label class="form-label" style="font-size:11px">Abonnement mensuel HT (€)</label>
-                  <input class="form-control" type="number" step="0.01" id="f_abonnement2" value="${escHtml(ct.AbonnementHT||'')}" oninput="calcContratTTC()">
+                  <input class="form-control" type="number" step="0.01" id="f_abonnement2" value="${escHtml(ct.AbonnementHT||'')}" data-lk-input="${_lkN}calcContratTTC()">
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">TVA (%)</label>
                   <div style="display:flex;gap:6px;align-items:center">
-                    <input class="form-control" type="number" step="0.1" id="f_tvaRate" value="${escHtml(ct.TVARate||20)}" style="width:80px" oninput="calcContratTTC()">
+                    <input class="form-control" type="number" step="0.1" id="f_tvaRate" value="${escHtml(ct.TVARate||20)}" style="width:80px" data-lk-input="${_lkN}calcContratTTC()">
                     <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
                     <input class="form-control" type="number" step="0.01" id="f_abonnementTTC2" value="${escHtml(ct.AbonnementTTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)" readonly>
                   </div>
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">Prix kWh HP HT (€)</label>
-                  <input class="form-control" type="number" step="0.0001" id="f_prixHP" value="${escHtml(ct.PrixHPHT||'')}" oninput="calcContratTTC()">
+                  <input class="form-control" type="number" step="0.0001" id="f_prixHP" value="${escHtml(ct.PrixHPHT||'')}" data-lk-input="${_lkN}calcContratTTC()">
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">Prix kWh HP TTC (€)</label>
@@ -253,7 +253,7 @@ async function editContrat(id) {
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">Prix kWh HC HT (€)</label>
-                  <input class="form-control" type="number" step="0.0001" id="f_prixHC" value="${escHtml(ct.PrixHCHT||'')}" oninput="calcContratTTC()">
+                  <input class="form-control" type="number" step="0.0001" id="f_prixHC" value="${escHtml(ct.PrixHCHT||'')}" data-lk-input="${_lkN}calcContratTTC()">
                 </div>
                 <div>
                   <label class="form-label" style="font-size:11px">Prix kWh HC TTC (€)</label>
@@ -281,7 +281,7 @@ async function editContrat(id) {
                   <div style="background:white;border:1px solid #e5e7eb;border-radius:6px;padding:10px">
                     <div style="font-size:11px;font-weight:700;color:#b45309;margin-bottom:6px">${lk('sun')} HPHS — Hiver HP</div>
                     <label class="form-label" style="font-size:11px">Prix HT (€/kWh)</label>
-                    <input class="form-control" type="number" step="0.0001" id="f_hta_hphs" value="${escHtml(ct.HtaHPHS||'')}" oninput="recalcHtaTVA()">
+                    <input class="form-control" type="number" step="0.0001" id="f_hta_hphs" value="${escHtml(ct.HtaHPHS||'')}" data-lk-input="${_lkN}recalcHtaTVA()">
                     <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
                       <span style="font-size:11px;color:var(--gray-text)">TTC :</span>
                       <input class="form-control" type="number" step="0.0001" id="f_hta_hphs_ttc" value="${escHtml(ct.HtaHPHSTTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)">
@@ -291,7 +291,7 @@ async function editContrat(id) {
                   <div style="background:white;border:1px solid #e5e7eb;border-radius:6px;padding:10px">
                     <div style="font-size:11px;font-weight:700;color:#0369a1;margin-bottom:6px">${lk('moon')} HCHS — Hiver HC</div>
                     <label class="form-label" style="font-size:11px">Prix HT (€/kWh)</label>
-                    <input class="form-control" type="number" step="0.0001" id="f_hta_hchs" value="${escHtml(ct.HtaHCHS||'')}" oninput="recalcHtaTVA()">
+                    <input class="form-control" type="number" step="0.0001" id="f_hta_hchs" value="${escHtml(ct.HtaHCHS||'')}" data-lk-input="${_lkN}recalcHtaTVA()">
                     <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
                       <span style="font-size:11px;color:var(--gray-text)">TTC :</span>
                       <input class="form-control" type="number" step="0.0001" id="f_hta_hchs_ttc" value="${escHtml(ct.HtaHCHSTTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)">
@@ -301,7 +301,7 @@ async function editContrat(id) {
                   <div style="background:white;border:1px solid #e5e7eb;border-radius:6px;padding:10px">
                     <div style="font-size:11px;font-weight:700;color:#15803d;margin-bottom:6px">${lk('sun')} HPBS — Été HP</div>
                     <label class="form-label" style="font-size:11px">Prix HT (€/kWh)</label>
-                    <input class="form-control" type="number" step="0.0001" id="f_hta_hpbs" value="${escHtml(ct.HtaHPBS||'')}" oninput="recalcHtaTVA()">
+                    <input class="form-control" type="number" step="0.0001" id="f_hta_hpbs" value="${escHtml(ct.HtaHPBS||'')}" data-lk-input="${_lkN}recalcHtaTVA()">
                     <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
                       <span style="font-size:11px;color:var(--gray-text)">TTC :</span>
                       <input class="form-control" type="number" step="0.0001" id="f_hta_hpbs_ttc" value="${escHtml(ct.HtaHPBSTTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)">
@@ -311,7 +311,7 @@ async function editContrat(id) {
                   <div style="background:white;border:1px solid #e5e7eb;border-radius:6px;padding:10px">
                     <div style="font-size:11px;font-weight:700;color:#5b21b6;margin-bottom:6px">${lk('moon-star')} HCBS — Été HC</div>
                     <label class="form-label" style="font-size:11px">Prix HT (€/kWh)</label>
-                    <input class="form-control" type="number" step="0.0001" id="f_hta_hcbs" value="${escHtml(ct.HtaHCBS||'')}" oninput="recalcHtaTVA()">
+                    <input class="form-control" type="number" step="0.0001" id="f_hta_hcbs" value="${escHtml(ct.HtaHCBS||'')}" data-lk-input="${_lkN}recalcHtaTVA()">
                     <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
                       <span style="font-size:11px;color:var(--gray-text)">TTC :</span>
                       <input class="form-control" type="number" step="0.0001" id="f_hta_hcbs_ttc" value="${escHtml(ct.HtaHCBSTTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)">
@@ -321,7 +321,7 @@ async function editContrat(id) {
                   <div style="background:white;border:1px solid #e5e7eb;border-radius:6px;padding:10px">
                     <div style="font-size:11px;font-weight:700;color:#0e7490;margin-bottom:6px">${lk('leaf')} CEE</div>
                     <label class="form-label" style="font-size:11px">Montant HT (€)</label>
-                    <input class="form-control" type="number" step="0.01" id="f_hta_cee" value="${escHtml(ct.HtaCEE||'')}" oninput="recalcHtaTVA()">
+                    <input class="form-control" type="number" step="0.01" id="f_hta_cee" value="${escHtml(ct.HtaCEE||'')}" data-lk-input="${_lkN}recalcHtaTVA()">
                     <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
                       <span style="font-size:11px;color:var(--gray-text)">TTC :</span>
                       <input class="form-control" type="number" step="0.01" id="f_hta_cee_ttc" value="${escHtml(ct.HtaCEETTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)">
@@ -331,7 +331,7 @@ async function editContrat(id) {
                   <div style="background:white;border:1px solid #e5e7eb;border-radius:6px;padding:10px">
                     <div style="font-size:11px;font-weight:700;color:#9f1239;margin-bottom:6px">${lk('zap')} Obligation Capacité</div>
                     <label class="form-label" style="font-size:11px">Montant HT (€)</label>
-                    <input class="form-control" type="number" step="0.01" id="f_hta_capa" value="${escHtml(ct.HtaCapa||'')}" oninput="recalcHtaTVA()">
+                    <input class="form-control" type="number" step="0.01" id="f_hta_capa" value="${escHtml(ct.HtaCapa||'')}" data-lk-input="${_lkN}recalcHtaTVA()">
                     <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
                       <span style="font-size:11px;color:var(--gray-text)">TTC :</span>
                       <input class="form-control" type="number" step="0.01" id="f_hta_capa_ttc" value="${escHtml(ct.HtaCapaTTC||'')}" placeholder="Auto" style="flex:1;background:var(--gray-bg)">
@@ -351,7 +351,7 @@ async function editContrat(id) {
                         <option value="hpbs">HPBS</option><option value="hcbs">HCBS</option>
                         <option value="cee">CEE</option><option value="capa">Oblig. capa</option>
                       </select>
-                      <button type="button" class="btn btn-ghost btn-sm" onclick="addLigneTVA_HTA()" style="font-size:11px">+ Ajouter TVA</button>
+                      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}addLigneTVA_HTA()" style="font-size:11px">+ Ajouter TVA</button>
                     </div>
                   </div>
                   <div id="lignes_tva_hta">
@@ -382,24 +382,24 @@ async function editContrat(id) {
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
               <div>
                 <label class="form-label" style="font-size:11px">Abonnement mensuel HT (€)</label>
-                <input class="form-control" type="number" step="0.01" id="f_eauAbonnement" value="${escHtml(ct.EauAbonnementHT||'')}" oninput="calcEauTTC()">
+                <input class="form-control" type="number" step="0.01" id="f_eauAbonnement" value="${escHtml(ct.EauAbonnementHT||'')}" data-lk-input="${_lkN}calcEauTTC()">
               </div>
               <div>
                 <label class="form-label" style="font-size:11px">TVA abonnement (%)</label>
                 <div style="display:flex;gap:6px;align-items:center">
-                  <input class="form-control" type="number" step="0.1" id="f_eauTvaAbo" value="${escHtml(ct.EauTVAAbo||5.5)}" style="width:80px" oninput="calcEauTTC()">
+                  <input class="form-control" type="number" step="0.1" id="f_eauTvaAbo" value="${escHtml(ct.EauTVAAbo||5.5)}" style="width:80px" data-lk-input="${_lkN}calcEauTTC()">
                   <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
                   <input class="form-control" type="number" step="0.01" id="f_eauAbonnementTTC" value="${escHtml(ct.EauAbonnementTTC||'')}" placeholder="Calculé" style="flex:1;background:var(--gray-bg)" readonly>
                 </div>
               </div>
               <div>
                 <label class="form-label" style="font-size:11px">Prix m³ HT (€/m³)</label>
-                <input class="form-control" type="number" step="0.0001" id="f_eauPrixM3" value="${escHtml(ct.EauPrixM3HT||'')}" oninput="calcEauTTC()">
+                <input class="form-control" type="number" step="0.0001" id="f_eauPrixM3" value="${escHtml(ct.EauPrixM3HT||'')}" data-lk-input="${_lkN}calcEauTTC()">
               </div>
               <div>
                 <label class="form-label" style="font-size:11px">TVA consommation (%)</label>
                 <div style="display:flex;gap:6px;align-items:center">
-                  <input class="form-control" type="number" step="0.1" id="f_eauTvaM3" value="${escHtml(ct.EauTVAM3||5.5)}" style="width:80px" oninput="calcEauTTC()">
+                  <input class="form-control" type="number" step="0.1" id="f_eauTvaM3" value="${escHtml(ct.EauTVAM3||5.5)}" style="width:80px" data-lk-input="${_lkN}calcEauTTC()">
                   <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
                   <input class="form-control" type="number" step="0.0001" id="f_eauPrixM3TTC" value="${escHtml(ct.EauPrixM3TTC||'')}" placeholder="Calculé" style="flex:1;background:var(--gray-bg)" readonly>
                 </div>
@@ -419,24 +419,24 @@ async function editContrat(id) {
         <div id="blocGaz" style="display:${(ct.Fluide)==='Gaz'?'contents':'none'}">
           <div class="form-group">
             <label class="form-label">Abonnement mensuel HT (€)</label>
-            <input class="form-control" type="number" step="0.01" id="f_gazAbonnement" value="${escHtml(ct.GazAbonnementHT||'')}" oninput="calcGazTTC()">
+            <input class="form-control" type="number" step="0.01" id="f_gazAbonnement" value="${escHtml(ct.GazAbonnementHT||'')}" data-lk-input="${_lkN}calcGazTTC()">
           </div>
           <div class="form-group">
             <label class="form-label">TVA abonnement (%)</label>
             <div style="display:flex;gap:6px;align-items:center">
-              <input class="form-control" type="number" step="0.1" id="f_gazTvaAbo" value="${escHtml(ct.GazTVAAbo||5.5)}" style="width:80px" oninput="calcGazTTC()">
+              <input class="form-control" type="number" step="0.1" id="f_gazTvaAbo" value="${escHtml(ct.GazTVAAbo||5.5)}" style="width:80px" data-lk-input="${_lkN}calcGazTTC()">
               <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
               <input class="form-control" type="number" step="0.01" id="f_gazAbonnementTTC" value="${escHtml(ct.GazAbonnementTTC||'')}" placeholder="Calculé" style="flex:1;background:var(--gray-bg)" readonly>
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">Prix m³ HT (€/m³)</label>
-            <input class="form-control" type="number" step="0.0001" id="f_gazPrixM3" value="${escHtml(ct.GazPrixM3HT||'')}" oninput="calcGazTTC()">
+            <input class="form-control" type="number" step="0.0001" id="f_gazPrixM3" value="${escHtml(ct.GazPrixM3HT||'')}" data-lk-input="${_lkN}calcGazTTC()">
           </div>
           <div class="form-group">
             <label class="form-label">TVA conso (%)</label>
             <div style="display:flex;gap:6px;align-items:center">
-              <input class="form-control" type="number" step="0.1" id="f_gazTvaM3" value="${escHtml(ct.GazTVAM3||20)}" style="width:80px" oninput="calcGazTTC()">
+              <input class="form-control" type="number" step="0.1" id="f_gazTvaM3" value="${escHtml(ct.GazTVAM3||20)}" style="width:80px" data-lk-input="${_lkN}calcGazTTC()">
               <span style="font-size:12px;color:var(--gray-text)">→ TTC :</span>
               <input class="form-control" type="number" step="0.0001" id="f_gazPrixM3TTC" value="${escHtml(ct.GazPrixM3TTC||'')}" placeholder="Calculé" style="flex:1;background:var(--gray-bg)" readonly>
             </div>
@@ -555,11 +555,11 @@ function _renderLigneTVA_HTA(i, ligne) {
     ['hpbs','HPBS'],['hcbs','HCBS'],['cee','CEE'],['capa','Oblig. capa']
   ].map(([v,l])=>`<option value="${v}" ${ligne.cible===v?'selected':''}>${l}</option>`).join('');
   return `<div class="hta-tva-ligne" style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
-    <select class="form-control hta-tva-cible" style="font-size:12px;flex:1" onchange="recalcHtaTVA()">${cibleOptions}</select>
+    <select class="form-control hta-tva-cible" style="font-size:12px;flex:1" data-lk-change="${_lkN}recalcHtaTVA()">${cibleOptions}</select>
     <input class="form-control hta-tva-taux" type="number" step="0.1" value="${ligne.taux||20}"
-      style="width:80px;font-size:12px" placeholder="%" oninput="recalcHtaTVA()">
+      style="width:80px;font-size:12px" placeholder="%" data-lk-input="${_lkN}recalcHtaTVA()">
     <span style="font-size:11px;white-space:nowrap;color:var(--gray-text)">%</span>
-    <button type="button" onclick="this.closest('.hta-tva-ligne').remove();recalcHtaTVA()"
+    <button type="button" data-lk-click="${_lkN}Lk.retirerProche(this, '.hta-tva-ligne');recalcHtaTVA()"
       style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:18px;padding:0 4px;line-height:1">×</button>
   </div>`;
 }
@@ -757,7 +757,7 @@ function _contactRowHtml(i, c = {}) {
       <div style="font-size:10.5px;color:var(--gray-text);margin-bottom:2px">Téléphone</div>
       <input class="form-control ct-tel" value="${(c.tel||'').replace(/"/g,'&quot;')}" placeholder="06..." style="font-size:12px;padding:6px 8px">
     </div>
-    <button class="icon-btn delete" onclick="_retirerContact(this)" title="Retirer" style="margin-bottom:2px">${lk('trash')}</button>
+    <button class="icon-btn delete" data-lk-click="${_lkN}_retirerContact(this)" title="Retirer" style="margin-bottom:2px">${lk('trash')}</button>
   </div>`;
 }
 

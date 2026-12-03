@@ -211,7 +211,7 @@ function _urgRefreshTelButtons() {
   // Mettre à jour l'indicateur de préférence
   const prefIndicator = document.getElementById('urg-tel-pref-indicator');
   if (prefIndicator && appInfo) {
-    prefIndicator.innerHTML = `${lk('smartphone')} Les appels s'ouvrent avec <strong>${appInfo.icon} ${appInfo.label}</strong> — <a onclick="document.querySelector('.urg-btn-tel-choose')?.click()">modifier</a>`;
+    prefIndicator.innerHTML = `${lk('smartphone')} Les appels s'ouvrent avec <strong>${appInfo.icon} ${appInfo.label}</strong> — <a data-lk-click="${_lkN}Lk.cliquer('.urg-btn-tel-choose')">modifier</a>`;
   }
 }
 
@@ -553,7 +553,7 @@ async function renderUrgences() {
   if (prefIndicator) {
     const appKey = _urgGetTelApp();
     const appInfo = URG_TEL_APPS[appKey] || URG_TEL_APPS.tel;
-    prefIndicator.innerHTML = `${lk('smartphone')} Les appels s'ouvrent avec <strong>${appInfo.icon} ${appInfo.label}</strong> — <a onclick="document.querySelector('.urg-btn-tel-choose')?.click()">modifier</a>`;
+    prefIndicator.innerHTML = `${lk('smartphone')} Les appels s'ouvrent avec <strong>${appInfo.icon} ${appInfo.label}</strong> — <a data-lk-click="${_lkN}Lk.cliquer('.urg-btn-tel-choose')">modifier</a>`;
   }
 
   // Bandeau "aperçu" pour Gestionnaire/Admin quand le module est désactivé
@@ -569,7 +569,7 @@ async function renderUrgences() {
             <strong>Mode aperçu</strong> — Cet onglet est actuellement réservé aux
             Gestionnaires et Admins ; les autres rôles ne le voient pas.
             Vous y accédez car vous êtes ${role}. Pour l'ouvrir à tout le monde, allez dans
-            <a href="#" onclick="navigate('configuration');setTimeout(()=>switchConfigTab&&switchConfigTab('urgences'),300);return false"
+            <a href="#" data-lk-click="${_lkN}navigate('configuration');Lk.apres(300, 'switchConfigTab', 'urgences');return false"
                style="color:var(--blue);text-decoration:underline">Configuration → ${lk('siren')} Urgences</a>.
           </div>
         </div>`;
@@ -699,7 +699,7 @@ function _urgRenderMedias(cat, catIdx) {
 
     return `
       <button type="button" class="urg-media"
-        onclick="_urgOpenLightbox(${catIdx}, ${mi})"
+        data-lk-click="${_lkN}_urgOpenLightbox(${catIdx}, ${mi})"
         title="${legende || 'Agrandir'}">
         ${apercu}
         ${legende ? `<span class="urg-media-legende">${legende}</span>` : ''}
@@ -747,7 +747,7 @@ function _urgRenderContact(contact) {
            title="Appeler via ${_urgEscape(appInfo.label)}">
           ${appInfo.icon} <span class="urg-tel-label">${telDisp}</span>
         </a>
-        <button class="urg-btn-tel-choose" onclick="_urgShowTelAppChooser(event)"
+        <button class="urg-btn-tel-choose" data-lk-click="${_lkN}_urgShowTelAppChooser(event)"
           data-tel="${telDisp}"
           title="Choisir l'application d'appel">▾</button>
       </div>
@@ -830,9 +830,9 @@ function _urgLbRender() {
     : `<img src="${url}" alt="${legende}">`;
 
   box.innerHTML = `
-    <button class="urg-lb-close" onclick="_urgCloseLightbox()" title="Fermer (Échap)">✕</button>
-    ${multi ? '<button class="urg-lb-nav urg-lb-prev" onclick="_urgLbStep(-1)" title="Précédent (←)">‹</button>' : ''}
-    ${multi ? '<button class="urg-lb-nav urg-lb-next" onclick="_urgLbStep(1)"  title="Suivant (→)">›</button>' : ''}
+    <button class="urg-lb-close" data-lk-click="${_lkN}_urgCloseLightbox()" title="Fermer (Échap)">✕</button>
+    ${multi ? ('<button class="urg-lb-nav urg-lb-prev" data-lk-click="' + _lkN + '_urgLbStep(-1)" title="Précédent (←)">‹</button>') : ''}
+    ${multi ? ('<button class="urg-lb-nav urg-lb-next" data-lk-click="' + _lkN + '_urgLbStep(1)"  title="Suivant (→)">›</button>') : ''}
     ${contenu}
     ${legende ? `<div class="urg-lb-caption">${legende}</div>` : ''}
     ${multi ? `<div class="urg-lb-compteur">${_urgLbIdx + 1} / ${medias.length}</div>` : ''}

@@ -120,8 +120,8 @@ async function renderConnectSupervision() {
   if (_cxModuleFerme(c, e)) return;
 
   document.getElementById('topbarActions').innerHTML =
-      `<button class="btn btn-ghost btn-sm" onclick="navigate('connect_alarmes')">${lk('bell')} Alarmes</button>`
-    + (e.peut_configurer ? `<button class="btn btn-ghost btn-sm" onclick="navigate('connect_config')">${lk('plug')} Connexions</button>` : '')
+      `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate('connect_alarmes')">${lk('bell')} Alarmes</button>`
+    + (e.peut_configurer ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}navigate('connect_config')">${lk('plug')} Connexions</button>` : '')
     + _cxBoutonAide();
 
   const opt = (liste, courant, tous) => `<option value="">${tous}</option>`
@@ -134,28 +134,28 @@ async function renderConnectSupervision() {
       <div id="cxExtTuiles" class="cx-ext-tuiles"></div>
       <div class="cx-filtres cx-filtres-sup">
         <div class="cx-mode" role="group" aria-label="${escHtml(_cxT(`Affichage`, `Display`))}">
-          <button type="button" id="cxModeSimple" class="cx-mode-btn" onclick="_cxMode('simple')">${_cxT(`Simple`, `Simple`)}</button>
-          <button type="button" id="cxModeAvance" class="cx-mode-btn" onclick="_cxMode('avance')">${lk('trending-up')} ${_cxT(`Avancé`, `Advanced`)}</button>
+          <button type="button" id="cxModeSimple" class="cx-mode-btn" data-lk-click="${_lkN}_cxMode('simple')">${_cxT(`Simple`, `Simple`)}</button>
+          <button type="button" id="cxModeAvance" class="cx-mode-btn" data-lk-click="${_lkN}_cxMode('avance')">${lk('trending-up')} ${_cxT(`Avancé`, `Advanced`)}</button>
         </div>
-        <select id="cxBat" class="form-control" aria-label="Bâtiment" onchange="CxUI.bat=this.value;_cxPeindreSupervision()">
+        <select id="cxBat" class="form-control" aria-label="Bâtiment" data-lk-change="${_lkN}CxUI.bat=this.value;_cxPeindreSupervision()">
           <option value="">Tous les bâtiments</option>
         </select>
-        <select id="cxType" class="form-control" aria-label="Type" onchange="CxSup.type=this.value;_cxPeindreSupervision()">
+        <select id="cxType" class="form-control" aria-label="Type" data-lk-change="${_lkN}CxSup.type=this.value;_cxPeindreSupervision()">
           ${opt(CX_TYPES, CxSup.type, _cxT(`Tous les types`, `All types`))}
         </select>
-        <select id="cxNature" class="form-control" aria-label="Nature" onchange="CxSup.nature=this.value;_cxPeindreSupervision()">
+        <select id="cxNature" class="form-control" aria-label="Nature" data-lk-change="${_lkN}CxSup.nature=this.value;_cxPeindreSupervision()">
           ${opt(CX_NATURES_FILTRE, CxSup.nature, _cxT(`Toutes les natures`, `All kinds`))}
         </select>
-        <select id="cxEtatF" class="form-control" aria-label="État" onchange="CxSup.etat=this.value;_cxPeindreSupervision()">
+        <select id="cxEtatF" class="form-control" aria-label="État" data-lk-change="${_lkN}CxSup.etat=this.value;_cxPeindreSupervision()">
           ${opt([['defaut', `En défaut`, `Faulty`], ['alarme', `En alarme`, `In alarm`]], CxSup.etat, _cxT(`Tous les états`, `All states`))}
         </select>
         <div class="search-input-wrap">
           <span class="search-icon">${lk('search')}</span>
           <input id="cxRecherche" class="search-input" type="search" placeholder="Rechercher un équipement, un point…" autocomplete="off"
-            value="${escHtml(CxUI.recherche)}" oninput="CxUI.recherche=this.value;_cxPeindreSupervision()">
+            value="${escHtml(CxUI.recherche)}" data-lk-input="${_lkN}CxUI.recherche=this.value;_cxPeindreSupervision()">
         </div>
         ${_cxBoutonsGrouper()}
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxExporter()">${lk('upload')} ${_cxT(`Exporter`, `Export`)}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxExporter()">${lk('upload')} ${_cxT(`Exporter`, `Export`)}</button>
         <span id="cxFiltresActifs"></span>
         <span id="cxMaj" class="cx-maj"></span>
       </div>
@@ -315,7 +315,7 @@ function _cxPeindreSupervision() {
 
   const fa = document.getElementById('cxFiltresActifs');
   if (fa) fa.innerHTML = (filtres || q || CxUI.bat)
-    ? `<a href="#" class="cx-aide" onclick="event.preventDefault();_cxEffacerFiltres()">✕ ${_cxT(`Effacer les filtres`, `Clear filters`)}</a>` : '';
+    ? `<a href="#" class="cx-aide" data-lk-click="${_lkN}event.preventDefault();_cxEffacerFiltres()">✕ ${_cxT(`Effacer les filtres`, `Clear filters`)}</a>` : '';
 
   // Résumé : ce qu'il faut savoir d'un coup d'œil (sur ce qui est affiché).
   const actives = visibles.filter(p => +p.Actif);
@@ -325,14 +325,14 @@ function _cxPeindreSupervision() {
   const nbAlarmes = (CxUI.sup.alarmes || []).filter(a => visibles.some(p => p.Id == a.PasserelleId)).length;
   const resume = document.getElementById('cxResume');
   if (resume) {
-    const tuile = (val, lib, etat, lien) => `<div class="cx-tuile${etat ? ' cx-tuile-' + etat : ''}"${lien ? ` role="button" tabindex="0" onclick="${lien}"` : ''}>
+    const tuile = (val, lib, etat, lien) => `<div class="cx-tuile${etat ? ' cx-tuile-' + etat : ''}"${lien ? ` role="button" tabindex="0" data-lk-click="${_lkN}${lien}"` : ''}>
         <div class="cx-tuile-val">${val}</div><div class="cx-tuile-lib">${lib}</div></div>`;
     const enService = actives.filter(p => p.Etat === 'ok').length;
     const enAttente = actives.length - enDefaut - partielles - enService;
     const en = _cxEn();
     resume.innerHTML = toutes.length ? [
       tuile(enService, en ? (enService === 1 ? `connection in service` : `connections in service`) : `connexion(s) en service`, ''),
-      enDefaut ? tuile('✕ ' + enDefaut, en ? `faulty` : `en défaut`, 'ko', "CxSup.etat='defaut';document.getElementById('cxEtatF').value='defaut';_cxPeindreSupervision()") : '',
+      enDefaut ? tuile('✕ ' + enDefaut, en ? `faulty` : `en défaut`, 'ko', "CxSup.etat='defaut';Lk.valeur('cxEtatF','defaut');_cxPeindreSupervision()") : '',
       partielles ? tuile('! ' + partielles, en ? `partial` : `partielle(s)`, 'moyen') : '',
       enAttente ? tuile((lk('hourglass') + ' ') + enAttente, en ? `waiting for data` : `en attente de données`, '') : '',
       tuile(nbPoints, en ? (nbPoints === 1 ? `point shown` : `points shown`) : `point(s) affiché(s)`, ''),
@@ -347,12 +347,12 @@ function _cxPeindreSupervision() {
       <h3>Aucun équipement raccordé pour l'instant</h3>
       <p class="cx-aide">${_cxT(`Une connexion décrit un équipement (automate de GTB, compteur, broker MQTT, API d'un superviseur, dossier d'exports, borne de recharge) ; ses points sont les valeurs à suivre.`,
                                 `A connection describes a device (BMS controller, meter, MQTT broker, supervisor API, export folder, EV charger); its points are the values to monitor.`)}</p>
-      ${canEdit() ? `<button class="btn btn-primary" onclick="navigate('connect_config')">＋ Raccorder un équipement</button>` : ''}</div>`;
+      ${canEdit() ? `<button class="btn btn-primary" data-lk-click="${_lkN}navigate('connect_config')">＋ Raccorder un équipement</button>` : ''}</div>`;
     return;
   }
   const cartes = _cxCartesParBatiment(visibles, p => p.BatimentNom, pa => _cxCarte(pa, retenus.get(pa.Id) || []), _cxResumeConnexions);
   zone.innerHTML = cartes || `<div class="card no-results" style="grid-column:1/-1">${_cxT(`Aucun résultat.`, `No results.`)}
-      <a href="#" onclick="event.preventDefault();_cxEffacerFiltres()">${_cxT(`Effacer les filtres`, `Clear filters`)}</a></div>`;
+      <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxEffacerFiltres()">${_cxT(`Effacer les filtres`, `Clear filters`)}</a></div>`;
 }
 
 // ══ Mini-courbes (mode avancé) ═════════════════════════════════════════════
@@ -473,14 +473,14 @@ function _cxPeindreConsos() {
   let h = `<div class="cx-consos-tete">
       <h3 class="cx-consos-titre">${lk('chart-column')} ${_cxT(`Consommations`, `Consumption`)}</h3>
       <div class="cx-mois" role="group" aria-label="${escHtml(_cxT(`Mois`, `Month`))}">
-        <button type="button" class="icon-btn" aria-label="${escHtml(_cxT(`Mois précédent`, `Previous month`))}" onclick="_cxChangerMois(_cxMoisDecale(CxSup.mois,-1))">◀</button>
-        <input type="month" class="form-control cx-mois-choix" value="${mois}" max="${_cxMoisCourant()}" aria-label="${escHtml(_cxT(`Mois affiché`, `Month shown`))}" onchange="_cxChangerMois(this.value)">
-        <button type="button" class="icon-btn" aria-label="${escHtml(_cxT(`Mois suivant`, `Next month`))}" ${courant ? 'disabled' : ''} onclick="_cxChangerMois(_cxMoisDecale(CxSup.mois,1))">▶</button>
+        <button type="button" class="icon-btn" aria-label="${escHtml(_cxT(`Mois précédent`, `Previous month`))}" data-lk-click="${_lkN}_cxMoisVoisin(-1)">◀</button>
+        <input type="month" class="form-control cx-mois-choix" value="${mois}" max="${_cxMoisCourant()}" aria-label="${escHtml(_cxT(`Mois affiché`, `Month shown`))}" data-lk-change="${_lkN}_cxChangerMois(this.value)">
+        <button type="button" class="icon-btn" aria-label="${escHtml(_cxT(`Mois suivant`, `Next month`))}" ${courant ? 'disabled' : ''} data-lk-click="${_lkN}_cxMoisVoisin(1)">▶</button>
         ${courant ? `<span class="badge badge-gray">${_cxT(`en cours`, `in progress`)}</span>` : ''}
       </div>
       <span class="cx-consos-actions">
-        ${peut ? `<button type="button" class="btn btn-primary btn-sm" ${nbSel ? '' : 'disabled'} onclick="_cxImporter([...CxSup.selection])">${lk('arrow-down')} ${_cxT(`Importer dans Énergie`, `Import into Energy`)}${nbSel ? ` (${nbSel})` : ''}</button>` : ''}
-        <button type="button" class="btn btn-ghost btn-sm" onclick="_cxExporter('consos')">${lk('upload')} ${_cxT(`Exporter`, `Export`)}</button>
+        ${peut ? `<button type="button" class="btn btn-primary btn-sm" ${nbSel ? '' : 'disabled'} data-lk-click="${_lkN}_cxImporterSelection()">${lk('arrow-down')} ${_cxT(`Importer dans Énergie`, `Import into Energy`)}${nbSel ? ` (${nbSel})` : ''}</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxExporter('consos')">${lk('upload')} ${_cxT(`Exporter`, `Export`)}</button>
       </span>
     </div>
     <p class="cx-aide cx-consos-aide">${_cxT(`Conso du mois = index de fin de mois − index de fin du mois précédent, d'après l'historique des compteurs (points de nature « compteur »).`,
@@ -492,7 +492,7 @@ function _cxPeindreConsos() {
       if (!avecSerie.some(l => l.point.Id === CxSup.graphe)) CxSup.graphe = avecSerie[0].point.Id;
       h += `<div class="cx-consos-graphe">
         <div class="cx-consos-graphe-tete">
-          <select class="form-control" aria-label="${escHtml(_cxT(`Compteur affiché`, `Meter shown`))}" onchange="CxSup.graphe=+this.value;_cxDessinerConsos()">
+          <select class="form-control" aria-label="${escHtml(_cxT(`Compteur affiché`, `Meter shown`))}" data-lk-change="${_lkN}_cxGrapheChoisi(this.value)">
             ${avecSerie.map(l => `<option value="${l.point.Id}"${l.point.Id === CxSup.graphe ? ' selected' : ''}>${escHtml(l.point.Nom + ' — ' + (l.point.BatimentNom || l.point.PasserelleNom || ''))}</option>`).join('')}
           </select>
           <span class="cx-aide">${_cxT(`12 derniers mois, jusqu'à `, `Last 12 months, up to `)}${escHtml(_cxLibMois(mois))}</span>
@@ -510,7 +510,7 @@ function _cxPeindreConsos() {
   const tous = lignes.every(l => CxSup.selection.has(l.point.Id));
   h += `<div class="table-wrap cx-consos-table"><table>
     <thead><tr>
-      ${peut ? `<th class="cx-col-case"><input type="checkbox" aria-label="${escHtml(_cxT(`Tout sélectionner`, `Select all`))}" ${tous ? 'checked' : ''} onchange="_cxSelectionTout(this.checked)"></th>` : ''}
+      ${peut ? `<th class="cx-col-case"><input type="checkbox" aria-label="${escHtml(_cxT(`Tout sélectionner`, `Select all`))}" ${tous ? 'checked' : ''} data-lk-change="${_lkN}_cxSelectionTout(this.checked)"></th>` : ''}
       <th>${_cxT(`Compteur`, `Meter`)}</th>
       <th class="cx-num">${_cxT(`Index début`, `Start index`)}</th>
       <th class="cx-num">${_cxT(`Index fin`, `End index`)}</th>
@@ -526,8 +526,8 @@ function _cxPeindreConsos() {
       const conso = c.anomalie ? `<span class="cx-val-defaut" title="${escHtml(c.anomalie)}">${lk('triangle-exclamation-point', 'warn')} ${_cxT(`index en baisse`, `index decreasing`)}</span>`
         : (c.conso === null ? '<span class="cx-aide">—</span>' : `<strong>${_cxNombre(c.conso, dec)}</strong>${u}${c.partiel ? ` <span class="badge badge-orange" title="${escHtml(_cxT(`L'historique commence en cours de mois`, `History starts during the month`))}">${_cxT(`partielle`, `partial`)}</span>` : ''}`);
       return `<tr>
-        ${peut ? `<td class="cx-col-case"><input type="checkbox" aria-label="${escHtml(_cxT(`Sélectionner `, `Select `) + p.Nom)}" ${CxSup.selection.has(p.Id) ? 'checked' : ''} onchange="_cxSelection(${p.Id}, this.checked)"></td>` : ''}
-        <td><a href="#" class="cx-lien-point" onclick="event.preventDefault();_cxHistorique(${p.Id}, '30j')">${escHtml(p.Nom)}</a>
+        ${peut ? `<td class="cx-col-case"><input type="checkbox" aria-label="${escHtml(_cxT(`Sélectionner `, `Select `) + p.Nom)}" ${CxSup.selection.has(p.Id) ? 'checked' : ''} data-lk-change="${_lkN}_cxSelection(${p.Id}, this.checked)"></td>` : ''}
+        <td><a href="#" class="cx-lien-point" data-lk-click="${_lkN}event.preventDefault();_cxHistorique(${p.Id}, '30j')">${escHtml(p.Nom)}</a>
           <div class="cx-aide cx-ellipse" title="${escHtml([_cxLibType(l.type), p.BatimentNom, p.PasserelleNom].filter(Boolean).join(' · '))}">${escHtml([_cxLibType(l.type), p.BatimentNom].filter(Boolean).join(' · '))}</div></td>
         <td class="cx-num">${idx(c.debut, c.debut_date)}</td>
         <td class="cx-num">${idx(c.fin, c.fin_date)}</td>
@@ -535,7 +535,7 @@ function _cxPeindreConsos() {
         <td>${_cxEvolution(l)}</td>
         ${avance ? `<td>${_cxMiniBarres(l)}</td>` : ''}
         <td>${_cxEtatEnergie(l)}</td>
-        ${peut ? `<td class="cx-col-action"><button type="button" class="btn btn-ghost btn-sm" ${c.fin === null ? 'disabled' : ''} title="${escHtml(_cxT(`Importer ce compteur dans le module Énergie`, `Import this meter into the Energy module`))}" aria-label="${escHtml(_cxT(`Importer ${p.Nom} dans Énergie`, `Import ${p.Nom} into Energy`))}" onclick="_cxImporter([${p.Id}])">${lk('arrow-down')}${CxSup.mode === 'avance' ? '' : ' ' + _cxT(`Importer`, `Import`)}</button></td>` : ''}
+        ${peut ? `<td class="cx-col-action"><button type="button" class="btn btn-ghost btn-sm" ${c.fin === null ? 'disabled' : ''} title="${escHtml(_cxT(`Importer ce compteur dans le module Énergie`, `Import this meter into the Energy module`))}" aria-label="${escHtml(_cxT(`Importer ${p.Nom} dans Énergie`, `Import ${p.Nom} into Energy`))}" data-lk-click="${_lkN}_cxImporter([${p.Id}])">${lk('arrow-down')}${CxSup.mode === 'avance' ? '' : ' ' + _cxT(`Importer`, `Import`)}</button></td>` : ''}
       </tr>`;
     }).join('')}
     </tbody></table></div>`;
@@ -687,7 +687,7 @@ async function _cxImporter(ids) {
     const deja = l.importe && String(l.importe.date || '').startsWith(mois);
     return `<div class="cx-imp-ligne" data-i="${i}">
       <div class="cx-imp-tete">
-        <label class="cx-case"><input type="checkbox" id="cxiE${i}" ${e.ecrire ? 'checked' : ''} onchange="_cxImpMaj(${i})">
+        <label class="cx-case"><input type="checkbox" id="cxiE${i}" ${e.ecrire ? 'checked' : ''} data-lk-change="${_lkN}_cxImpMaj(${i})">
           <strong>${escHtml(p.Nom)}</strong></label>
         <span class="cx-aide">${escHtml([p.BatimentNom, p.PasserelleNom].filter(Boolean).join(' · '))}</span>
       </div>
@@ -697,28 +697,28 @@ async function _cxImporter(ids) {
              ${_cxT(`Cochez la ligne pour en écrire un autre.`, `Tick the line to write another one.`)}</div>` : ''}
       <div class="cx-imp-grille">
         <div class="form-group cx-imp-cpt"><label>${_cxT(`Compteur Énergie`, `Energy meter`)}</label>
-          <select class="form-control" id="cxiC${i}" onchange="_cxImpCompteur(${i}, this.value)">
+          <select class="form-control" id="cxiC${i}" data-lk-change="${_lkN}_cxImpCompteur(${i}, this.value)">
             <option value="">${_cxT(`— Choisir —`, `— Choose —`)}</option>
             ${CX_TYPES.filter(t => compteurs.some(c => c.Type === t[0])).map(t => `<optgroup label="${escHtml(_cxT(t[1], t[2]))}">${
               compteurs.filter(c => c.Type === t[0]).map(c => `<option value="${c.Id}"${c.Id == e.cible ? ' selected' : ''}>${escHtml(c.Nom + (c.Site ? ' (' + c.Site + ')' : '') + (c.Unite ? ' — ' + c.Unite : ''))}</option>`).join('')}</optgroup>`).join('')}
           </select></div>
         <div class="form-group"><label title="${escHtml(_cxT(`Multiplie les index du point : Wh → kWh = 0,001`, `Multiplies the point's indexes: Wh → kWh = 0.001`))}">${_cxT(`Coefficient`, `Factor`)}</label>
-          <input class="form-control" id="cxiK${i}" type="number" step="any" value="${e.coef}" oninput="_cxImpCoef(${i})"></div>
+          <input class="form-control" id="cxiK${i}" type="number" step="any" value="${e.coef}" data-lk-input="${_lkN}_cxImpCoef(${i})"></div>
         <div class="form-group"><label>${_cxT(`Période du`, `Period from`)}</label>
-          <input class="form-control" id="cxiP${i}" type="date" value="${mois}-01" onchange="_cxImpContexte(${i})"></div>
+          <input class="form-control" id="cxiP${i}" type="date" value="${mois}-01" data-lk-change="${_lkN}_cxImpContexte(${i})"></div>
         <div class="form-group"><label>${_cxT(`Date du relevé`, `Reading date`)}</label>
-          <input class="form-control" id="cxiT${i}" type="date" value="${_cxFinMois(mois)}" onchange="_cxImpContexte(${i})"></div>
+          <input class="form-control" id="cxiT${i}" type="date" value="${_cxFinMois(mois)}" data-lk-change="${_lkN}_cxImpContexte(${i})"></div>
         <div class="form-group"><label>${_cxT(`Index début`, `Start index`)}</label>
-          <input class="form-control" id="cxiD${i}" type="number" step="any" oninput="_cxImpDebutSaisi(${i})"></div>
+          <input class="form-control" id="cxiD${i}" type="number" step="any" data-lk-input="${_lkN}_cxImpDebutSaisi(${i})"></div>
         <div class="form-group"><label>${_cxT(`Index fin`, `End index`)}</label>
-          <input class="form-control" id="cxiF${i}" type="number" step="any" oninput="_cxImpConso(${i})"></div>
+          <input class="form-control" id="cxiF${i}" type="number" step="any" data-lk-input="${_lkN}_cxImpConso(${i})"></div>
         <div class="form-group"><label>${_cxT(`Consommation`, `Consumption`)}</label>
           <div class="cx-imp-conso" id="cxiS${i}">—</div></div>
         <div class="form-group"><label>${_cxT(`Commentaire (facultatif)`, `Comment (optional)`)}</label>
           <input class="form-control" id="cxiN${i}" type="text" maxlength="300"></div>
       </div>
       <div class="cx-imp-contexte" id="cxiX${i}"></div>
-      ${a ? '' : `<label class="cx-case cx-imp-auto"><input type="checkbox" id="cxiA${i}" onchange="_cxImpMaj(${i})">
+      ${a ? '' : `<label class="cx-case cx-imp-auto"><input type="checkbox" id="cxiA${i}" data-lk-change="${_lkN}_cxImpMaj(${i})">
           ${_cxT(`Ensuite, importer automatiquement chaque mois (dernier jour du mois, 23 h 55)`, `Then import automatically every month (last day of the month, 11:55 pm)`)}</label>`}
     </div>`;
   };
@@ -845,14 +845,14 @@ function _cxImpVerifier(i) {
     z.innerHTML = `<span class="cx-aide">${_cxT(`Index précédent : `, `Previous index: `)}<strong>${_cxNombre(x.index, 3)}</strong>${_cxT(`, dernier relevé du compteur Énergie (le `, `, last reading of the Energy meter (on `)}${_cxDate(x.date, false)}).</span>`
       + (pt !== null && Math.abs(ecartPt) > tol
         ? ` <span class="cx-imp-ecart">${lk('triangle-exclamation-point', 'warn')} ${_cxT(`L'historique du point donnait `, `The point's history gave `)}${_cxNombre(pt, 3)}${_cxT(` au début de la période (écart `, ` at the start of the period (difference `)}${_cxNombre(ecartPt, 3)}${_cxT(`) : la consommation écrite couvre cet écart.`, `): the written consumption covers this difference.`)}</span>
-           <button type="button" class="btn btn-ghost btn-sm" onclick="_cxImpDepuisPoint(${i})">${_cxT(`Partir de l'index du point`, `Start from the point's index`)}</button>`
+           <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxImpDepuisPoint(${i})">${_cxT(`Partir de l'index du point`, `Start from the point's index`)}</button>`
         : ` <span class="cx-imp-ok">✓ ${_cxT(`l'historique du point le confirme`, `the point's history confirms it`)}</span>`) + suite;
     return;
   }
   z.innerHTML = `<span class="cx-aide">${_cxT(`Dernier index du compteur Énergie : `, `Last index of the Energy meter: `)}<strong>${_cxNombre(x.index, 3)}</strong>${_cxT(` le `, ` on `)}${_cxDate(x.date, false)}.</span>`
     + (Math.abs(ecart) > tol
       ? ` <span class="cx-imp-ecart">${lk('triangle-exclamation-point', 'warn')} ${_cxT(`L'index de début diffère de `, `The start index differs by `)}${_cxNombre(ecart, 3)}.</span>
-         <button type="button" class="btn btn-ghost btn-sm" onclick="_cxImpReprendre(${i})">${_cxT(`Partir du dernier index du compteur`, `Start from the meter's last index`)}</button>`
+         <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxImpReprendre(${i})">${_cxT(`Partir du dernier index du compteur`, `Start from the meter's last index`)}</button>`
       : ` <span class="cx-imp-ok">✓ ${_cxT(`l'index de début le prolonge`, `the start index continues it`)}</span>`) + suite;
 }
 
@@ -962,7 +962,7 @@ function _cxExporter(quoi) {
   const pts = _cxPointsAffiches();
   const nbConsos = _cxLignesConsos().length;
   const choix = quoi || 'valeurs';
-  const r = (v, lib, aide) => `<label class="cx-export-choix"><input type="radio" name="cxxQuoi" value="${v}" ${v === choix ? 'checked' : ''} onchange="_cxExportMaj()">
+  const r = (v, lib, aide) => `<label class="cx-export-choix"><input type="radio" name="cxxQuoi" value="${v}" ${v === choix ? 'checked' : ''} data-lk-change="${_lkN}_cxExportMaj()">
       <span><strong>${lib}</strong><span class="cx-aide">${aide}</span></span></label>`;
   openModal(_cxT(`Exporter les données`, `Export data`), `<div class="cx-export">
       ${r('valeurs', _cxT(`Valeurs actuelles`, `Current values`), _cxT(`${pts.length} point(s) affiché(s) : dernière valeur, unité, date de lecture, qualité.`, `${pts.length} point(s) shown: last value, unit, read time, quality.`))}
@@ -987,18 +987,18 @@ function _cxExporter(quoi) {
       </div>
       <div id="cxxCourbes" class="cx-export-options cx-export-courbes">
         <div class="cx-export-courbes-tete">
-          <input id="cxxFiltre" type="search" class="form-control" placeholder="${escHtml(_cxT(`Filtrer les points…`, `Filter points…`))}" oninput="_cxExportFiltrer(this.value)">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="_cxExportCocher(true)">${_cxT(`Tout cocher`, `Tick all`)}</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="_cxExportCocher(false)">${_cxT(`Aucun`, `None`)}</button>
+          <input id="cxxFiltre" type="search" class="form-control" placeholder="${escHtml(_cxT(`Filtrer les points…`, `Filter points…`))}" data-lk-input="${_lkN}_cxExportFiltrer(this.value)">
+          <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxExportCocher(true)">${_cxT(`Tout cocher`, `Tick all`)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxExportCocher(false)">${_cxT(`Aucun`, `None`)}</button>
           <span id="cxxNbCourbes" class="cx-aide"></span>
         </div>
         <div id="cxxListe" class="cx-export-liste">${pts.map(({ p, pa }) => `<label class="cx-case" data-nom="${escHtml(((p.Nom || '') + ' ' + (pa.Nom || '') + ' ' + (pa.BatimentNom || '')).toLowerCase())}">
-            <input type="checkbox" value="${p.Id}" onchange="_cxExportCompter()"> <span><strong>${escHtml(p.Nom || '')}</strong>
+            <input type="checkbox" value="${p.Id}" data-lk-change="${_lkN}_cxExportCompter()"> <span><strong>${escHtml(p.Nom || '')}</strong>
             <span class="cx-aide">${escHtml([pa.BatimentNom, pa.Nom, p.Unite].filter(Boolean).join(' · '))}</span></span></label>`).join('')
             || `<div class="cx-aide">${_cxT(`Aucun point affiché : changez les filtres de la supervision.`, `No point shown: change the supervision filters.`)}</div>`}</div>
         <div class="cx-export-ligne">
           <div class="form-group"><label>${_cxT(`Période`, `Period`)}</label>
-            <select id="cxxPeriode" class="form-control" onchange="_cxExportMaj()">
+            <select id="cxxPeriode" class="form-control" data-lk-change="${_lkN}_cxExportMaj()">
               <option value="24h">${_cxT(`24 dernières heures`, `Last 24 hours`)}</option>
               <option value="7j" selected>${_cxT(`7 derniers jours`, `Last 7 days`)}</option>
               <option value="30j">${_cxT(`30 derniers jours`, `Last 30 days`)}</option>
@@ -1207,3 +1207,8 @@ function _cxTelecharger(blob, nom) {
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _cxMoisVoisin(n) { _cxChangerMois(_cxMoisDecale(CxSup.mois, +n)); }
+function _cxImporterSelection() { return _cxImporter([...CxSup.selection]); }
+function _cxGrapheChoisi(v) { CxSup.graphe = +v; _cxDessinerConsos(); }

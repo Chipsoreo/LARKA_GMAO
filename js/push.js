@@ -383,8 +383,8 @@ const PushManager_GMAO = (function() {
               border:none; border-radius:8px; padding:8px 16px;
               font-size:12px; cursor:pointer; font-weight:500;
               transition: background .15s;
-            " onmouseover="this.style.background='rgba(255,255,255,.18)'"
-               onmouseout="this.style.background='rgba(255,255,255,.1)'">
+            " data-lk-mouseover="${_lkN}this.style.background='rgba(255,255,255,.18)'"
+               data-lk-mouseout="${_lkN}this.style.background='rgba(255,255,255,.1)'">
               Pas maintenant
             </button>
             <button id="pushSoftYes" style="
@@ -393,8 +393,8 @@ const PushManager_GMAO = (function() {
               font-size:12px; cursor:pointer; font-weight:700;
               transition: transform .1s, box-shadow .15s;
               box-shadow: 0 2px 12px rgba(72,202,228,.3);
-            " onmouseover="this.style.transform='scale(1.03)'"
-               onmouseout="this.style.transform='scale(1)'">
+            " data-lk-mouseover="${_lkN}this.style.transform='scale(1.03)'"
+               data-lk-mouseout="${_lkN}this.style.transform='scale(1)'">
               ✓ Activer
             </button>
           </div>

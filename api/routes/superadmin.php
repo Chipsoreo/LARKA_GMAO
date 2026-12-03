@@ -317,6 +317,7 @@ if ($action === 'superadmin_account_add' && $method === 'POST') {
     if (!$login || !$password) json_error('Login et mot de passe requis.');
     if (strlen($password) < 8) json_error('Le mot de passe doit contenir au moins 8 caractères.');
     if (strlen($login) < 3) json_error('Le login doit contenir au moins 3 caractères.');
+    if (($faible = LarkaProduction::motDePasseFaible((string)$password, (string)$login)) !== null) json_error($faible);
     // Caractères autorisés pour le login
     if (!preg_match('/^[a-zA-Z0-9._@-]+$/', $login)) json_error('Le login contient des caractères non autorisés.');
     $hashed = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
@@ -1613,6 +1614,7 @@ if ($action === 'superadmin_change_password' && $method === 'POST') {
     if (!$oldPwd || !$newPwd) json_error('Ancien et nouveau mot de passe requis.');
     // 8 caractères, comme à la configuration initiale et à l'ajout d'un compte (il en suffisait de 6 ici).
     if (strlen($newPwd) < 8) json_error('Le mot de passe doit contenir au moins 8 caractères.');
+    if (($faible = LarkaProduction::motDePasseFaible((string)$newPwd, (string)($_SESSION['superadmin']['login'] ?? ''))) !== null) json_error($faible);
     check_rate_limit('sa_chgpwd_' . client_ip(), 5, 600);
 
     $sa = TenantResolver::getSuperAdmin();
@@ -1788,6 +1790,8 @@ if ($action === 'superadmin_setup' && $method === 'POST') {
 
     if (!$login) json_error('Login requis.');
     if (strlen($password) < 8) json_error('Mot de passe de 8 caractères minimum.');
+    // Jamais de mot de passe par défaut (SuperAdmin2025!…) ni trivial pour le Super Admin.
+    if (($faible = LarkaProduction::motDePasseFaible((string)$password, (string)$login)) !== null) json_error($faible);
 
     $ok = TenantResolver::updateSuperAdmin(
         $login,
@@ -2127,6 +2131,7 @@ function _sa_archiver_fichiers(string $tenantKey, string $dir, string $baseNom):
             if (is_file($tar)) @unlink($tar);
 
             if (is_file($cible)) {
+                @chmod($cible, 0600);
                 return ['fait' => true, 'fichier' => basename($cible),
                         'octets' => filesize($cible), 'moyen' => 'phardata'] + $resume;
             }
@@ -2149,7 +2154,8 @@ function _sa_archiver_fichiers(string $tenantKey, string $dir, string $baseNom):
         @exec(sprintf('tar -C %s -czf %s %s 2>&1',
             escapeshellarg($racine), escapeshellarg($cible), $args), $sortie, $code);
         if ($code === 0 && is_file($cible)) {
-            return ['fait' => true, 'fichier' => basename($cible),
+            @chmod($cible, 0600);
+                return ['fait' => true, 'fichier' => basename($cible),
                     'octets' => filesize($cible), 'moyen' => 'tar'] + $resume;
         }
         return ['fait' => false,
@@ -2171,12 +2177,18 @@ function _sa_do_backup(array $tenant, ?string $customDir, ?bool $overrideCompres
     // Dossier de destination
     $dir = $customDir ?: ($sv['dossier'] ?? 'data/backups');
     $dir = _sa_resolve_path($dir);
-    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
         throw new \RuntimeException("Impossible de créer le dossier : {$dir}");
     }
     if (!is_writable($dir)) {
         throw new \RuntimeException("Dossier non inscriptible : {$dir}");
     }
+    // Une sauvegarde contient TOUTE la base (comptes, empreintes, secrets chiffrés) :
+    // dossier fermé aux autres comptes du serveur, et jamais servi par le web, même
+    // sous Apache ou un dossier personnalisé placé dans la racine du site.
+    @chmod($dir, 0750);
+    if (!is_file($dir . '/.htaccess')) @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n");
+    if (!is_file($dir . '/index.html')) @file_put_contents($dir . '/index.html', '');
 
     $tenantKey = $tenant['_key'] ?? 'tenant';
     $fname = _sa_backup_filename($tenantKey, $driver, $compress);
@@ -2237,6 +2249,7 @@ function _sa_do_backup(array $tenant, ?string $customDir, ?bool $overrideCompres
         throw new \RuntimeException("Impossible de nommer la sauvegarde → {$final}");
     }
     $outPath = $final;
+    @chmod($outPath, 0600);   // lisible du seul compte du serveur web
 
     // ── Les fichiers, à côté du SQL ──────────────────────────────────────
     // Le dump ne les contient pas : ils vivent sur le disque. Une sauvegarde

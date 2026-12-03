@@ -63,6 +63,10 @@ if (!function_exists('lf_token_cache_file')) {
 if (!function_exists('lf_http_request')) {
     function lf_http_request(string $method, string $url, array $headers = [], ?string $body = null): array {
         $method = strtoupper($method);
+        // ⚠️ SÉCURITÉ (SSRF) : adresse vérifiée et épinglée, aucune redirection suivie.
+        require_once __DIR__ . '/../Sortie.php';
+        [$lfCible, $lfRefus] = LarkaSortie::url($url, false);
+        if ($lfRefus !== null) throw new RuntimeException('Adresse Légifrance refusée : ' . $lfRefus . '.');
 
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
@@ -70,13 +74,14 @@ if (!function_exists('lf_http_request')) {
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HEADER         => true,
                 CURLOPT_CUSTOMREQUEST  => $method,
-                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_CONNECTTIMEOUT => 10,
                 CURLOPT_TIMEOUT        => 30,
                 CURLOPT_HTTPHEADER     => $headers,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
             ]);
+            LarkaSortie::epingler($ch, $lfCible);
             if ($body !== null && $method !== 'GET') curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
 
             $raw = curl_exec($ch);

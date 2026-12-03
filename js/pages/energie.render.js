@@ -60,7 +60,7 @@ async function _renderEnergieOnglet(c) {
   <div class="card" style="padding:0;margin-bottom:16px">
     <div style="display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--gray-border)">
       ${Object.entries(ENERGIE_CONFIG).map(([k,v]) => `
-        <div onclick="switchEnergieOnglet('${k}')"
+        <div data-lk-click="${_lkN}switchEnergieOnglet(${jsArg(k)})"
           style="padding:14px 20px;cursor:pointer;font-size:14px;font-weight:500;
             border-bottom:3px solid ${type===k?'var(--blue)':'transparent'};
             color:${type===k?'var(--blue)':'var(--gray-text)'};
@@ -68,14 +68,14 @@ async function _renderEnergieOnglet(c) {
           ${v.icon} ${k}
         </div>`).join('')}
       <div style="flex:1"></div>
-      ${canEdit() ? `<button class="btn btn-primary btn-sm" onclick="editCompteur(0,'${type}')">+ Compteur</button>` : ''}
+      ${canEdit() ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}editCompteur(0,${jsArg(type)})">+ Compteur</button>` : ''}
     </div>
   </div>`;
 
   if (!mesCompteurs.length) {
     html += `<div class="card" style="padding:48px;text-align:center;color:var(--gray-text)">
       Aucun compteur ${cfg.icon} ${type}.<br>
-      ${canEdit() ? `<button class="btn btn-primary" style="margin-top:16px" onclick="editCompteur(0,'${type}')">+ Ajouter un compteur</button>` : ''}
+      ${canEdit() ? `<button class="btn btn-primary" style="margin-top:16px" data-lk-click="${_lkN}editCompteur(0,${jsArg(type)})">+ Ajouter un compteur</button>` : ''}
     </div>`;
     c.innerHTML = html;
   App.restoreFilters();
@@ -90,13 +90,13 @@ async function _renderEnergieOnglet(c) {
       <div class="search-input-wrap">
         <span class="search-icon">${lk('search')}</span>
         <input class="search-input" type="text" placeholder="Rechercher (N° facture, fournisseur, commentaire…)"
-          value="${App.searchTerm||''}" oninput="App.handleSearch(this.value)" onkeydown="App.handleSearchKey(event)">
+          value="${App.searchTerm||''}" data-lk-input="${_lkN}App.handleSearch(this.value)" data-lk-keydown="${_lkN}App.handleSearchKey(event)">
       </div>
       ${renderEnergieFilterButtons()}
 
       <div style="flex:1"></div>
-      <button class="btn btn-ghost" onclick="verifierRelevesEnergie('${type}')" title="Relire les relevés : index précédents, consommations, doublons">${lk('circle-check')} Vérifier</button>
-      ${canEdit() ? `<button class="btn btn-primary" onclick="editReleve(0,null,'${type}')">+ Saisie</button>` : ''}
+      <button class="btn btn-ghost" data-lk-click="${_lkN}verifierRelevesEnergie(${jsArg(type)})" title="Relire les relevés : index précédents, consommations, doublons">${lk('circle-check')} Vérifier</button>
+      ${canEdit() ? `<button class="btn btn-primary" data-lk-click="${_lkN}editReleve(0,null,${jsArg(type)})">+ Saisie</button>` : ''}
     </div>
 
     ${renderEnergieFilterPanels()}
@@ -170,7 +170,7 @@ async function _renderEnergieOnglet(c) {
 
       const defaultSaisie = isFactureSide ? 'Facture' : 'Releve';
       if (!liste.length) return `<tr><td colspan="8" class="no-results">
-        Aucune saisie. <a href="#" onclick="editReleve(0,${cpt.Id},'${type}','${defaultSaisie}');return false">+ Ajouter</a>
+        Aucune saisie. <a href="#" data-lk-click="${_lkN}editReleve(0,${cpt.Id},${jsArg(type)},${jsArg(defaultSaisie)});return false">+ Ajouter</a>
       </td></tr>`;
       return liste.map(r => {
         // Build repartition sub-rows for factures
@@ -235,8 +235,8 @@ async function _renderEnergieOnglet(c) {
           <td colspan="2" style="font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gray-text)">${escHtml(r.Commentaire||'—')}</td>
         `}
         <td><div class="actions-col">
-          ${canEdit()?`<button class="icon-btn" onclick="editReleve(${r.Id},${cpt.Id},'${type}')" title="Modifier">${lk('pencil')}</button>`:''}
-          ${canDelete()?`<button class="icon-btn delete" onclick="deleteReleve(${r.Id},${cpt.Id},'${type}')" title="Supprimer">${lk('trash')}</button>`:''}
+          ${canEdit()?`<button class="icon-btn" data-lk-click="${_lkN}editReleve(${r.Id},${cpt.Id},${jsArg(type)})" title="Modifier">${lk('pencil')}</button>`:''}
+          ${canDelete()?`<button class="icon-btn delete" data-lk-click="${_lkN}deleteReleve(${r.Id},${cpt.Id},${jsArg(type)})" title="Supprimer">${lk('trash')}</button>`:''}
         </div></td>
       </tr>${sousHtml}${repartHtml}`;
       }).join('');
@@ -251,7 +251,7 @@ async function _renderEnergieOnglet(c) {
           ${iconHtml}
           <div>
             <div class="card-title" style="margin:0">${escHtml(cpt.Nom||'')}</div>
-            <div style="font-size:11px;color:var(--gray-text)">${escHtml(cpt.NumeroCompteur||'')}${cpt.Site?' — '+cpt.Site:''}</div>
+            <div style="font-size:11px;color:var(--gray-text)">${escHtml(cpt.NumeroCompteur||'')}${cpt.Site?' — '+escHtml(cpt.Site):''}</div>
           </div>
           ${contrat ? `<span class="badge badge-blue" style="margin-left:8px">${lk('clipboard-list')} ${escHtml(contrat.Societe||'')}</span>` : ''}
           ${!cpt.Actif ? `<span class="badge badge-gray">Inactif</span>` : ''}
@@ -260,7 +260,7 @@ async function _renderEnergieOnglet(c) {
             try { rep = cpt.RepartitionPresta ? JSON.parse(cpt.RepartitionPresta) : []; } catch(e) {}
             if (!rep.length) return '';
             return `<span class="badge" style="margin-left:8px;background:#fef3c7;color:#92400e;border:1px solid #fbbf24;font-size:10px;padding:3px 8px;border-radius:12px;cursor:pointer"
-              onclick="event.stopPropagation();toggleRepartitionDetail(${cpt.Id})" title="Cliquer pour voir le détail">
+              data-lk-click="${_lkN}event.stopPropagation();toggleRepartitionDetail(${cpt.Id})" title="Cliquer pour voir le détail">
               ${lk('wallet')} Répartition : ${rep.map(r => r.nom?.split(' — ').pop()?.trim() || r.nom || '?').join(', ')}
             </span>`;
           })()}
@@ -269,13 +269,13 @@ async function _renderEnergieOnglet(c) {
           <div style="display:flex;gap:2px;margin-right:8px" title="Période affichée dans les tableaux">
             ${[['12','1 an'],['24','2 ans'],['all','Tout']].map(([v,lbl]) => {
               const a = String(EnergieTablePeriod.months) === v;
-              return `<button onclick="switchEnergieTablePeriod('${v}')" style="padding:3px 8px;border:1px solid ${a?'var(--blue)':'var(--gray-border)'};background:${a?'var(--blue)':'white'};color:${a?'white':'var(--gray-text)'};border-radius:4px;cursor:pointer;font-size:11px;font-weight:${a?'600':'400'}">${lbl}</button>`;
+              return `<button data-lk-click="${_lkN}switchEnergieTablePeriod(${jsArg(v)})" style="padding:3px 8px;border:1px solid ${a?'var(--blue)':'var(--gray-border)'};background:${a?'var(--blue)':'white'};color:${a?'white':'var(--gray-text)'};border-radius:4px;cursor:pointer;font-size:11px;font-weight:${a?'600':'400'}">${lbl}</button>`;
             }).join('')}
           </div>
           ${canEdit() ? `
-            <button class="btn btn-ghost btn-sm" onclick="editReleve(0,${cpt.Id},'${type}')">+ Saisie</button>
-            <button class="icon-btn" onclick="editCompteur(${cpt.Id},'${type}')" title="Modifier compteur">${lk('pencil')}</button>
-            <button class="icon-btn delete" onclick="deleteCompteur(${cpt.Id})" title="Supprimer compteur">${lk('trash')}</button>
+            <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}editReleve(0,${cpt.Id},${jsArg(type)})">+ Saisie</button>
+            <button class="icon-btn" data-lk-click="${_lkN}editCompteur(${cpt.Id},${jsArg(type)})" title="Modifier compteur">${lk('pencil')}</button>
+            <button class="icon-btn delete" data-lk-click="${_lkN}deleteCompteur(${cpt.Id})" title="Supprimer compteur">${lk('trash')}</button>
           ` : ''}
         </div>
       </div>
@@ -392,10 +392,10 @@ function infoTooltip(texte) {
       width:16px;height:16px;border-radius:50%;background:#3b82f6;color:white;
       font-size:10px;font-weight:700;cursor:pointer;margin-left:5px;flex-shrink:0;
       position:relative;vertical-align:middle;user-select:none"
-    onmouseenter="showTooltip(event,'${id}')"
-    onmouseleave="hideTooltip('${id}')"
-    onfocus="showTooltip(event,'${id}')"
-    onblur="hideTooltip('${id}')">ⓘ
+    data-lk-mouseenter="${_lkN}showTooltip(event,${jsArg(id)})"
+    data-lk-mouseleave="${_lkN}hideTooltip(${jsArg(id)})"
+    data-lk-focus="${_lkN}showTooltip(event,${jsArg(id)})"
+    data-lk-blur="${_lkN}hideTooltip(${jsArg(id)})">ⓘ
     <div id="${id}" role="tooltip"
       style="display:none;position:fixed;z-index:9999;max-width:340px;
         background:#1e293b;color:#f8fafc;font-size:12px;line-height:1.6;
@@ -995,7 +995,7 @@ async function _renderEnergieStats(type, compteurs, cfg) {
           ['kpi_extremes',(lk('trophy') + ' Extrêmes'),     false],
         ].map(([id,label,defOn]) => {
           const on = EnergieStatsState.kpiVisible?.[id] ?? defOn;
-          return `<button onclick="toggleKpiGroupe('${id}')" id="kpiBtn_${id}"
+          return `<button data-lk-click="${_lkN}toggleKpiGroupe(${jsArg(id)})" id="kpiBtn_${id}"
             style="padding:4px 10px;border:1px solid ${on?'var(--blue)':'var(--gray-border)'};
               background:${on?'var(--blue)':'white'};color:${on?'white':'var(--gray-text)'};
               border-radius:20px;cursor:pointer;font-size:11px;font-weight:${on?'600':'400'};transition:all .15s">
@@ -1242,19 +1242,19 @@ async function _renderEnergieStats(type, compteurs, cfg) {
           return `
           <div style="display:flex;gap:4px;align-items:center">
             <span style="font-size:10px;color:var(--gray-text)">Série :</span>
-            <button onclick="switchCarboneShow('showReleve')"  style="${btnStyle(cSR,'var(--blue)')}">${lk('clipboard-list')} Relevés</button>
-            <button onclick="switchCarboneShow('showFacture')" style="${btnStyle(cSF,'#9b59b6')}">${lk('receipt')} Factures</button>
+            <button data-lk-click="${_lkN}switchCarboneShow('showReleve')"  style="${btnStyle(cSR,'var(--blue)')}">${lk('clipboard-list')} Relevés</button>
+            <button data-lk-click="${_lkN}switchCarboneShow('showFacture')" style="${btnStyle(cSF,'#9b59b6')}">${lk('receipt')} Factures</button>
           </div>
           <div style="width:1px;background:var(--gray-border);align-self:stretch;margin:0 2px"></div>
           <div style="display:flex;gap:4px;align-items:center">
             <span style="font-size:10px;color:var(--gray-text)">Période :</span>
             ${[['3','3 m'],['6','6 m'],['12','1 an'],['all','Tout']].map(([v,l]) =>
-              `<button onclick="switchCarbonePeriode('${v}')" style="${btnStyle(cPer===v,'#16a34a')}">${l}</button>`
+              `<button data-lk-click="${_lkN}switchCarbonePeriode(${jsArg(v)})" style="${btnStyle(cPer===v,'#16a34a')}">${l}</button>`
             ).join('')}
           </div>
           <div style="display:flex;gap:4px;align-items:center;margin-left:8px">
-            <button onclick="switchCarboneGraphType('barres')" title="Barres" style="${btnStyle(cTyp==='barres','#16a34a')}">${lk('chart-column')}</button>
-            <button onclick="switchCarboneGraphType('ligne')"  title="Ligne"  style="${btnStyle(cTyp==='ligne','#16a34a')}">${lk('trending-up')}</button>
+            <button data-lk-click="${_lkN}switchCarboneGraphType('barres')" title="Barres" style="${btnStyle(cTyp==='barres','#16a34a')}">${lk('chart-column')}</button>
+            <button data-lk-click="${_lkN}switchCarboneGraphType('ligne')"  title="Ligne"  style="${btnStyle(cTyp==='ligne','#16a34a')}">${lk('trending-up')}</button>
           </div>`;
         })()}
         ${(()=>{
@@ -2031,12 +2031,12 @@ async function _renderBilanCarbone(c) {
 
   // Ligne du haut — badge source (cliquable pour déplier la méthodo) + bascule
   html += '<div style="display:flex;align-items:center;gap:10px;padding:12px 20px;flex-wrap:wrap;background:' + (chipOfficielle?'#f0fdf4':'#f5f3ff') + ';border-bottom:1px solid var(--gray-border)">';
-  html += '  <div onclick="_bcToggleMethodo()" style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;background:var(--card-bg);border:1px solid ' + (chipOfficielle?'#86efac':'#c4b5fd') + ';cursor:pointer;font-size:12px;font-weight:700;color:' + (chipOfficielle?'#16a34a':'#7c3aed') + '">';
+  html += ('  <div data-lk-click="' + _lkN + '_bcToggleMethodo()" style="display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;background:var(--card-bg);border:1px solid ') + (chipOfficielle?'#86efac':'#c4b5fd') + ';cursor:pointer;font-size:12px;font-weight:700;color:' + (chipOfficielle?'#16a34a':'#7c3aed') + '">';
   html += '    ' + (chipOfficielle ? (lk('landmark') + ' ADEME officielle') : (lk('package') + ' Version simplifiée'));
   html += '    <span style="font-weight:400;color:var(--gray-text);font-size:11px">· millésime ' + anneeFacteurAffichee + '</span>';
   html += '    <span id="bc_methodo_chev" style="font-size:10px;margin-left:2px">' + (BilanCarboneUI.methodoOpen ? '▴' : '▾') + '</span>';
   html += '  </div>';
-  html += '  <button onclick="setMethodeCarbone(\'' + (chipOfficielle?'simplifiee':'officielle') + '\');renderCarbone()" ';
+  html += ('  <button data-lk-click="' + _lkN + 'setMethodeCarbone(') + jsArg(chipOfficielle?'simplifiee':'officielle') + ');renderCarbone()" ';
   html += '     style="padding:5px 10px;font-size:11px;border-radius:16px;background:transparent;border:1px solid var(--gray-border);color:var(--gray-text);cursor:pointer" ';
   html += '     title="Basculer entre méthode officielle ADEME et méthode simplifiée grand public">';
   html += '    Basculer → ' + (chipOfficielle ? (lk('package') + ' Simplifiée') : (lk('landmark') + ' Officielle'));
@@ -2061,7 +2061,7 @@ async function _renderBilanCarbone(c) {
       var def = chipOfficielle ? ADEME_FACTEURS[t] : IMPACT_CO2_FACTEURS[t];
       return def ? (def.facteurCO2 + ' ' + def.unite + ' (repli)') : 'non défini';
     }
-    return f.FacteurCO2 + ' ' + (f.Unite || 'kgCO2e/kWh');
+    return escHtml(f.FacteurCO2 + ' ' + (f.Unite || 'kgCO2e/kWh'));
   };
   html += (lk('zap') + ' Électricité : ') + _fmtF('Electricite') + '<br>';
   html += (lk('flame') + ' Chauffage : ')   + _fmtF('Chauffage')   + '<br>';
@@ -2083,7 +2083,7 @@ async function _renderBilanCarbone(c) {
     html += '      Vos compteurs gaz sont relevés en m³, mais le facteur d\'émission s\'exprime au kWh. La conversion passe par le <strong>pouvoir calorifique</strong> du gaz distribué — ce n\'est pas un simple changement d\'unité, la valeur dépend de la composition du gaz et de votre zone. Elle figure sur vos factures GRDF sous le nom « coefficient de conversion » (généralement entre 10,7 et 12,8).';
     html += '    </div>';
     html += '    <label style="font-size:11px;display:inline-flex;align-items:center;gap:6px">Coefficient :';
-    html += '      <input type="number" step="0.1" min="1" max="20" value="' + _bcCoeffGaz() + '" onchange="_bcSetCoeffGaz(this.value)" style="width:70px;padding:3px 6px;border-radius:6px;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--text);font-family:inherit">';
+    html += '      <input type="number" step="0.1" min="1" max="20" value="' + _bcCoeffGaz() + ('" data-lk-change="' + _lkN + '_bcSetCoeffGaz(this.value)" style="width:70px;padding:3px 6px;border-radius:6px;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--text);font-family:inherit">');
     html += '      <span style="color:var(--gray-text)">kWh/m³</span>';
     html += '    </label>';
     html += '  </div>';
@@ -2124,13 +2124,13 @@ async function _renderBilanCarbone(c) {
   var styleSelectG = 'font-size:12px;padding:5px 10px;border-radius:6px;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--text);cursor:pointer;font-family:inherit';
   html += '<div style="display:flex;align-items:center;gap:8px;padding:10px 20px;flex-wrap:wrap">';
   html += '  <span style="font-size:11px;font-weight:700;color:var(--gray-text);text-transform:uppercase;letter-spacing:.5px">Paramètres globaux</span>';
-  html += ('  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text)">' + lk('calendar') + ' <select onchange="_bcSetMobiliteAnnee(this.value)" title="Exercice — seules les années contenant des données sont proposées" style="') + styleSelectG + '">';
+  html += ('  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text)">' + lk('calendar') + (' <select data-lk-change="' + _lkN + '_bcSetMobiliteAnnee(this.value)" title="Exercice — seules les années contenant des données sont proposées" style="')) + styleSelectG + '">';
   anneesOptions.forEach(function(d) {
     html += '<option value="' + d.annee + '"' + (d.annee === anneeGlobale ? ' selected' : '') + '>' + _bcLabelAnnee(d) + '</option>';
   });
   html += '  </select></label>';
   if (typeof METHODES !== 'undefined') {
-    html += ('  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text)">' + lk('flask-round') + ' <select onchange="_bcSetMobiliteMethode(this.value)" title="Type de consommation / périmètre de calcul mobilité" style="') + styleSelectG + '">';
+    html += ('  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text)">' + lk('flask-round') + (' <select data-lk-change="' + _lkN + '_bcSetMobiliteMethode(this.value)" title="Type de consommation / périmètre de calcul mobilité" style="')) + styleSelectG + '">';
     METHODES.forEach(function(m) {
       html += '<option value="' + m.id + '"' + (m.id === MobiliteConfig.methode ? ' selected' : '') + '>'
            +  m.label + (m.source === 'derive' ? ' *' : '') + '</option>';
@@ -2138,15 +2138,15 @@ async function _renderBilanCarbone(c) {
     html += '  </select></label>';
   }
   html += '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text)" title="Comment additionner une énergie constatée et une mobilité projetée">';
-  html += '    <select onchange="_bcSetConsolidation(this.value)" style="' + styleSelectG + '">';
+  html += ('    <select data-lk-change="' + _lkN + '_bcSetConsolidation(this.value)" style="') + styleSelectG + '">';
   [['constate','Énergie constatée'],['annualise','Énergie annualisée'],['separe','Ne pas consolider']].forEach(function(o) {
     html += '<option value="' + o[0] + '"' + (BilanConsolidation.mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
   });
   html += '    </select></label>';
-  html += '  <button onclick="_bcToggleAideConso()" title="Que veulent dire ces trois modes ?" style="width:20px;height:20px;border-radius:50%;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--gray-text);cursor:pointer;font-size:11px;font-weight:700;line-height:1;padding:0">?</button>';
+  html += ('  <button data-lk-click="' + _lkN + '_bcToggleAideConso()" title="Que veulent dire ces trois modes ?" style="width:20px;height:20px;border-radius:50%;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--gray-text);cursor:pointer;font-size:11px;font-weight:700;line-height:1;padding:0">?</button>');
   html += '  <div style="flex:1"></div>';
   html += '  ' + (typeof FiltresEngine !== 'undefined' ? FiltresEngine.renderButton('bilan_carbone') : '');
-  html += ('  <button class="btn btn-ghost btn-sm" onclick="_bcExportCsv()" title="Exporter le bilan (CSV)" style="font-size:11px">' + lk('arrow-down') + ' Exporter</button>');
+  html += (('  <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_bcExportCsv()" title="Exporter le bilan (CSV)" style="font-size:11px">') + lk('arrow-down') + ' Exporter</button>');
   html += '</div>';
 
   // ── Aide : les 3 modes de consolidation ────────────────────────────────
@@ -2188,7 +2188,7 @@ async function _renderBilanCarbone(c) {
     html += '<div style="background:#fffbeb;border:1px solid #fbbf24;border-radius:8px;padding:10px 16px;margin-bottom:16px;font-size:12px;color:#92400e;display:flex;align-items:center;gap:10px;flex-wrap:wrap">';
     html += ('  <span>' + lk('triangle-exclamation-point', 'warn') + ' <strong>') + nbSansCarboneStocke + '</strong> facture(s) sans CO₂ enregistré en base.</span>';
     html += '  <span style="color:#78716c">Les valeurs affichées ci-dessous sont <strong>calculées dynamiquement</strong> (méthode ' + (methodeSrc === 'simplifiee' ? 'simplifiée' : 'officielle') + ').</span>';
-    html += ('  <button class="btn btn-sm" onclick="recalculerCarboneTout(getMethodeCarbone())" style="background:#0e7490;color:white;border:none;font-size:11px;margin-left:auto">' + lk('refresh-cw') + ' Enregistrer le CO₂ sur tout</button>');
+    html += (('  <button class="btn btn-sm" data-lk-click="' + _lkN + 'recalculerCarboneTout()" style="background:#0e7490;color:white;border:none;font-size:11px;margin-left:auto">') + lk('refresh-cw') + ' Enregistrer le CO₂ sur tout</button>');
     html += '</div>';
   }
 
@@ -2230,16 +2230,16 @@ function _bcFacteursFooterHtml(facteurs, typeIcons, anneeFacteur) {
   const bgHead  = isSimp ? '#f5f3ff' : '#f0fdf4';
   var h = '';
   h += '<div class="card" style="margin-bottom:16px">';
-  h += '  <div class="card-header" style="cursor:pointer" onclick="var e=document.getElementById(\'blocFacteursDetail\');e.style.display=e.style.display===\'none\'?\'block\':\'none\'">';
+  h += ('  <div class="card-header" style="cursor:pointer" data-lk-click="' + _lkN + 'Lk.afficher(\'blocFacteursDetail\')">');
   h += '    <div class="card-title" style="font-size:14px;color:' + couleur + ('">' + lk('settings') + ' Facteurs d\'émission CO₂');
   h += '      <span style="font-size:11px;font-weight:400;margin-left:8px;padding:2px 8px;border-radius:10px;background:' + bgHead + ';color:' + couleur + ';border:1px solid ' + (isSimp?'#c4b5fd':'#86efac') + '">' + (isSimp?(lk('package') + ' Simplifiée'):(lk('landmark') + ' Officielle')) + '</span>';
   h += '    </div>';
   h += '    <div style="display:flex;gap:8px;align-items:center">';
   h += '      ' + (isSimp
-    ? '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();syncCarboneSimplifiee(' + anneeFacteur + (')" id="btnSyncSimplifie" style="font-size:11px;background:#7c3aed;border-color:#7c3aed">' + lk('package') + ' Sync simplifiée ') + anneeFacteur + '</button>'
-    : '<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();syncCarboneADEME('     + anneeFacteur + (')" id="btnSyncCarbone"   style="font-size:11px;background:#16a34a;border-color:#16a34a">' + lk('globe') + ' Sync ADEME ')     + anneeFacteur + '</button>');
-  h += ('      <button class="btn btn-sm" onclick="event.stopPropagation();recalculerCarboneTout(getMethodeCarbone())" style="font-size:11px;background:#0e7490;border-color:#0e7490;color:white" title="Recalculer le CO₂ sur toutes les factures/relevés">' + lk('refresh-cw') + ' Recalculer CO₂</button>');
-  h += '      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openFacteursCarbone()" style="font-size:11px;border:1px solid ' + couleur + ';color:' + couleur + ('">' + lk('clipboard-list') + ' Gérer facteurs</button>');
+    ? ('<button class="btn btn-primary btn-sm" data-lk-click="' + _lkN + 'event.stopPropagation();syncCarboneSimplifiee(') + anneeFacteur + (')" id="btnSyncSimplifie" style="font-size:11px;background:#7c3aed;border-color:#7c3aed">' + lk('package') + ' Sync simplifiée ') + anneeFacteur + '</button>'
+    : ('<button class="btn btn-primary btn-sm" data-lk-click="' + _lkN + 'event.stopPropagation();syncCarboneADEME(')     + anneeFacteur + (')" id="btnSyncCarbone"   style="font-size:11px;background:#16a34a;border-color:#16a34a">' + lk('globe') + ' Sync ADEME ')     + anneeFacteur + '</button>');
+  h += (('      <button class="btn btn-sm" data-lk-click="' + _lkN + 'event.stopPropagation();recalculerCarboneTout()" style="font-size:11px;background:#0e7490;border-color:#0e7490;color:white" title="Recalculer le CO₂ sur toutes les factures/relevés">') + lk('refresh-cw') + ' Recalculer CO₂</button>');
+  h += ('      <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'event.stopPropagation();openFacteursCarbone()" style="font-size:11px;border:1px solid ') + couleur + ';color:' + couleur + ('">' + lk('clipboard-list') + ' Gérer facteurs</button>');
   h += '      <span style="font-size:18px;color:var(--gray-text)">▾</span>';
   h += '    </div>';
   h += '  </div>';
@@ -2259,9 +2259,9 @@ function _bcFacteursFooterHtml(facteurs, typeIcons, anneeFacteur) {
       h += '        <tr style="border-bottom:1px solid #e2e8f0">';
       h += '          <td style="padding:5px 10px;font-weight:600">' + f.Annee + '</td>';
       h += '          <td style="padding:5px 10px">' + (typeIcons[f.Type]||'') + ' ' + escHtml(f.Type||'') + '</td>';
-      h += '          <td style="padding:5px 10px;text-align:right;font-weight:700;color:' + couleur + '">' + f.FacteurCO2 + '</td>';
+      h += '          <td style="padding:5px 10px;text-align:right;font-weight:700;color:' + couleur + '">' + escHtml(f.FacteurCO2) + '</td>';
       h += '          <td style="padding:5px 10px;color:var(--gray-text)">' + escHtml(f.Unite||'—') + '</td>';
-      h += '          <td style="padding:5px 10px;color:var(--gray-text);font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + (f.NomADEME||'') + '">' + (f.Source||'—') + '</td>';
+      h += '          <td style="padding:5px 10px;color:var(--gray-text);font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + escHtml(f.NomADEME||'') + '">' + escHtml(f.Source||'—') + '</td>';
       h += '        </tr>';
     });
     h += '      </tbody></table>';
@@ -2465,7 +2465,7 @@ function _bcRenderDetailEnergies() {
       h += '  </td>';
       h += '  <td style="padding:8px 10px;font-size:11px">' + contratTxt + '</td>';
       h += '  <td style="padding:8px 10px"><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;background:' + typeC + '20;color:' + typeC + ';font-weight:600;font-size:11px">' + (typeIcons[cpt.Type]||'') + ' ' + cpt.Type + '</span></td>';
-      h += '  <td style="padding:8px 10px;text-align:right;font-family:DM Mono,monospace">' + (l.conso > 0 ? fmtNum(l.conso) + ' ' + unite : '—') + '</td>';
+      h += '  <td style="padding:8px 10px;text-align:right;font-family:DM Mono,monospace">' + (l.conso > 0 ? fmtNum(l.conso) + ' ' + escHtml(unite) : '—') + '</td>';
       h += '  <td style="padding:8px 10px;text-align:right;font-family:DM Mono,monospace;color:var(--blue);font-weight:600">' + (prix > 0 ? fmtMon(prix) : '—') + '</td>';
       h += '  <td style="padding:8px 10px;text-align:right;font-family:DM Mono,monospace;color:#16a34a;font-weight:700">' + _bcFmt(l.co2) + '</td>';
       h += '  <td style="padding:8px 10px;text-align:right;color:var(--gray-text)">' + l.nb + '</td>';
@@ -2513,7 +2513,7 @@ function _bcRenderMobiliteSection() {
       '  <div style="padding:24px 20px;text-align:center;color:var(--gray-text);font-size:13px">' +
       '    Aucun trajet renseigné pour le moment.<br>' +
       '    <span style="font-size:12px">Ajoutez vos trajets domicile-travail et déplacements professionnels pour visualiser le bilan mobilité.</span>' +
-      ('    <div style="margin-top:12px"><button class="btn btn-ghost btn-sm" onclick="navigate(\'mobilite_carbone\')" style="font-size:11px">' + lk('pencil') + ' ') + (role === 'Demandeur' ? 'Saisir mes trajets' : 'Mes trajets') + '</button></div>' +
+      (('    <div style="margin-top:12px"><button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'navigate(\'mobilite_carbone\')" style="font-size:11px">') + lk('pencil') + ' ') + (role === 'Demandeur' ? 'Saisir mes trajets' : 'Mes trajets') + '</button></div>' +
       '  </div>' +
       '</div>';
     return;
@@ -2567,7 +2567,7 @@ function _bcRenderMobiliteSection() {
   // Filtres avancés (déjà rendus par FiltresEngine) + méthode active
   h += '<div style="padding:10px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--gray-bg);border-bottom:1px solid var(--gray-border);font-size:11px;color:var(--gray-text)">';
   h += '  <span>Périmètre : <strong style="color:var(--text)">' + meth.label + '</strong></span>';
-  h += '  <button onclick="_bcToggleAidePerimetres()" title="Quelle différence entre les 4 périmètres ?" style="width:18px;height:18px;border-radius:50%;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--gray-text);cursor:pointer;font-size:10px;font-weight:700;line-height:1;padding:0">?</button>';
+  h += ('  <button data-lk-click="' + _lkN + '_bcToggleAidePerimetres()" title="Quelle différence entre les 4 périmètres ?" style="width:18px;height:18px;border-radius:50%;border:1px solid var(--gray-border);background:var(--card-bg);color:var(--gray-text);cursor:pointer;font-size:10px;font-weight:700;line-height:1;padding:0">?</button>');
   h += '  <span>· Millésime : <strong style="color:var(--text)">' + ((typeof FACTEURS_SOURCE !== 'undefined' && FACTEURS_SOURCE.anneeFacteurs) || annee) + '</strong></span>';
   if (typeof FACTEURS_SOURCE !== 'undefined' && FACTEURS_SOURCE.origine === 'report_avant') {
     h += ('  <span style="color:#dc2626">' + lk('octagon-x', 'ko') + ' POSTÉRIEUR à l\'exercice</span>');
@@ -2577,7 +2577,7 @@ function _bcRenderMobiliteSection() {
     h += '  <span>(valeurs intégrées)</span>';
   }
   h += '  <div style="flex:1"></div>';
-  h += ('  <button class="btn btn-ghost btn-sm" onclick="navigate(\'mobilite_carbone\')" style="font-size:10px">' + lk('pencil') + ' ') + (role === 'Demandeur' ? 'Modifier mes trajets' : 'Mes trajets') + '</button>';
+  h += (('  <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'navigate(\'mobilite_carbone\')" style="font-size:10px">') + lk('pencil') + ' ') + (role === 'Demandeur' ? 'Modifier mes trajets' : 'Mes trajets') + '</button>';
   h += '</div>';
 
   // ── Aide : les 4 périmètres de calcul mobilité ────────────────────────
@@ -2691,11 +2691,11 @@ function _bcModuleHeader(module, titre, sousTitre) {
   h += '  <div style="display:flex;gap:6px;align-items:center">';
   // « Détacher » ne disait rien à personne : le bouton annonce désormais ce
   // qu'il permet de faire, pas le mécanisme sous-jacent.
-  h += '    <button class="btn btn-ghost btn-sm" onclick="_bcToggleOverride(\'' + module + '\')" title="' + (s.override
+  h += ('    <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_bcToggleOverride(') + jsArg(module) + ')" title="' + (s.override
         ? 'Refaire suivre ce module à l\'année choisie en haut de page'
         : 'Figer ce module sur un autre exercice, pour le comparer à celui affiché en haut de page. Les autres modules ne bougent pas.') + '" style="font-size:11px">'
         + (s.override ? '↩ Resuivre le global' : (lk('pin') + ' Comparer un autre exercice')) + '</button>';
-  h += '    <button class="btn btn-ghost btn-sm" onclick="_bcToggleModuleChart(\'' + module + ('\')" style="font-size:11px">' + lk('chart-column') + ' Graphique ') + (s.chartOpen ? '▴' : '▾') + '</button>';
+  h += ('    <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_bcToggleModuleChart(') + jsArg(module) + (')" style="font-size:11px">' + lk('chart-column') + ' Graphique ') + (s.chartOpen ? '▴' : '▾') + '</button>';
   h += '  </div>';
   h += '</div>';
   return h;
@@ -2717,20 +2717,20 @@ function _bcOverridePanel(module, override) {
   h += ('    <strong>' + lk('pin') + ' Exercice indépendant.</strong> Ce module seul affiche l\'année choisie ci-dessous ; le reste de la page reste sur <strong>') + anneeGlobale + '</strong>. Pratique pour comparer deux exercices côte à côte sans perdre la vue d\'ensemble.';
   h += '  </div>';
   h += '  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">';
-  h += ('    <label>' + lk('calendar') + ' Afficher ici l\'année <select onchange="_bcSetOverrideAnnee(\'') + module + '\', this.value)" style="' + styleS + '">';
+  h += ('    <label>' + lk('calendar') + (' Afficher ici l\'année <select data-lk-change="' + _lkN + '_bcSetOverrideAnnee(')) + jsArg(module) + ', this.value)" style="' + styleS + '">';
   dispo.forEach(function(d) {
     h += '<option value="' + d.annee + '"' + (d.annee === override.annee ? ' selected' : '') + '>' + _bcLabelAnnee(d) + '</option>';
   });
   h += '    </select></label>';
   if (module === 'mobilite' && typeof METHODES !== 'undefined') {
-    h += ('    <label>' + lk('flask-round') + ' Périmètre <select onchange="_bcSetOverrideMethode(\'') + module + '\', this.value)" style="' + styleS + '">';
+    h += ('    <label>' + lk('flask-round') + (' Périmètre <select data-lk-change="' + _lkN + '_bcSetOverrideMethode(')) + jsArg(module) + ', this.value)" style="' + styleS + '">';
     METHODES.forEach(function(m) {
       h += '<option value="' + m.id + '"' + (m.id === override.methode ? ' selected' : '') + '>' + m.label + (m.source === 'derive' ? ' *' : '') + '</option>';
     });
     h += '    </select></label>';
   }
   h += '    <div style="flex:1"></div>';
-  h += '    <button class="btn btn-ghost btn-sm" onclick="_bcToggleOverride(\'' + module + '\')" style="font-size:10px">↩ Resuivre le global (' + anneeGlobale + ')</button>';
+  h += ('    <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_bcToggleOverride(') + jsArg(module) + ')" style="font-size:10px">↩ Resuivre le global (' + anneeGlobale + ')</button>';
   h += '  </div>';
   h += '</div>';
   return h;
@@ -2752,7 +2752,7 @@ function _bcRenderDetailChart(module, items, titre, unite) {
   var setter = module === 'energies' ? '_bcSetDetailChartTypeEnergies' : '_bcSetDetailChartTypeMobilite';
   var h = '<div style="padding:0 20px 16px;border-top:1px solid var(--gray-border);margin-top:8px">';
   h += '  <div style="display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px">';
-  h += ('    <div style="font-size:12px;font-weight:600;color:var(--gray-text)">' + lk('chart-column') + ' ') + titre + ' <span style="font-weight:400">(en ' + unite + ')</span></div>';
+  h += ('    <div style="font-size:12px;font-weight:600;color:var(--gray-text)">' + lk('chart-column') + ' ') + titre + ' <span style="font-weight:400">(en ' + escHtml(unite) + ')</span></div>';
   h += '    <div style="display:flex;gap:4px">';
   h += _bcPillGroup('', ['bar','line'], cfg.chartType, setter, { bar:lk('chart-column'), line:lk('trending-up') });
   h += '    </div>';
@@ -2977,8 +2977,8 @@ function _bcRenderSynthese() {
       var pct = p.co2 / totalPostes * 100;
       if (pct < 0.5) return; // segment invisible → on omet plutôt que d'afficher un fil
       var showLabel = pct >= 8; // en dessous, le libellé serait tronqué
-      h += '<div title="' + p.nom + ' — ' + _bcFmt(p.co2) + ' (' + pct.toFixed(1) + ' %) — scope ' + p.scope + '" ';
-      h += 'style="width:' + pct + '%;background:' + p.couleur + ';display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:600;text-shadow:0 1px 1px rgba(0,0,0,.15);padding:0 6px;overflow:hidden;white-space:nowrap">';
+      h += '<div title="' + escHtml(p.nom) + ' — ' + _bcFmt(p.co2) + ' (' + pct.toFixed(1) + ' %) — scope ' + p.scope + '" ';
+      h += 'style="width:' + pct + '%;background:' + couleurCss(p.couleur, '#94a3b8') + ';display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:600;text-shadow:0 1px 1px rgba(0,0,0,.15);padding:0 6px;overflow:hidden;white-space:nowrap">';
       h += showLabel ? (p.icon + ' ' + p.nom + ' · ' + pct.toFixed(0) + ' %') : '';
       h += '</div>';
     });
@@ -3124,7 +3124,7 @@ function _bcRenderChartModule() {
   h += ('      <div class="card-title" style="font-size:14px;color:#16a34a">' + lk('chart-column') + ' Comparatif des postes</div>');
   h += '      <div style="font-size:11px;color:var(--gray-text);margin-top:2px">Mesure : <strong style="color:var(--text)">' + meta.label + '</strong> en <strong style="color:var(--text)">' + meta.unite + '</strong> · ' + typeLabels[cfg.type] + ' · par ' + ({mois:'mois', trimestre:'trimestre', annee:'année'}[cfg.period]) + '</div>';
   h += '    </div>';
-  h += ('    <button class="btn btn-ghost btn-sm" onclick="_bcToggleCustomize()" style="font-size:11px">' + lk('settings') + ' Personnaliser ') + (BilanCarboneUI.customizeOpen ? '▴' : '▾') + '</button>';
+  h += (('    <button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_bcToggleCustomize()" style="font-size:11px">') + lk('settings') + ' Personnaliser ') + (BilanCarboneUI.customizeOpen ? '▴' : '▾') + '</button>';
   h += '  </div>';
 
   // Panneau de personnalisation
@@ -3137,7 +3137,7 @@ function _bcRenderChartModule() {
     h += '  <span style="color:var(--gray-text);font-weight:600">Couleurs</span>';
     series.forEach(function(s) {
       h += '  <label title="' + s.label + '" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer">';
-      h += '    <input type="color" value="' + s.color + '" onchange="_bcSetChartColor(\'' + s.key + '\', this.value)" style="width:24px;height:24px;border:1px solid var(--gray-border);border-radius:4px;padding:0;cursor:pointer;background:transparent">';
+      h += '    <input type="color" value="' + s.color + ('" data-lk-change="' + _lkN + '_bcSetChartColor(') + jsArg(s.key) + ', this.value)" style="width:24px;height:24px;border:1px solid var(--gray-border);border-radius:4px;padding:0;cursor:pointer;background:transparent">';
       h += '  </label>';
     });
     h += '</div>';
@@ -3209,7 +3209,7 @@ function _bcPillGroup(label, options, current, setter, labels) {
   var h = '<div style="display:flex;align-items:center;gap:6px"><span style="color:var(--gray-text);font-weight:600">' + label + '</span>';
   options.forEach(function(o) {
     var active = o === current;
-    h += '<span onclick="' + setter + '(\'' + o + '\')" style="padding:4px 10px;border-radius:14px;cursor:pointer;font-size:11px;font-weight:500;'
+    h += ('<span data-lk-click="' + _lkN + '') + setter + '(' + jsArg(o) + ')" style="padding:4px 10px;border-radius:14px;cursor:pointer;font-size:11px;font-weight:500;'
       +  'background:' + (active ? '#16a34a' : 'var(--card-bg)') + ';'
       +  'color:' + (active ? '#fff' : 'var(--text)') + ';'
       +  'border:1px solid ' + (active ? '#16a34a' : 'var(--gray-border)') + '">' + (labels[o] || o) + '</span>';

@@ -65,10 +65,10 @@ function openFeedbackModal() {
       <div>
         <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px">Capture d'écran (optionnelle)</label>
         <div style="display:flex;gap:8px;align-items:center">
-          <input id="fb_file" type="file" accept="image/png,image/jpeg,image/webp" onchange="_fbHandleFile(this)" style="display:none">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('fb_file').click()">${lk('paperclip')} Joindre une image</button>
+          <input id="fb_file" type="file" accept="image/png,image/jpeg,image/webp" data-lk-change="${_lkN}_fbHandleFile(this)" style="display:none">
+          <button type="button" class="btn btn-secondary btn-sm" data-lk-click="${_lkN}Lk.cliquer('fb_file')">${lk('paperclip')} Joindre une image</button>
           <span id="fb_filename" style="font-size:11px;color:var(--gray-text)"></span>
-          <button id="fb_clear" type="button" class="btn btn-secondary btn-sm" onclick="_fbClearFile()" style="display:none">✕</button>
+          <button id="fb_clear" type="button" class="btn btn-secondary btn-sm" data-lk-click="${_lkN}_fbClearFile()" style="display:none">✕</button>
         </div>
         <div id="fb_preview" style="margin-top:8px"></div>
       </div>
@@ -141,7 +141,7 @@ async function _sendFeedback() {
       toast('Merci ! Votre message a bien été envoyé.', 'success');
     }
   } catch (e) {
-    if (status) status.innerHTML = ('<span style="color:#e74c3c">' + lk('circle-x', 'ko') + ' ') + (e.message || 'Erreur d\'envoi') + '</span>';
+    if (status) status.innerHTML = ('<span style="color:#e74c3c">' + lk('circle-x', 'ko') + ' ') + escHtml(e.message || 'Erreur d\'envoi') + '</span>';
     return false;
   }
 }

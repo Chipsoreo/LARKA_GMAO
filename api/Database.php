@@ -154,7 +154,7 @@ class Database {
             $this->pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
         } else {
-            throw new \RuntimeException("Driver DB inconnu : $driver. Valeurs : sqlite, pgsql, mariadb.");
+            throw new \RuntimeException("Driver DB inconnu : $driver. Valeurs : sqlite, pgsql, mariadb, mysql.");
         }
 
         // FIX PERFS : ne rejouer les migrations + DDL d'index QUE si le schéma
@@ -5687,11 +5687,19 @@ public function getArchivesBordereauData(int $id): ?array {
         $this->initPlansTables();
         return $this->fetchAll("SELECT * FROM PlanBatiments ORDER BY Nom");
     }
+    /**
+     * Couleur affichable telle quelle dans un style ou un attribut : #rgb,
+     * #rrggbb ou #rrggbbaa uniquement (un import GeoJSON ou un appel d'API
+     * pouvait sinon y glisser du balisage). Toute autre valeur → défaut.
+     */
+    public static function couleurSure($c, string $defaut = '#3b82f6'): string {
+        return (is_string($c) && preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/', trim($c))) ? trim($c) : $defaut;
+    }
     public function addPlanBatiment(array $d, string $login=''): int {
         $this->initPlansTables();
         $now = date('Y-m-d H:i:s');
         $this->execute("INSERT INTO PlanBatiments (Nom,Adresse,Couleur,Latitude,Longitude,CreatedAt,CreatedBy,UpdatedAt,UpdatedBy) VALUES (:nom,:adresse,:couleur,:lat,:lng,:ca,:cb,:ua,:ub)", [
-            'nom'=>$d['nom']??'', 'adresse'=>$d['adresse']??'', 'couleur'=>$d['couleur']??'#3b82f6',
+            'nom'=>$d['nom']??'', 'adresse'=>$d['adresse']??'', 'couleur'=>self::couleurSure($d['couleur']??null),
             'lat'=>$d['latitude']??null, 'lng'=>$d['longitude']??null,
             'ca'=>$now,'cb'=>$login,'ua'=>$now,'ub'=>$login
         ]);
@@ -5700,7 +5708,7 @@ public function getArchivesBordereauData(int $id): ?array {
     public function updatePlanBatiment(int $id, array $d, string $login=''): void {
         $this->initPlansTables();
         $this->execute("UPDATE PlanBatiments SET Nom=:nom,Adresse=:adresse,Couleur=:couleur,Latitude=:lat,Longitude=:lng,UpdatedAt=:ua,UpdatedBy=:ub WHERE Id=:id", [
-            'nom'=>$d['nom']??'', 'adresse'=>$d['adresse']??'', 'couleur'=>$d['couleur']??'#3b82f6',
+            'nom'=>$d['nom']??'', 'adresse'=>$d['adresse']??'', 'couleur'=>self::couleurSure($d['couleur']??null),
             'lat'=>$d['latitude']??null, 'lng'=>$d['longitude']??null,
             'ua'=>date('Y-m-d H:i:s'),'ub'=>$login,'id'=>$id
         ]);
@@ -5936,7 +5944,7 @@ public function getArchivesBordereauData(int $id): ?array {
             'eid'=>(int)($d['etageId']??0), 'type'=>$d['typeElement']??'point',
             'stype'=>$d['sousType']??'',
             'calque'=>$d['calque']??'Plan',
-            'nom'=>$d['nom']??'', 'couleur'=>$d['couleur']??'#3b82f6',
+            'nom'=>$d['nom']??'', 'couleur'=>self::couleurSure($d['couleur']??null),
             'opacite'=>(float)($d['opacite']??0.3), 'coords'=>$coords,
             'icone'=>$d['icone']??'', 'desc'=>$d['description']??'',
             'aff'=> !empty($d['afficherAnnuaire']) ? 1 : 0,
@@ -5953,7 +5961,7 @@ public function getArchivesBordereauData(int $id): ?array {
         $params = [
             'nom'=>$d['nom']??'', 'stype'=>$d['sousType']??'',
             'calque'=>$d['calque']??'Plan',
-            'couleur'=>$d['couleur']??'#3b82f6',
+            'couleur'=>self::couleurSure($d['couleur']??null),
             'opacite'=>(float)($d['opacite']??0.3), 'coords'=>$coords,
             'icone'=>$d['icone']??'', 'desc'=>$d['description']??'',
             'ua'=>date('Y-m-d H:i:s'),'ub'=>$login,'id'=>$id

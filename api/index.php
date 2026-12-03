@@ -283,7 +283,8 @@ header('Content-Type: application/json; charset=utf-8');
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 $_reqOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (in_array('*', CORS_ORIGINS)) {
+// (« * » n'atteint plus CORS_ORIGINS : écarté par LarkaProduction::originesCors ; branche gardée par prudence.)
+if (in_array('*', CORS_ORIGINS, true)) {
     // FIX SÉCURITÉ : `Access-Control-Allow-Origin: *` est incompatible avec
     // credentials. Et reflêter l'origin du client AVEC credentials est une
     // CORS misconfiguration classique (n'importe quel site peut faire des
@@ -297,7 +298,7 @@ if (in_array('*', CORS_ORIGINS)) {
         // Pas de credentials : le wildcard est sûr.
         header('Access-Control-Allow-Origin: *');
     }
-} elseif ($_reqOrigin && in_array($_reqOrigin, CORS_ORIGINS)) {
+} elseif ($_reqOrigin && in_array(strtolower(rtrim($_reqOrigin, '/')), CORS_ORIGINS, true)) {
     header('Access-Control-Allow-Origin: ' . $_reqOrigin);
     header('Vary: Origin');
 }
@@ -306,10 +307,18 @@ header('Access-Control-Allow-Headers: ' . CORS_HEADERS);
 if (CORS_CREDENTIALS) header('Access-Control-Allow-Credentials: true');
 // Synchronisation de l'app mobile : authentifiée par jeton (jamais par cookie), ouverte à
 // toute origine — l'app tourne dans son propre WebView (https://localhost).
+// FIX SÉCURITÉ (3.1.0) : plus de « * » — seules les WebViews de l'app (https://localhost,
+// capacitor://localhost…) et les origines de cors.origines_mobile / cors.origins.
 if (str_starts_with((string)($_GET['action'] ?? ''), 'synchro_')) {
-    header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Larka-Synchro');
+    header_remove('Access-Control-Allow-Origin');
     header_remove('Access-Control-Allow-Credentials');
+    $_oSyn = strtolower(rtrim($_reqOrigin, '/'));
+    if ($_oSyn !== '' && (in_array($_oSyn, CORS_ORIGINES_MOBILE, true) || in_array($_oSyn, CORS_ORIGINS, true))) {
+        header('Access-Control-Allow-Origin: ' . $_reqOrigin);
+        header('Vary: Origin');
+        header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Larka-Synchro');
+    }
+    unset($_oSyn);
 }
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
@@ -717,6 +726,33 @@ function require_role(array $user, array $roles): void {
     if (!in_array($user['Role'], $roles)) {
         refuser_acces($user, 'role_insuffisant:requis=' . implode('|', $roles));
     }
+}
+
+/**
+ * Exploitant du serveur : le Super Admin, ou le gestionnaire d'une installation
+ * simple (qui exploite lui-même son serveur). En multi-organisation, un
+ * gestionnaire d'organisation n'atteint aucun réglage ni aucune ressource
+ * commune au serveur (config.json, .env, clés VAPID, caches partagés,
+ * mises à jour, migration de base, informations système).
+ *
+ * Renvoie l'utilisateur de tenant (null pour une session Super Admin seule).
+ */
+function exiger_exploitant_serveur(): ?array {
+    if (!empty($_SESSION['superadmin']['authenticated'])) return null;
+    $user = require_auth();
+    require_role($user, ['Admin', 'Gestionnaire']);
+    if (class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()) {
+        refuser_acces($user, 'reglage_serveur_reserve_superadmin',
+            'Réglage du serveur : réservé au Super Administrateur en installation multi-organisation.');
+    }
+    return $user;
+}
+
+/** Vrai si l'appelant est exploitant du serveur (voir exiger_exploitant_serveur). */
+function est_exploitant_serveur(?array $user): bool {
+    if (!empty($_SESSION['superadmin']['authenticated'])) return true;
+    if (!$user || !in_array($user['Role'] ?? '', ['Admin', 'Gestionnaire'], true)) return false;
+    return !(class_exists('TenantResolver', false) && TenantResolver::isMultiTenant());
 }
 
 /**

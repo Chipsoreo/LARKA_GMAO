@@ -407,7 +407,7 @@ async function renderMobiliteCarbone() {
     html += '<div style="font-size:12px;opacity:.75;margin-top:2px">Renseignez vos trajets pour estimer votre empreinte carbone liée aux déplacements</div>';
     html += '</div>';
     html += '<div style="margin-left:auto;text-align:right">';
-    html += '<select onchange="setMobiliteAnnee(this.value)" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:4px">'
+    html += ('<select data-lk-change="' + _lkN + 'setMobiliteAnnee(this.value)" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;cursor:pointer;margin-bottom:4px">')
          + annees.map(function(a) {
              return '<option value="' + a + '"' + (a === annee ? ' selected' : '') + ' style="color:#065f46">Bilan ' + a + '</option>';
            }).join('')
@@ -422,7 +422,7 @@ async function renderMobiliteCarbone() {
     html += '<span style="font-size:11px;opacity:.75">Périmètre :</span>';
     METHODES.forEach(function(m) {
       var actif = (m.id === methode);
-      html += '<button onclick="setMobiliteMethode(\'' + m.id + '\')" title="' + m.desc.replace(/"/g,'&quot;') + '" style="cursor:pointer;font-size:11px;font-weight:600;padding:4px 12px;border-radius:20px;border:1px solid rgba(255,255,255,' + (actif ? '.9' : '.3') + ');background:' + (actif ? 'rgba(255,255,255,.95)' : 'transparent') + ';color:' + (actif ? '#065f46' : 'rgba(255,255,255,.85)') + '">'
+      html += ('<button data-lk-click="' + _lkN + 'setMobiliteMethode(') + jsArg(m.id) + ')" title="' + m.desc.replace(/"/g,'&quot;') + '" style="cursor:pointer;font-size:11px;font-weight:600;padding:4px 12px;border-radius:20px;border:1px solid rgba(255,255,255,' + (actif ? '.9' : '.3') + ');background:' + (actif ? 'rgba(255,255,255,.95)' : 'transparent') + ';color:' + (actif ? '#065f46' : 'rgba(255,255,255,.85)') + '">'
            + m.label + (m.source === 'derive' ? ' *' : '') + '</button>';
     });
     html += '</div>';
@@ -454,8 +454,8 @@ async function renderMobiliteCarbone() {
     // Barre d'actions
     html += '<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:16px">';
     html += FiltresEngine.renderButton('mobilite_carbone');
-    html += ('<button class="btn" onclick="refreshFacteursCarbone()" title="Recharger les facteurs d\'émission">' + lk('refresh-cw') + ' Facteurs</button>');
-    html += '<button class="btn btn-primary" onclick="editMobiliteLigne(0)">+ Ajouter un trajet</button>';
+    html += (('<button class="btn" data-lk-click="' + _lkN + 'refreshFacteursCarbone()" title="Recharger les facteurs d\'émission">') + lk('refresh-cw') + ' Facteurs</button>');
+    html += ('<button class="btn btn-primary" data-lk-click="' + _lkN + 'editMobiliteLigne(0)">+ Ajouter un trajet</button>');
     html += '</div>';
 
     html += FiltresEngine.renderPanel('mobilite_carbone');
@@ -513,8 +513,8 @@ async function renderMobiliteCarbone() {
       html += '</div>';
       // Actions
       html += '<div style="display:flex;gap:6px">';
-      html += '<button class="icon-btn" onclick="editMobiliteLigne(' + l.Id + (')" title="Modifier">' + lk('pencil') + '</button>');
-      html += '<button class="icon-btn delete" onclick="deleteMobiliteLigne(' + l.Id + (')" title="Supprimer">' + lk('trash') + '</button>');
+      html += ('<button class="icon-btn" data-lk-click="' + _lkN + 'editMobiliteLigne(') + l.Id + (')" title="Modifier">' + lk('pencil') + '</button>');
+      html += ('<button class="icon-btn delete" data-lk-click="' + _lkN + 'deleteMobiliteLigne(') + l.Id + (')" title="Supprimer">' + lk('trash') + '</button>');
       html += '</div>';
       html += '</div></div>';
     });
@@ -633,12 +633,12 @@ async function editMobiliteLigne(id) {
   var currentComb = ligne.FacteurCO2Combustion || tRef.co2Combustion;
   var currentSeul = ligne.FacteurCO2Seul       || tRef.co2Seul;
 
-  openModal(isNew ? 'Ajouter un trajet' : 'Modifier le trajet', '\
+  openModal(isNew ? 'Ajouter un trajet' : 'Modifier le trajet', ('\
     <div style="display:flex;flex-direction:column;gap:16px">\
       <div class="form-grid">\
         <div class="form-group span-2">\
           <label class="form-label">Moyen de transport <span class="req">*</span></label>\
-          <select class="form-control" id="mob_transport" onchange="mobTransportChange()">' + optsTransport + '</select>\
+          <select class="form-control" id="mob_transport" data-lk-change="' + _lkN + 'mobTransportChange()">') + optsTransport + '</select>\
         </div>\
         <div class="form-group">\
           <label class="form-label">Distance par trajet (km) <span class="req">*</span></label>\
@@ -647,12 +647,12 @@ async function editMobiliteLigne(id) {
         </div>\
         <div class="form-group">\
           <label class="form-label">Nombre de trajets</label>\
-          <input class="form-control" type="number" step="1" min="1" id="mob_nb" value="' + (ligne.NbFrequence || 2) + '" placeholder="2">\
+          <input class="form-control" type="number" step="1" min="1" id="mob_nb" value="' + (ligne.NbFrequence || 2) + ('" placeholder="2">\
           <div style="font-size:11px;color:var(--gray-text);margin-top:2px">Ex: 2 (aller + retour)</div>\
         </div>\
         <div class="form-group">\
           <label class="form-label">Fréquence</label>\
-          <select class="form-control" id="mob_freq" onchange="mobRecalcPreview()">' + optsFreq + '</select>\
+          <select class="form-control" id="mob_freq" data-lk-change="' + _lkN + 'mobRecalcPreview()">') + optsFreq + '</select>\
         </div>\
         <div class="form-group">\
           <label class="form-label">Année du bilan <span class="req">*</span></label>\

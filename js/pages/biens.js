@@ -65,8 +65,8 @@ async function renderBiens() {
         { key:'NomPrenom',   label:'Affecté à' },
       ],
       addBtnFn: canEdit() ? 'editBien' : null,
-      extraButtons: canEdit() ? ('<button class="btn btn-ghost btn-sm" onclick="openImportBiens()" title="Importer des biens depuis un fichier Excel">' + lk('download') + ' Importer</button>')
-        + ('<button class="btn btn-ghost btn-sm" onclick="ChampsPerso.ouvrirGestion(\'biens\', renderBiens)" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">' + lk('folders') + ' Cases des fiches</button>') : '',
+      extraButtons: canEdit() ? (('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'openImportBiens()" title="Importer des biens depuis un fichier Excel">') + lk('download') + ' Importer</button>')
+        + (('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'ouvrirChampsPerso(\'biens\', \'renderBiens\')" title="Cases ajoutées aux fiches (section « Informations complémentaires »)">') + lk('folders') + ' Cases des fiches</button>') : '',
       searchTerm: App.searchTerm, currentFilter: App.currentFilter,
       canEdit: canEdit(), canDelete: canDelete(),
       selection: { cle: 'biens', supprimerFn: 'supprimerBiensSelection' },
@@ -154,8 +154,8 @@ async function editBien(id, readOnly = false) {
           <div style="position:relative">
             <input class="form-control" id="f_nomPrenom" value="${escHtml(b.NomPrenom||'')}" ${dis} ${reqAttr('NomPrenom',rf)}
               autocomplete="off" placeholder="Taper un nom…"
-              oninput="_bienSearchUser(this.value)"
-              onfocus="_bienSearchUser(this.value)"
+              data-lk-input="${_lkN}_bienSearchUser(this.value)"
+              data-lk-focus="${_lkN}_bienSearchUser(this.value)"
             >
             <input type="hidden" id="f_affecteUserId" value="${escHtml(b.AffecteUserId||'')}">
             <div id="f_nomPrenom_dropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:9999;max-height:200px;overflow-y:auto;background:var(--card-bg,#fff);border:1px solid var(--gray-border);border-radius:0 0 8px 8px;box-shadow:0 4px 12px rgba(0,0,0,.12)"></div>
@@ -336,8 +336,8 @@ async function _bienSearchUser(query) {
       const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
       return `<div class="ac-user-item" data-uid="${u.Id}" data-nom="${esc(nom)}"
         style="padding:8px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--gray-border);transition:background .15s"
-        onmouseover="this.style.background='var(--gray-bg)'"
-        onmouseout="this.style.background=''">
+        data-lk-mouseover="${_lkN}this.style.background='var(--gray-bg)'"
+        data-lk-mouseout="${_lkN}this.style.background=''">
         <strong>${esc(nom)}</strong>
         <span style="color:var(--gray-text);font-size:11px;margin-left:8px">${esc(u.Role)} · ${esc(u.Login)}</span>
       </div>`;

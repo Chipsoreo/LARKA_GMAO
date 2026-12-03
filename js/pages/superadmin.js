@@ -35,16 +35,16 @@ async function renderSuperAdmin() {
     <div style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
       <h2 style="margin:0;font-size:20px;color:var(--on-content)">${lk('building-complex')} Gestion Multi-Tenant</h2>
       <div style="flex:1"></div>
-      <button class="btn btn-primary" onclick="saShowAddTenant()" style="display:flex;align-items:center;gap:6px">
+      <button class="btn btn-primary" data-lk-click="${_lkN}saShowAddTenant()" style="display:flex;align-items:center;gap:6px">
         <span style="font-size:16px">+</span> Nouveau tenant
       </button>
-      <button class="btn" onclick="saRefresh(true)" style="display:flex;align-items:center;gap:6px" title="Rafraîchir en re-testant chaque base (lent)">
+      <button class="btn" data-lk-click="${_lkN}saRefresh(true)" style="display:flex;align-items:center;gap:6px" title="Rafraîchir en re-testant chaque base (lent)">
         ${lk('refresh-cw')} Rafraîchir
       </button>
-      <button class="btn" onclick="saShowSettings()" style="display:flex;align-items:center;gap:6px">
+      <button class="btn" data-lk-click="${_lkN}saShowSettings()" style="display:flex;align-items:center;gap:6px">
         ${lk('settings')} Paramètres
       </button>
-      <button class="btn" onclick="typeof LarkaMaj!=='undefined'&&LarkaMaj.reglages()" style="display:flex;align-items:center;gap:6px" title="Version installée, nouvelles versions, versions bêta, historique">
+      <button class="btn" data-lk-click="${_lkN}LarkaMaj.reglages()" style="display:flex;align-items:center;gap:6px" title="Version installée, nouvelles versions, versions bêta, historique">
         ${lk('arrow-up')} Mises à jour
       </button>
     </div>
@@ -76,39 +76,39 @@ async function renderSuperAdminBranding() {
       <div class="form-grid" style="grid-template-columns:1fr 1fr">
         <div class="form-group">
           <label class="form-label">Titre</label>
-          <input class="form-control" type="text" id="saBrandTitle" placeholder="Larka" oninput="saBrandingPreview()">
+          <input class="form-control" type="text" id="saBrandTitle" placeholder="Larka" data-lk-input="${_lkN}saBrandingPreview()">
         </div>
         <div class="form-group">
           <label class="form-label">Sous-titre</label>
-          <input class="form-control" type="text" id="saBrandSubtitle" placeholder="GMAO" oninput="saBrandingPreview()">
+          <input class="form-control" type="text" id="saBrandSubtitle" placeholder="GMAO" data-lk-input="${_lkN}saBrandingPreview()">
         </div>
       </div>
 
       <div class="form-group">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="saBrandKofi" onchange="saBrandingPreview()" checked>
+          <input type="checkbox" id="saBrandKofi" data-lk-change="${_lkN}saBrandingPreview()" checked>
           Afficher le lien « Soutenir le développement » (Ko-fi) sur l'écran de connexion
         </label>
       </div>
 
       <div class="form-group">
         <label class="form-label">Logo</label>
-        <select class="form-control" id="saBrandMode" onchange="saBrandingUpdateMode()">
+        <select class="form-control" id="saBrandMode" data-lk-change="${_lkN}saBrandingUpdateMode()">
           <option value="default">Sans logo (texte seul)</option>
           <option value="image">Image téléversée</option>
         </select>
       </div>
       <div id="saBrandImageBlock" class="form-group" style="display:none">
-        <input type="file" id="saBrandImageInput" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onchange="saBrandingPickImage(this)">
+        <input type="file" id="saBrandImageInput" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" data-lk-change="${_lkN}saBrandingPickImage(this)">
         <div style="font-size:11px;color:var(--gray-text);margin-top:4px">PNG, JPEG, GIF, WEBP ou SVG &mdash; &asymp; 500 Ko max.</div>
         <div id="saBrandImagePreview" style="margin-top:10px"></div>
         <input type="hidden" id="saBrandImageData">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="saBrandingClearImage()" style="margin-top:6px;font-size:12px">Retirer l'image</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}saBrandingClearImage()" style="margin-top:6px;font-size:12px">Retirer l'image</button>
       </div>
 
       <div class="form-group">
         <label class="form-label">Apparence</label>
-        <select class="form-control" id="saBrandCustomMode" onchange="saBrandingModeToggle()">
+        <select class="form-control" id="saBrandCustomMode" data-lk-change="${_lkN}saBrandingModeToggle()">
           <option value="classic">Classique &mdash; couleurs &amp; fond</option>
           <option value="css">CSS personnalisé (prioritaire)</option>
         </select>
@@ -120,7 +120,7 @@ async function renderSuperAdminBranding() {
       <div id="saBrandClassicBlock">
         <div id="saBrandThemeBlock" class="form-group">
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-            <input type="checkbox" id="saBrandThemeCustom" onchange="saBrandingThemeToggle()">
+            <input type="checkbox" id="saBrandThemeCustom" data-lk-change="${_lkN}saBrandingThemeToggle()">
             Personnaliser les couleurs (sinon&nbsp;: thème par défaut)
           </label>
           <div id="saBrandThemeColors" style="display:none;margin-top:12px">
@@ -128,7 +128,7 @@ async function renderSuperAdminBranding() {
             <div id="saWheelAccent"></div>
             <div class="form-group" style="margin-top:14px;margin-bottom:0">
               <label class="form-label">Fond</label>
-              <select class="form-control" id="saBrandBgMode" onchange="saBrandingBgToggle()">
+              <select class="form-control" id="saBrandBgMode" data-lk-change="${_lkN}saBrandingBgToggle()">
                 <option value="animated">Animé (par défaut) &mdash; recoloré selon l'accent</option>
                 <option value="gradient">Dégradé de couleurs</option>
               </select>
@@ -139,7 +139,7 @@ async function renderSuperAdminBranding() {
               <label class="form-label" style="font-size:11px;margin-top:12px;display:block">Fond &mdash; bas</label>
               <div id="saWheelBg2"></div>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="saBrandingThemeReset()" style="margin-top:12px;font-size:12px">↺ Réinitialiser au thème par défaut</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}saBrandingThemeReset()" style="margin-top:12px;font-size:12px">↺ Réinitialiser au thème par défaut</button>
           </div>
         </div>
       </div>
@@ -151,9 +151,9 @@ async function renderSuperAdminBranding() {
             Appliqué à la couche <code>#loginFx</code> (derrière la carte). Utilisez <code>@keyframes</code>, <code>transform</code>, <code>opacity</code>, <code>filter</code>, les dégradés…
             Interdits&nbsp;: <code>url()</code>, <code>@import</code>, <code>@font-face</code>, <code>position:fixed/sticky</code>, <code>pointer-events</code>.
           </p>
-          <textarea class="form-control" id="saBrandCss" rows="10" spellcheck="false" oninput="saBrandingPreview()" style="font-family:ui-monospace,monospace;font-size:12px" placeholder="#loginFx::before{content:'';position:absolute;inset:-10%;background:radial-gradient(circle at 50% 35%,rgba(120,200,255,.30),transparent 60%);animation:halo 7s ease-in-out infinite}&#10;@keyframes halo{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.9;transform:scale(1.12)}}"></textarea>
+          <textarea class="form-control" id="saBrandCss" rows="10" spellcheck="false" data-lk-input="${_lkN}saBrandingPreview()" style="font-family:ui-monospace,monospace;font-size:12px" placeholder="#loginFx::before{content:'';position:absolute;inset:-10%;background:radial-gradient(circle at 50% 35%,rgba(120,200,255,.30),transparent 60%);animation:halo 7s ease-in-out infinite}&#10;@keyframes halo{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.9;transform:scale(1.12)}}"></textarea>
           <div id="saBrandCssError" style="display:none;font-size:11px;color:#ff8a7a;margin-top:6px"></div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="saBrandingInsertExample()" style="margin-top:8px;font-size:12px">Insérer un exemple</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}saBrandingInsertExample()" style="margin-top:8px;font-size:12px">Insérer un exemple</button>
         </div>
       </div>
 
@@ -188,7 +188,7 @@ async function renderSuperAdminBranding() {
   // couleurs tout en bas ne devrait pas avoir à remonter pour enregistrer.
   // navigate() vide cette barre en quittant la page.
   if (typeof setPageActionBar === 'function') {
-    setPageActionBar(('<button class="btn btn-primary" onclick="saBrandingSave()">' + lk('save') + ' Enregistrer</button>'));
+    setPageActionBar((('<button class="btn btn-primary" data-lk-click="' + _lkN + 'saBrandingSave()">') + lk('save') + ' Enregistrer</button>'));
   }
 }
 
@@ -279,7 +279,7 @@ async function saRefresh(fresh = false) {
         : (e.message || 'Erreur');
       grid.innerHTML = '<div style="padding:24px;text-align:center;color:var(--red)">'
         + '<div data-sa-err style="margin-bottom:12px"></div>'
-        + ('<button class="btn btn-sm" onclick="saRefresh(true)">' + lk('refresh-cw') + ' Réessayer</button>')
+        + (('<button class="btn btn-sm" data-lk-click="' + _lkN + 'saRefresh(true)">') + lk('refresh-cw') + ' Réessayer</button>')
         + '</div>';
       const errEl = grid.querySelector('[data-sa-err]');
       if (errEl) errEl.textContent = msg;
@@ -320,12 +320,12 @@ function saRenderGrid(tenants) {
           <div style="font-size:12px;color:var(--gray-text);margin-top:2px">Clé : <code style="background:var(--gray-bg);padding:1px 6px;border-radius:4px">${_escSa(t.key)}</code></div>
         </div>
         <div style="display:flex;gap:6px">
-          ${t.actif ? `<button class="btn btn-primary btn-sm" onclick="saEnterGmao('${_escSa(t.key)}')" title="Accéder à Larka de ce tenant" style="padding:6px 12px;font-size:12px">${lk('rocket')} Accéder</button>` : `<button class="btn btn-sm" disabled title="Tenant inactif" style="padding:6px 12px;font-size:12px;opacity:.4;cursor:not-allowed">${lk('rocket')} Inactif</button>`}
-          <button class="btn btn-sm" onclick="saShowEditTenant('${_escSa(t.key)}')" title="Modifier" style="padding:6px 10px">${lk('pencil')}</button>
-          <button class="btn btn-sm" onclick="saShowTenantModules('${_escSa(t.key)}')" title="Activer/désactiver les modules" style="padding:6px 10px">${lk('puzzle')}</button>
-          <button class="btn btn-sm" onclick="saShowTenantUsers('${_escSa(t.key)}')" title="Gérer les comptes" style="padding:6px 10px">${lk('users')}</button>
-          <button class="btn btn-sm" onclick="saPurgeTenantDb('${_escSa(t.key)}')" title="Vider la base (garde le tenant)" style="padding:6px 10px;color:var(--orange)">${lk('brush-cleaning')}</button>
-          ${t.key !== 'default' ? `<button class="btn btn-sm" onclick="saDeleteTenant('${_escSa(t.key)}')" title="Supprimer le tenant" style="padding:6px 10px;color:var(--red)">${lk('trash')}</button>` : ''}
+          ${t.actif ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}saEnterGmao(${jsArg(t.key)})" title="Accéder à Larka de ce tenant" style="padding:6px 12px;font-size:12px">${lk('rocket')} Accéder</button>` : `<button class="btn btn-sm" disabled title="Tenant inactif" style="padding:6px 12px;font-size:12px;opacity:.4;cursor:not-allowed">${lk('rocket')} Inactif</button>`}
+          <button class="btn btn-sm" data-lk-click="${_lkN}saShowEditTenant(${jsArg(t.key)})" title="Modifier" style="padding:6px 10px">${lk('pencil')}</button>
+          <button class="btn btn-sm" data-lk-click="${_lkN}saShowTenantModules(${jsArg(t.key)})" title="Activer/désactiver les modules" style="padding:6px 10px">${lk('puzzle')}</button>
+          <button class="btn btn-sm" data-lk-click="${_lkN}saShowTenantUsers(${jsArg(t.key)})" title="Gérer les comptes" style="padding:6px 10px">${lk('users')}</button>
+          <button class="btn btn-sm" data-lk-click="${_lkN}saPurgeTenantDb(${jsArg(t.key)})" title="Vider la base (garde le tenant)" style="padding:6px 10px;color:var(--orange)">${lk('brush-cleaning')}</button>
+          ${t.key !== 'default' ? `<button class="btn btn-sm" data-lk-click="${_lkN}saDeleteTenant(${jsArg(t.key)})" title="Supprimer le tenant" style="padding:6px 10px;color:var(--red)">${lk('trash')}</button>` : ''}
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;font-size:12px">
@@ -521,7 +521,7 @@ function _saShowTenantForm(existing) {
     <div class="form-grid" style="grid-template-columns:1fr 1fr">
       <div class="form-group">
         <label class="form-label">Driver</label>
-        <select class="form-control" id="sa_db_driver" onchange="saToggleDbFields()">
+        <select class="form-control" id="sa_db_driver" data-lk-change="${_lkN}saToggleDbFields()">
           <option value="sqlite" ${(db.driver||'sqlite')==='sqlite'?'selected':''}>SQLite</option>
           <option value="pgsql" ${db.driver==='pgsql'?'selected':''}>PostgreSQL</option>
           <option value="mariadb" ${(db.driver==='mariadb'||db.driver==='mysql')?'selected':''}>MariaDB / MySQL</option>
@@ -554,7 +554,7 @@ function _saShowTenantForm(existing) {
       </div>
     </div>
     <div style="margin-top:10px">
-      <button class="btn" onclick="saTestDb()" style="font-size:12px">${lk('plug')} Tester la connexion</button>
+      <button class="btn" data-lk-click="${_lkN}saTestDb()" style="font-size:12px">${lk('plug')} Tester la connexion</button>
       <span id="saTestResult" style="margin-left:10px;font-size:12px"></span>
     </div>
 
@@ -616,16 +616,16 @@ function _saShowTenantForm(existing) {
     </div>
     ${isEdit ? `
     <div style="margin-top:12px;padding:12px;background:var(--gray-bg);border-radius:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-      <button type="button" class="btn" onclick="saBackupNow('${_escSa(t.key)}')" style="font-size:12px">
+      <button type="button" class="btn" data-lk-click="${_lkN}saBackupNow(${jsArg(t.key)})" style="font-size:12px">
         ${lk('save')} Sauvegarde manuelle…
       </button>
-      <button type="button" class="btn" onclick="saListBackups('${_escSa(t.key)}')" style="font-size:12px">
+      <button type="button" class="btn" data-lk-click="${_lkN}saListBackups(${jsArg(t.key)})" style="font-size:12px">
         ${lk('clipboard-list')} Voir les sauvegardes
       </button>
-      <button type="button" class="btn" onclick="saExportDb('${_escSa(t.key)}')" style="font-size:12px">
+      <button type="button" class="btn" data-lk-click="${_lkN}saExportDb(${jsArg(t.key)})" style="font-size:12px">
         ${lk('arrow-down')} Export BDD complète
       </button>
-      <button type="button" class="btn" onclick="saImportDb('${_escSa(t.key)}')" style="font-size:12px;color:var(--chip-warn-fg)">
+      <button type="button" class="btn" data-lk-click="${_lkN}saImportDb(${jsArg(t.key)})" style="font-size:12px;color:var(--chip-warn-fg)">
         ${lk('arrow-up')} Import BDD complète
       </button>
       ${t.sauvegarde?.derniere ? `<span style="margin-left:auto;font-size:11px;color:var(--gray-text)">
@@ -928,8 +928,8 @@ async function saShowTenantUsers(key) {
       <td style="padding:8px 12px"><span style="background:${rc}22;color:${rc};padding:2px 8px;border-radius:6px;font-size:11px;font-weight:600">${_escSa(u.Role)}</span></td>
       <td style="padding:8px 12px;font-size:12px">${providerIcon} ${_escSa(u.Provider||'local')}</td>
       <td style="padding:8px 12px;text-align:right">
-        <button class="btn btn-sm" onclick="saEditTenantUser(${jsArg(key)},${+u.Id})" style="padding:4px 8px;font-size:11px">${lk('pencil')}</button>
-        <button class="btn btn-sm" onclick="saDeleteTenantUser(${jsArg(key)},${+u.Id},${jsArg(u.Login)})" style="padding:4px 8px;font-size:11px;color:var(--red)">${lk('trash')}</button>
+        <button class="btn btn-sm" data-lk-click="${_lkN}saEditTenantUser(${jsArg(key)},${+u.Id})" style="padding:4px 8px;font-size:11px">${lk('pencil')}</button>
+        <button class="btn btn-sm" data-lk-click="${_lkN}saDeleteTenantUser(${jsArg(key)},${+u.Id},${jsArg(u.Login)})" style="padding:4px 8px;font-size:11px;color:var(--red)">${lk('trash')}</button>
       </td>
     </tr>`;
   }).join('');
@@ -938,7 +938,7 @@ async function saShowTenantUsers(key) {
     <div style="margin-bottom:12px;display:flex;align-items:center;gap:10px">
       <span style="font-size:13px;color:var(--gray-text)">${users.length} compte(s)</span>
       <div style="flex:1"></div>
-      <button class="btn btn-primary" onclick="closeModal();saAddTenantUser('${_escSa(key)}')" style="font-size:12px;padding:6px 14px">+ Nouveau compte</button>
+      <button class="btn btn-primary" data-lk-click="${_lkN}closeModal();saAddTenantUser(${jsArg(key)})" style="font-size:12px;padding:6px 14px">+ Nouveau compte</button>
     </div>
     ${users.length === 0 ? '<div style="padding:24px;text-align:center;color:var(--gray-text)">Aucun compte dans cette base.</div>' : `
     <div style="overflow-x:auto">
@@ -1127,7 +1127,7 @@ async function saShowSettings() {
           Plusieurs comptes peuvent se connecter au panneau Super Admin avec un login/mot de passe.
         </p>
         <div id="saAccountsList"></div>
-        <button id="saAddAccountBtn" class="btn btn-ghost btn-sm" onclick="saAddAccountModal()" style="margin-top:8px;font-size:12px">
+        <button id="saAddAccountBtn" class="btn btn-ghost btn-sm" data-lk-click="${_lkN}saAddAccountModal()" style="margin-top:8px;font-size:12px">
           + Ajouter un compte Super Admin
         </button>
         <div id="saAccountsPrimaryNote" style="display:none;margin-top:8px;font-size:12px;color:var(--gray-text);font-style:italic">
@@ -1145,12 +1145,12 @@ async function saShowSettings() {
           ${emails.map((e, i) => `
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px" data-sa-email-row>
               <input class="form-control" type="email" value="${escHtml(e)}" style="flex:1;font-size:13px"
-                onchange="this.dataset.val=this.value">
-              <button class="icon-btn delete" onclick="this.parentElement.remove()" title="Retirer">${lk('trash')}</button>
+                data-lk-change="${_lkN}this.dataset.val=this.value">
+              <button class="icon-btn delete" data-lk-click="${_lkN}Lk.retirerProche(this)" title="Retirer">${lk('trash')}</button>
             </div>
           `).join('')}
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="saAddEmailRow()" style="margin-top:6px;font-size:12px">
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}saAddEmailRow()" style="margin-top:6px;font-size:12px">
           + Ajouter un email
         </button>
       </div>
@@ -1167,7 +1167,7 @@ async function saShowSettings() {
             <input class="form-control" type="password" id="saNewPwd">
           </div>
         </div>
-        <button class="btn btn-sm" onclick="saChangePassword()" style="margin-top:8px">
+        <button class="btn btn-sm" data-lk-click="${_lkN}saChangePassword()" style="margin-top:8px">
           Changer le mot de passe
         </button>
       </div>
@@ -1448,7 +1448,7 @@ function saAddEmailRow() {
   row.setAttribute('data-sa-email-row', '');
   row.innerHTML = `
     <input class="form-control" type="email" placeholder="email@entreprise.fr" style="flex:1;font-size:13px">
-    <button class="icon-btn delete" onclick="this.parentElement.remove()" title="Retirer">${lk('trash')}</button>
+    <button class="icon-btn delete" data-lk-click="${_lkN}Lk.retirerProche(this)" title="Retirer">${lk('trash')}</button>
   `;
   list.appendChild(row);
   row.querySelector('input').focus();
@@ -1535,7 +1535,7 @@ async function saLoadAccounts() {
           <div style="font-size:13px;font-weight:600">${escHtml(a.login)}</div>
           <div style="font-size:11px;color:var(--gray-text)">${a.email ? escHtml(a.email) : 'Pas d\'email'} ${a.is_primary ? '— Compte principal' : ''}</div>
         </div>
-        ${(!a.is_primary && isPrimary) ? `<button class="icon-btn delete" onclick="saRemoveAccount(${jsArg(a.login)})" title="Supprimer ce compte" style="font-size:12px">${lk('trash')}</button>` : ''}
+        ${(!a.is_primary && isPrimary) ? `<button class="icon-btn delete" data-lk-click="${_lkN}saRemoveAccount(${jsArg(a.login)})" title="Supprimer ce compte" style="font-size:12px">${lk('trash')}</button>` : ''}
       </div>
     `).join('');
   } catch(e) { list.innerHTML = '<div style="color:var(--red);font-size:12px">Erreur réseau.</div>'; }
@@ -1878,7 +1878,7 @@ async function saShowTenantModules(tenantKey) {
 
   // 2. Construire l'UI
   let html = '<div style="font-size:13px;color:var(--gray-text);margin-bottom:14px">Cochez les modules à <strong>activer</strong> pour ce tenant. Les modules décochés seront masqués pour tous les utilisateurs.</div>';
-  html += ('<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-sm btn-secondary" onclick="_saModulesAll(true)">' + lk('circle-check', 'ok') + ' Tout activer</button><button class="btn btn-sm btn-secondary" onclick="_saModulesAll(false)">' + lk('circle-x', 'ko') + ' Tout désactiver</button></div>');
+  html += (('<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-sm btn-secondary" data-lk-click="' + _lkN + '_saModulesAll(true)">') + lk('circle-check', 'ok') + (' Tout activer</button><button class="btn btn-sm btn-secondary" data-lk-click="' + _lkN + '_saModulesAll(false)">') + lk('circle-x', 'ko') + ' Tout désactiver</button></div>');
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">';
   _SA_MODULES.forEach(g => {
     html += '<div style="border:1px solid var(--gray-border);border-radius:8px;padding:10px;background:var(--white)">';

@@ -406,10 +406,21 @@ final class SupervisionLien
     //  Transport
     // ═══════════════════════════════════════════════════════════════════════
 
+    /** Organisation traitée par synchroniserTout() (hors session). */
+    private static ?string $organisation = null;
+
     /** POST JSON ; rend le corps de la réponse. */
     private static function post(string $url, string $corps, int $delai): string
     {
         $verifier = !filter_var(Connect::reglage('supervision_tls_verifier', true) ?? true, FILTER_VALIDATE_BOOLEAN) ? false : true;
+        // ⚠️ SÉCURITÉ (SSRF) : l'adresse du serveur partenaire est saisie par un gestionnaire.
+        // Jamais vers les métadonnées d'hébergeur, le lien local, la multidiffusion ou des
+        // plages réservées ; l'adresse vérifiée est épinglée (pas de rebinding DNS).
+        // (Boucle locale et réseau privé restent admis : le pont relie des serveurs Larka,
+        // le plus souvent sur le même réseau — voir le rapport de sécurité.)
+        require_once __DIR__ . '/Sortie.php';
+        [$cible, $refus] = LarkaSortie::url($url, true);
+        if ($refus !== null) throw new RuntimeException('Adresse du serveur partenaire refusée : ' . $refus . '.');
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [
@@ -419,6 +430,7 @@ final class SupervisionLien
                 CURLOPT_SSL_VERIFYPEER => $verifier, CURLOPT_SSL_VERIFYHOST => $verifier ? 2 : 0,
                 CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             ]);
+            LarkaSortie::epingler($ch, $cible);
             $r = curl_exec($ch);
             $err = curl_error($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -836,7 +848,8 @@ final class SupervisionLien
             try {
                 $db = $o['base'] === null ? new Database() : new Database($o['base']);
                 if (!self::distante($db) || !self::moduleOuvert($db)) continue;
-                $r = self::synchroniser($db);
+                self::$organisation = (string)$o['cle'];
+                try { $r = self::synchroniser($db); } finally { self::$organisation = null; }
                 if ($log && ($r['sortants'] || $r['referentiel'])) $log("« {$o['nom']} » : {$r['sortants']} écriture(s) reçue(s) du serveur de supervision" . ($r['referentiel'] ? ', référentiel envoyé' : ''));
             } catch (\Throwable $e) {
                 if ($log) $log("« {$o['nom']} » : serveur de supervision — " . $e->getMessage());

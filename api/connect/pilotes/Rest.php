@@ -115,107 +115,150 @@ final class ConnectPiloteRest extends ConnectPiloteBase
         return $h;
     }
 
+    /** Organisation de la connexion : celle de sa base (collecte) ou de la session (écran). */
+    private function organisation(): string
+    {
+        $o = (string)($this->c['_tenant'] ?? '');
+        return $o !== '' ? $o : Connect::organisationCourante();
+    }
+
+    /** Redirections suivies au plus (GET seulement), chacune revérifiée. */
+    private const MAX_REDIRECTIONS = 3;
+
     /**
      * Requête HTTP. @return array{code: int, corps: string, erreur: ?string, ms: float}
      * Une erreur passagère (5xx, délai, connexion) est retentée une fois si $reessayer.
+     *
+     * ⚠️ SÉCURITÉ (SSRF). L'adresse est saisie par un gestionnaire et appelée par le
+     * SERVEUR. Chaque saut est vérifié par ConnectReseau (api/connect/Reseau.php) :
+     *   - après résolution DNS, sur TOUTES les adresses du nom ;
+     *   - l'adresse vérifiée est épinglée (CURLOPT_RESOLVE, ou connexion directe à
+     *     l'IP sans cURL) : pas de seconde résolution, pas de rebinding DNS ;
+     *   - les redirections ne sont jamais suivies par cURL : Larka les suit lui-même
+     *     (GET seulement, 3 au plus), en revérifiant la destination, et n'envoie les
+     *     identifiants qu'au même hôte, même schéma, même port.
+     * Réseau du bâtiment (plages privées) : joignable, comme en 3.0.2.
      */
     public function http(string $methode, string $url, ?string $corps = null, bool $avecAuth = true, bool $reessayer = true): array
     {
-        if (!preg_match('~^https?://[^\s/?#]+~i', $url)) {
-            return ['code' => 0, 'corps' => '', 'erreur' => 'adresse de l\'API invalide (http://… ou https://…)', 'ms' => 0.0];
-        }
-        // ⚠️ FIX SÉCURITÉ (SSRF) : l'adresse saisie par un gestionnaire était
-        // appelée telle quelle par le SERVEUR. « http://127.0.0.1/… » joignait
-        // les services du serveur lui-même (Larka compris, qui fait confiance à
-        // la boucle locale pour sa configuration initiale) ; « 169.254.169.254 »
-        // les métadonnées d'un hébergeur cloud (identifiants de la machine), que
-        // « Tester » / « Découvrir » affichaient ensuite. En multi-tenant, c'est
-        // le gestionnaire d'un CLIENT qui sondait le réseau de l'hébergeur.
-        // Le réseau du bâtiment (plages privées) reste joignable : c'est l'usage.
-        [$cible, $refus] = self::cibleAutorisee($url);
+        $org = $this->organisation();
+        [$cible, $refus] = ConnectReseau::verifierUrl($url, $org);
         if ($refus !== null) return ['code' => 0, 'corps' => '', 'erreur' => $refus, 'ms' => 0.0];
-        $this->epingle = $cible;
-        $essais = ($reessayer && !$this->sansReessai) ? 2 : 1;
-        $r = null;
-        for ($i = 0; $i < $essais; $i++) {
-            $r = $this->httpUneFois($methode, $url, $corps, $avecAuth);
-            if ($r['erreur'] === null && $r['code'] < 500) return $r;
-            if ($i + 1 < $essais) usleep(300000);
+        $origine = $cible;
+        $t0 = microtime(true);
+        for ($saut = 0; ; $saut++) {
+            $essais = ($reessayer && !$this->sansReessai) ? 2 : 1;
+            $r = null;
+            for ($i = 0; $i < $essais; $i++) {
+                $r = $this->httpUneFois($methode, $url, $corps, $avecAuth, $cible);
+                if ($r['erreur'] === null && $r['code'] < 500) break;
+                if ($i + 1 < $essais) usleep(300000);
+            }
+            $loc = $r['redirection'] ?? null;
+            unset($r['redirection']);
+            if (!in_array($r['code'], [301, 302, 303, 307, 308], true) || $loc === null || $loc === '') return $r;
+            // Une écriture n'est jamais rejouée ailleurs : la redirection est rendue telle quelle.
+            if ($methode !== 'GET') return $r;
+            if ($saut + 1 > self::MAX_REDIRECTIONS) {
+                return ['code' => 0, 'corps' => '', 'erreur' => 'trop de redirections', 'ms' => self::ms($t0)];
+            }
+            $suivante = self::urlAbsolue($url, $loc);
+            [$c2, $refus] = ConnectReseau::verifierUrl($suivante, $org);
+            if ($refus !== null) {
+                return ['code' => 0, 'corps' => '', 'erreur' => 'redirection refusée : ' . $refus, 'ms' => self::ms($t0)];
+            }
+            // Jamais d'https vers http ; identifiants réservés à l'origine exacte.
+            if ($cible['schema'] === 'https' && $c2['schema'] !== 'https') {
+                return ['code' => 0, 'corps' => '', 'erreur' => 'redirection refusée : passage de HTTPS à HTTP', 'ms' => self::ms($t0)];
+            }
+            if ($c2['hote'] !== $origine['hote'] || $c2['port'] !== $origine['port'] || $c2['schema'] !== $origine['schema']) $avecAuth = false;
+            $url = $suivante;
+            $cible = $c2;
         }
-        return $r;
     }
 
-    /** Résolution validée de l'hôte (« hôte:port:ip » pour CURLOPT_RESOLVE), contre le rebinding DNS. */
-    private ?string $epingle = null;
+    /** URL absolue d'un en-tête Location (absolu, relatif à la racine ou au chemin). */
+    private static function urlAbsolue(string $base, string $loc): string
+    {
+        $loc = trim($loc);
+        if (preg_match('#^https?://#i', $loc)) return $loc;
+        $p = parse_url($base);
+        $racine = strtolower((string)$p['scheme']) . '://' . (str_contains((string)$p['host'], ':') ? '[' . $p['host'] . ']' : $p['host'])
+                . (isset($p['port']) ? ':' . $p['port'] : '');
+        if (str_starts_with($loc, '//')) return strtolower((string)$p['scheme']) . ':' . $loc;
+        if (str_starts_with($loc, '/')) return $racine . $loc;
+        $dir = preg_replace('#/[^/]*$#', '/', (string)($p['path'] ?? '/'));
+        return $racine . ($dir === '' ? '/' : $dir) . $loc;
+    }
 
     /**
-     * L'hôte de $url est-il joignable par un connecteur ? [« hôte:port:ip » | null, raison du refus | null].
-     * Refusés : boucle locale, adresses non spécifiées, lien-local (métadonnées cloud). Le Super
-     * Administrateur peut rouvrir la boucle locale (connect.autoriser_boucle_locale, simulateurs).
+     * Compatibilité (écrans, épreuves) : l'hôte de $url est-il joignable ?
+     * [« hôte:port:ip » | null, raison du refus | null].
      */
-    public static function cibleAutorisee(string $url): array
+    public static function cibleAutorisee(string $url, ?string $org = null): array
     {
-        $p = parse_url($url);
-        $hote = strtolower(trim((string)($p['host'] ?? ''), '[]'));
-        if ($hote === '') return [null, 'adresse de l\'API invalide'];
-        $port = (int)($p['port'] ?? (strtolower((string)($p['scheme'] ?? 'http')) === 'https' ? 443 : 80));
-        $ips = filter_var($hote, FILTER_VALIDATE_IP) ? [$hote] : (@gethostbynamel($hote) ?: []);
-        if (!$ips && !filter_var($hote, FILTER_VALIDATE_IP)) {
-            $aaaa = @dns_get_record($hote, DNS_AAAA) ?: [];
-            foreach ($aaaa as $r) if (!empty($r['ipv6'])) $ips[] = $r['ipv6'];
-        }
-        if (!$ips) return [null, "nom d'hôte « $hote » introuvable"];
-        $boucle = filter_var(Connect::reglage('autoriser_boucle_locale', false), FILTER_VALIDATE_BOOLEAN);
-        foreach ($ips as $ip) {
-            $ipn = strtolower($ip);
-            if (str_starts_with($ipn, '::ffff:')) $ipn = substr($ipn, 7);
-            $local = str_starts_with($ipn, '127.') || $ipn === '::1' || $ipn === 'localhost';
-            $interdit = str_starts_with($ipn, '0.') || $ipn === '::' || str_starts_with($ipn, '169.254.')
-                     || preg_match('/^fe[89ab][0-9a-f]:/', $ipn) || preg_match('/^(22[4-9]|2[3-5]\d)\./', $ipn);
-            if ($interdit) return [null, "adresse $ip refusée (lien-local, multidiffusion ou non spécifiée)"];
-            if ($local && !$boucle) return [null, "adresse $ip refusée : la boucle locale du serveur n'est pas un équipement du bâtiment "
-                . '(le Super Administrateur peut l\'autoriser : connect.autoriser_boucle_locale)'];
-        }
-        $ip = $ips[0];
-        return [$hote . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip), null];
+        [$c, $refus] = ConnectReseau::verifierUrl($url, $org ?? Connect::organisationCourante());
+        if ($refus !== null) return [null, $refus];
+        return [$c['hote'] . ':' . $c['port'] . ':' . (str_contains($c['ip'], ':') ? '[' . $c['ip'] . ']' : $c['ip']), null];
     }
 
-    private function httpUneFois(string $methode, string $url, ?string $corps, bool $avecAuth): array
+    /** @param array{hote: string, port: int, ip: string, schema: string} $cible adresse vérifiée */
+    private function httpUneFois(string $methode, string $url, ?string $corps, bool $avecAuth, array $cible): array
     {
         $t0 = microtime(true);
         $h = $avecAuth ? $this->entetes() : ['Accept: application/json', 'User-Agent: Larka-Connect/1'];
         if ($corps !== null) $h[] = 'Content-Type: application/json';
         $verif = filter_var($this->param('verifier_certificat', true), FILTER_VALIDATE_BOOLEAN);
+        $ipUrl = str_contains($cible['ip'], ':') ? '[' . $cible['ip'] . ']' : $cible['ip'];
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [
                 CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
                 CURLOPT_CONNECTTIMEOUT => (int)ceil($this->delaiConnexion), CURLOPT_TIMEOUT => (int)ceil($this->delaiReponse),
-                CURLOPT_FOLLOWLOCATION => false, CURLOPT_SSL_VERIFYPEER => $verif, CURLOPT_SSL_VERIFYHOST => $verif ? 2 : 0,
+                CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXREDIRS => 0,
+                CURLOPT_SSL_VERIFYPEER => $verif, CURLOPT_SSL_VERIFYHOST => $verif ? 2 : 0,
                 // Équipements du réseau interne : jamais par un mandataire (proxy) Internet.
                 CURLOPT_PROXY => '', CURLOPT_NOPROXY => '*',
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             ]);
-            // Adresse vérifiée par cibleAutorisee() : on s'y tient (pas de seconde résolution DNS).
-            if ($this->epingle !== null && !filter_var(explode(':', $this->epingle, 2)[0], FILTER_VALIDATE_IP)) {
-                curl_setopt($ch, CURLOPT_RESOLVE, [$this->epingle]);
+            // Adresse vérifiée par ConnectReseau : cURL s'y tient (pas de seconde résolution DNS).
+            // (Une adresse IP littérale n'est pas résolue : rien à épingler.)
+            if (!filter_var($cible['hote'], FILTER_VALIDATE_IP)) {
+                curl_setopt($ch, CURLOPT_RESOLVE, [$cible['hote'] . ':' . $cible['port'] . ':' . $ipUrl]);
             }
+            if (defined('CURLOPT_DNS_CACHE_TIMEOUT')) curl_setopt($ch, CURLOPT_DNS_CACHE_TIMEOUT, 0);
             if ($corps !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $corps);
             $rep = curl_exec($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $ipReelle = (string)curl_getinfo($ch, CURLINFO_PRIMARY_IP);
+            $redir = (string)(curl_getinfo($ch, CURLINFO_REDIRECT_URL) ?: '');
             $err = $rep === false ? (curl_errno($ch) === CURLE_OPERATION_TIMEDOUT ? 'délai de réponse dépassé' : curl_error($ch)) : null;
-            return ['code' => $code, 'corps' => $rep === false ? '' : (string)$rep, 'erreur' => $err, 'ms' => self::ms($t0)];
+            // Défense en profondeur : l'adresse effectivement jointe doit être celle vérifiée.
+            if ($rep !== false && $ipReelle !== '' && @inet_pton($ipReelle) !== @inet_pton($cible['ip'])) {
+                return ['code' => 0, 'corps' => '', 'erreur' => "adresse jointe ($ipReelle) différente de l'adresse vérifiée", 'ms' => self::ms($t0)];
+            }
+            return ['code' => $code, 'corps' => $rep === false ? '' : (string)$rep, 'erreur' => $err, 'ms' => self::ms($t0), 'redirection' => $redir];
         }
+        // Sans cURL : connexion directe à l'IP vérifiée, nom d'hôte dans « Host » et dans le SNI.
+        $p = parse_url($url);
+        $urlIp = $cible['schema'] . '://' . $ipUrl . ':' . $cible['port'] . ($p['path'] ?? '/') . (isset($p['query']) ? '?' . $p['query'] : '');
+        $hostHdr = (str_contains($cible['hote'], ':') ? '[' . $cible['hote'] . ']' : $cible['hote'])
+                 . ((($cible['schema'] === 'https' && $cible['port'] === 443) || ($cible['schema'] === 'http' && $cible['port'] === 80)) ? '' : ':' . $cible['port']);
+        $h[] = 'Host: ' . $hostHdr;
         $ctx = stream_context_create([
             'http' => ['method' => $methode, 'header' => implode("\r\n", $h), 'content' => $corps ?? '',
-                       'timeout' => $this->delaiReponse, 'ignore_errors' => true, 'follow_location' => 0],
-            'ssl' => ['verify_peer' => $verif, 'verify_peer_name' => $verif],
+                       'timeout' => $this->delaiReponse, 'ignore_errors' => true, 'follow_location' => 0, 'max_redirects' => 0, 'proxy' => ''],
+            'ssl' => ['verify_peer' => $verif, 'verify_peer_name' => $verif, 'peer_name' => $cible['hote'], 'SNI_enabled' => true],
         ]);
-        $rep = @file_get_contents($url, false, $ctx);
-        $code = 0;
-        foreach ($http_response_header ?? [] as $l) if (preg_match('#^HTTP/\S+\s+(\d{3})#', $l, $m)) $code = (int)$m[1];
+        $rep = @file_get_contents($urlIp, false, $ctx);
+        $code = 0; $redir = '';
+        foreach ($http_response_header ?? [] as $l) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $l, $m)) { $code = (int)$m[1]; $redir = ''; }
+            elseif (preg_match('#^Location:\s*(\S+)#i', $l, $m)) $redir = self::urlAbsolue($url, $m[1]);
+        }
         return ['code' => $code, 'corps' => $rep === false ? '' : $rep,
-                'erreur' => $rep === false ? 'connexion impossible ou délai dépassé' : null, 'ms' => self::ms($t0)];
+                'erreur' => $rep === false ? 'connexion impossible ou délai dépassé' : null, 'ms' => self::ms($t0), 'redirection' => $redir];
     }
 
     private static function messageHttp(array $r): string

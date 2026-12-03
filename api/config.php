@@ -137,7 +137,11 @@ function cfg(string ...$keys): mixed {
 // ── Serveur ────────────────────────────────────────────────────────────────
 define('APP_HOST', cfg('serveur', 'host') ?? '127.0.0.1');
 define('APP_PORT', (int)(cfg('serveur', 'port') ?? 8000));
-define('APP_ENV',  cfg('serveur', 'env')  ?? 'dev');
+// Environnement : « prod » sauf « dev » EXPLICITE (serveur.env ou variable GMAO_ENV).
+// Une configuration sans la clé était traitée en « dev » : c'est la production qui
+// doit être le cas par défaut, pas l'inverse (api/Production.php).
+require_once __DIR__ . '/Production.php';
+define('APP_ENV',  LarkaProduction::environnement(cfg('serveur', 'env')));
 
 // ── Fuseau horaire ─────────────────────────────────────────────────────────
 // SOUS LINUX, LES HEURES ÉTAIENT EN UTC. Le php.ini des distributions ne
@@ -529,20 +533,34 @@ if ($_tenantDb !== null) {
 }
 
 // ── Sécurité ───────────────────────────────────────────────────────────────
-define('SECRET_KEY',     cfg('securite', 'secret_key')    ?? 'GMAO_SECRET_KEY_CHANGE_ME');
+// Clé secrète : jamais une valeur connue de tous. Absente, laissée au défaut ou
+// trop courte, elle est remplacée par une clé aléatoire propre au serveur
+// (data/security/secret_key, générée une fois) — api/Production.php.
+define('SECRET_KEY_FAIBLE', LarkaProduction::cleFaible((string)(cfg('securite', 'secret_key') ?? '')));
+define('SECRET_KEY',     LarkaProduction::cleSecrete(cfg('securite', 'secret_key')));
 // FIX SÉCURITÉ (F1) : par défaut, les messages d'erreur renvoyés au client
 // sont génériques (pas de détail SQL / chemins / structure interne). Passer
 // securite.debug_errors=true dans config.json UNIQUEMENT en développement pour
 // réafficher le détail des exceptions.
-define('DEBUG_ERRORS',   (bool)(cfg('securite', 'debug_errors') ?? false));
+// FIX SÉCURITÉ (3.1.0) : le mode debug est INTERDIT en production — la demande
+// est ignorée (et signalée au journal) tant que serveur.env n'est pas « dev ».
+define('DEBUG_ERRORS',   LarkaProduction::debugAutorise((bool)(cfg('securite', 'debug_errors') ?? false), APP_ENV));
 // SESSION_LIFETIME est déjà défini plus haut (avant session_start) — ne pas redéfinir.
 // FIX SÉCURITÉ : défaut « * » retiré. Sans origine listée, seules les
 // requêtes de même origine (l'application elle-même) fonctionnent.
 define('ALLOWED_ORIGIN', cfg('securite', 'allowed_origin') ?? '');
 
 // ── CORS ───────────────────────────────────────────────────────────────────
+// FIX SÉCURITÉ (3.1.0) : origines explicites seulement. « * » (et tout joker) est
+// écarté — même sans cookies, il ouvrait la lecture des réponses à n'importe quel site.
 $_corsOrigins = cfg('cors', 'origins') ?? (ALLOWED_ORIGIN !== '' ? [ALLOWED_ORIGIN] : []);
-define('CORS_ORIGINS',      is_array($_corsOrigins) ? $_corsOrigins : [$_corsOrigins]);
+[$_corsOk, $_corsKo] = LarkaProduction::originesCors(is_array($_corsOrigins) ? $_corsOrigins : [$_corsOrigins]);
+define('CORS_ORIGINS',      $_corsOk);
+define('CORS_ORIGINES_ECARTEES', $_corsKo);
+// App mobile (synchronisation par jeton, sans cookie) : WebViews connues + cors.origines_mobile.
+[$_corsMob] = LarkaProduction::originesCors(array_merge(LarkaProduction::ORIGINES_MOBILE, (array)(cfg('cors', 'origines_mobile') ?? [])));
+define('CORS_ORIGINES_MOBILE', $_corsMob);
+unset($_corsOk, $_corsKo, $_corsMob);
 $_corsMethods = cfg('cors', 'methods') ?? ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'];
 define('CORS_METHODS',      is_array($_corsMethods) ? implode(', ', $_corsMethods) : $_corsMethods);
 $_corsHeaders = cfg('cors', 'headers') ?? ['Content-Type', 'Authorization'];
@@ -559,9 +577,8 @@ define('CORS_CREDENTIALS',  (bool)(cfg('cors', 'allow_credentials') ?? false));
 // est retiré à son tour : ses deux seuls usages, pdf.js et SheetJS, sont
 // désormais servis par Larka (js/vendor/), et pdf.js mis à jour (CVE-2024-4367).
 // Ajout de base-uri 'self' (anti-injection de <base>) et form-action 'self'.
-// NB : 'unsafe-inline' est conservé sur script-src car l'app repose sur de
-// nombreux gestionnaires inline ; son retrait nécessite une migration vers des
-// nonces (voir rapport).
+// 3.1.0 : plus aucun script inline — ni élément, ni gestionnaire d'évènement
+// (script-src-attr 'none') ; voir api/Csp.php et js/boot/00-actions.js.
 // Défaut et garde-fou (CSP personnalisée qui casserait l'interface) : api/Csp.php.
 require_once __DIR__ . '/Csp.php';
 define('SEC_CSP', LarkaCsp::effective(cfg('securite_http', 'csp')));
@@ -599,7 +616,8 @@ function build_oauth_redirect(string $provider): string {
         // trop courte, la signature serait forgeable (n'importe qui connaissant le
         // défaut pourrait détourner le flux vers un serveur arbitraire). On refuse
         // alors d'utiliser le relais et on retombe sur la redirection locale directe.
-        if (SECRET_KEY === '' || SECRET_KEY === 'GMAO_SECRET_KEY_CHANGE_ME' || strlen(SECRET_KEY) < 16) {
+        // (Une clé générée par le serveur n'est pas connue du relais : relais désactivé aussi.)
+        if (SECRET_KEY_FAIBLE || SECRET_KEY === '' || strlen(SECRET_KEY) < 16) {
             error_log('Larka SECURITY (F4): relais OAuth désactivé — définissez une securite.secret_key robuste (>= 16 caractères) dans config.json.');
             return APP_URL . '/oauth/' . $provider;
         }

@@ -192,15 +192,15 @@
     if (!boite || !_etat) return;
     const st = _etat;
     let h = '<div class="ip-tete"><span id="ipTitre">' + _esc(st.titre) + '</span>'
-      + '<button type="button" class="ip-fermer" onclick="IconePicker.fermer()" aria-label="Fermer">' + lk('x') + '</button></div>';
+      + ('<button type="button" class="ip-fermer" data-lk-click="' + _lkN + 'IconePicker.fermer()" aria-label="Fermer">') + lk('x') + '</button></div>';
     if (st.emoji) {
       h += '<div class="ip-onglets" role="tablist">'
-        + '<button type="button" role="tab" class="' + (st.onglet === 'icones' ? 'actif' : '') + '" onclick="IconePicker._onglet(\'icones\')">' + lk('shapes') + ' Icônes</button>'
-        + '<button type="button" role="tab" class="' + (st.onglet === 'emoji' ? 'actif' : '') + '" onclick="IconePicker._onglet(\'emoji\')">' + lk('face-slightly-smiling') + ' Emoji</button></div>';
+        + '<button type="button" role="tab" class="' + (st.onglet === 'icones' ? 'actif' : '') + ('" data-lk-click="' + _lkN + 'IconePicker._onglet(\'icones\')">') + lk('shapes') + ' Icônes</button>'
+        + '<button type="button" role="tab" class="' + (st.onglet === 'emoji' ? 'actif' : '') + ('" data-lk-click="' + _lkN + 'IconePicker._onglet(\'emoji\')">') + lk('face-slightly-smiling') + ' Emoji</button></div>';
     }
     if (st.onglet === 'icones') {
       h += '<input type="search" id="ipRecherche" class="form-control ip-recherche" placeholder="Rechercher : extincteur, escalier, eau…" value="' + _esc(st.recherche) + '"'
-        + ' oninput="IconePicker._chercher(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();IconePicker._premier()}" autocomplete="off">';
+        + (' data-lk-input="' + _lkN + 'IconePicker._chercher(this.value)" data-lk-keydown="' + _lkN + 'if(event.key===\'Enter\'){event.preventDefault();IconePicker._premier()}" autocomplete="off">');
       const res = _resultats();
       h += '<div class="ip-grille-zone">';
       if (!res.length && st.recherche.trim() && _biblio && !_resultatsBiblio(_sansAccent(st.recherche).trim(), new Set()).length) {
@@ -209,7 +209,7 @@
       for (const c of res) {
         h += '<div class="ip-categorie">' + _esc(c.categorie) + '</div><div class="ip-grille">';
         for (const [n, l] of c.icones) {
-          h += '<button type="button" class="ip-case' + (n === st.valeur ? ' choisie' : '') + '" title="' + _esc(l) + '" onclick="IconePicker._choisir(' + _esc(JSON.stringify(n)) + ')">'
+          h += '<button type="button" class="ip-case' + (n === st.valeur ? ' choisie' : '') + '" title="' + _esc(l) + ('" data-lk-click="' + _lkN + 'IconePicker._choisir(') + _esc(JSON.stringify(n)) + ')">'
             + lk(n) + '<span>' + _esc(l) + '</span></button>';
         }
         h += '</div>';
@@ -219,11 +219,11 @@
     } else {
       const v = estEmoji(st.valeur) ? st.valeur : '';
       h += '<div class="ip-emoji-saisie"><input id="ipEmoji" class="form-control" maxlength="16" value="' + _esc(v) + '" placeholder="Collez ou tapez un emoji"'
-        + ' oninput="IconePicker._verifierEmoji(this)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();IconePicker._validerEmoji()}">'
-        + '<button type="button" class="btn btn-primary btn-sm" onclick="IconePicker._validerEmoji()">Utiliser</button></div>'
+        + (' data-lk-input="' + _lkN + 'IconePicker._verifierEmoji(this)" data-lk-keydown="' + _lkN + 'if(event.key===\'Enter\'){event.preventDefault();IconePicker._validerEmoji()}">')
+        + ('<button type="button" class="btn btn-primary btn-sm" data-lk-click="' + _lkN + 'IconePicker._validerEmoji()">Utiliser</button></div>')
         + '<div id="ipEmojiInfo" class="ip-aide">Un seul emoji (Windows : touche ⊞ + point ; Mac : ⌃ ⌘ Espace). Il s\'affiche avec les couleurs de l\'appareil qui le montre.</div>'
         + '<div class="ip-categorie">Les plus utilisés</div><div class="ip-grille ip-grille-emoji">'
-        + [...new Set(EMOJIS_COURANTS)].map(e => '<button type="button" class="ip-case ip-case-emoji' + (e === v ? ' choisie' : '') + '" onclick="IconePicker._choisir(' + _esc(JSON.stringify(e)) + ')">' + _esc(e) + '</button>').join('')
+        + [...new Set(EMOJIS_COURANTS)].map(e => '<button type="button" class="ip-case ip-case-emoji' + (e === v ? ' choisie' : '') + ('" data-lk-click="' + _lkN + 'IconePicker._choisir(') + _esc(JSON.stringify(e)) + ')">' + _esc(e) + '</button>').join('')
         + '</div>';
     }
     boite.innerHTML = h;
@@ -241,13 +241,13 @@
     let h = '<div class="ip-categorie">Toute la bibliothèque Lucide — ' + (q ? res.length + ' résultat' + (res.length > 1 ? 's' : '') : total.toLocaleString('fr-FR') + ' icônes') + '</div>';
     if (q && !res.length) return h + '<div class="ip-aide" style="padding:0">Rien de plus. Les noms de Lucide sont en anglais : essayez « fire », « door », « water »…</div>';
     if (!q && !st.voirTout) {
-      return h + '<div class="ip-aide" style="padding:0">Cherchez en anglais (« fire », « stairs », « water ») — ou <a href="#" onclick="event.preventDefault();IconePicker._voirPlus()">parcourir toutes les icônes</a>.</div>';
+      return h + ('<div class="ip-aide" style="padding:0">Cherchez en anglais (« fire », « stairs », « water ») — ou <a href="#" data-lk-click="' + _lkN + 'event.preventDefault();IconePicker._voirPlus()">parcourir toutes les icônes</a>.</div>');
     }
     const n = q ? Math.max(PAR_PAGE, st.voirTout) : st.voirTout;
     h += '<div class="ip-grille ip-grille-biblio">' + res.slice(0, n).map(([nom, corps]) =>
-      '<button type="button" class="ip-case' + (nom === st.valeur ? ' choisie' : '') + '" title="' + _esc(nom) + '" onclick="IconePicker._choisir(' + _esc(JSON.stringify(nom)) + ')">'
+      '<button type="button" class="ip-case' + (nom === st.valeur ? ' choisie' : '') + '" title="' + _esc(nom) + ('" data-lk-click="' + _lkN + 'IconePicker._choisir(') + _esc(JSON.stringify(nom)) + ')">'
       + _svg(corps) + '<span>' + _esc(nom) + '</span></button>').join('') + '</div>';
-    if (res.length > n) h += '<div style="text-align:center;margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" onclick="IconePicker._voirPlus()">Afficher ' + Math.min(PAR_PAGE, res.length - n) + ' de plus (' + (res.length - n) + ' restantes)</button></div>';
+    if (res.length > n) h += ('<div style="text-align:center;margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + 'IconePicker._voirPlus()">Afficher ') + Math.min(PAR_PAGE, res.length - n) + ' de plus (' + (res.length - n) + ' restantes)</button></div>';
     return h;
   }
   function _voirPlus() {

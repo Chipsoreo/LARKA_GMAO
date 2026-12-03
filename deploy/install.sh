@@ -637,9 +637,9 @@ nginx_corps() {
     # exécution complète, sans restriction des connexions sortantes.
     # « @CSP@ » est posé sur les seuls blocs qui servent la page (pas sur le
     # service worker ni les fichiers statiques). Même valeur que le défaut de
-    # api/config.php ; 'unsafe-inline' reste nécessaire tant que l'interface
-    # utilise des gestionnaires onclick (migration vers des nonces à prévoir).
-    local csp="add_header Content-Security-Policy \"default-src 'self'; base-uri 'self'; form-action 'self'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'\" always;"
+    # api/Csp.php : aucun script inline, ni élément (script-src-elem 'self') ni
+    # gestionnaire d'évènement (script-src-attr 'none' : js/boot/00-actions.js).
+    local csp="add_header Content-Security-Policy \"default-src 'self'; base-uri 'self'; form-action 'self'; img-src 'self' data: blob:; script-src 'self' blob:; script-src-elem 'self' blob:; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'\" always;"
     sed -e "s|@INSTALL_DIR@|${INSTALL_DIR}|g" \
         -e "s|@PHP_VERSION@|${PHP_VERSION}|g" \
         -e "s|@BODY_MAX@|${BODY_MAX:-32M}|g" \

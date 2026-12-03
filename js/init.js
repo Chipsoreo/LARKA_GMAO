@@ -575,8 +575,8 @@ function _setupDemandeurNotifBell() {
         <div style="font-size:28px;margin-bottom:8px">${lk('bell')}</div>
         <div style="font-size:13px;color:var(--green,#16a34a);font-weight:600;margin-bottom:4px">Notifications activées</div>
         <div style="font-size:12px;color:var(--gray-text);margin-bottom:12px">Vous recevrez les notifications sur cet appareil.</div>
-        <button onclick="PushManager_GMAO.testNotification()" style="font-size:12px;padding:6px 14px;background:var(--blue);color:white;border:none;border-radius:6px;cursor:pointer;margin-right:6px">${lk('upload')} Tester</button>
-        <button onclick="PushManager_GMAO.disable().then(()=>{_setupDemandeurNotifBell();toast('Notifications désactivées','success')})" style="font-size:12px;padding:6px 14px;background:var(--gray-bg);color:var(--text);border:1px solid var(--gray-border);border-radius:6px;cursor:pointer">Désactiver</button>
+        <button data-lk-click="${_lkN}PushManager_GMAO.testNotification()" style="font-size:12px;padding:6px 14px;background:var(--blue);color:white;border:none;border-radius:6px;cursor:pointer;margin-right:6px">${lk('upload')} Tester</button>
+        <button data-lk-click="${_lkN}_demandeurNotifDesactiver()" style="font-size:12px;padding:6px 14px;background:var(--gray-bg);color:var(--text);border:1px solid var(--gray-border);border-radius:6px;cursor:pointer">Désactiver</button>
       </div>`;
   } else {
     pushHtml = `
@@ -584,7 +584,7 @@ function _setupDemandeurNotifBell() {
         <div style="font-size:28px;margin-bottom:8px">${lk('bell-off')}</div>
         <div style="font-size:13px;font-weight:600;margin-bottom:4px">Notifications désactivées</div>
         <div style="font-size:12px;color:var(--gray-text);margin-bottom:12px">Activez-les pour être prévenu(e) quand votre demande est traitée.</div>
-        <button onclick="PushManager_GMAO.promptNow();setTimeout(_setupDemandeurNotifBell,2000)" style="font-size:12px;padding:8px 18px;background:linear-gradient(135deg,#0096c7,#48cae4);color:white;border:none;border-radius:8px;cursor:pointer;font-weight:700">
+        <button data-lk-click="${_lkN}PushManager_GMAO.promptNow();Lk.apres(2000, '_setupDemandeurNotifBell')" style="font-size:12px;padding:8px 18px;background:linear-gradient(135deg,#0096c7,#48cae4);color:white;border:none;border-radius:8px;cursor:pointer;font-weight:700">
           ${lk('bell')} Activer les notifications
         </button>
       </div>`;
@@ -631,4 +631,9 @@ function _injectSuperAdminButton() {
       document.body.appendChild(btn);
     })
     .catch(() => {});
+}
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _demandeurNotifDesactiver() {
+  PushManager_GMAO.disable().then(() => { _setupDemandeurNotifBell(); toast('Notifications désactivées', 'success'); });
 }

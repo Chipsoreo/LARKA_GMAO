@@ -34,7 +34,7 @@ async function renderUtilisateurs() {
   if (canManage) {
     // Appareils mobiles : chacun relie les siens depuis « Mon profil » ; ici, la liste de tous (pour délier).
     document.getElementById('topbarActions').innerHTML =
-      '<button class="btn btn-ghost" id="btnAppareilsMobiles" onclick="ouvrirAppareilsEtablissement()" title="Appareils mobiles reliés à ce serveur : voir, délier">Appareils mobiles</button>';
+      ('<button class="btn btn-ghost" id="btnAppareilsMobiles" data-lk-click="' + _lkN + 'ouvrirAppareilsEtablissement()" title="Appareils mobiles reliés à ce serveur : voir, délier">Appareils mobiles</button>');
   }
 
   try {
@@ -128,7 +128,7 @@ function _usrBlocAccesLecture(u) {
       const on = accordes.includes(page);
       const sensible = (page === 'contrats' || page === 'gestion_materiel');
       h += '<label class="acces-pastille" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:6px 11px;border-radius:16px;border:1px solid ' + (on ? 'var(--teal,#0e7490)' : 'var(--gray-border)') + ';background:var(--card-bg);cursor:pointer">';
-      h += '  <input type="checkbox" class="acces-lecture-cb" value="' + page + '" ' + (on ? 'checked' : '') + ' onchange="_usrMajPastille(this)">';
+      h += '  <input type="checkbox" class="acces-lecture-cb" value="' + page + '" ' + (on ? 'checked' : '') + (' data-lk-change="' + _lkN + '_usrMajPastille(this)">');
       h += '  <span>' + items[page].icon + ' ' + items[page].label + '</span>';
       if (sensible) h += '<span title="Données financières ou contractuelles" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:7px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d">SENSIBLE</span>';
       h += '</label>';
@@ -138,7 +138,7 @@ function _usrBlocAccesLecture(u) {
   });
 
   h += '    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">';
-  h += '      <button type="button" class="btn btn-ghost btn-sm" onclick="_usrAccesTout(false)" style="font-size:11px">Tout décocher</button>';
+  h += ('      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_usrAccesTout(false)" style="font-size:11px">Tout décocher</button>');
   h += '      <span style="font-size:10px;color:var(--gray-text);font-style:italic">Les onglets Demandes, Ma mobilité, Plans et Procédures d\'urgence relèvent de leurs propres réglages.</span>';
   h += '    </div>';
   h += '  </div>';
@@ -242,13 +242,13 @@ function editUser(id) {
 
       <div class="form-group">
         <label class="form-label">Rôle</label>
-        <select class="form-control" id="f_role" onchange="_usrToggleAcces(this.value)">
+        <select class="form-control" id="f_role" data-lk-change="${_lkN}_usrToggleAcces(this.value)">
           ${rolesDispos.map(x => `<option ${u.Role===x?'selected':''}>${x}</option>`).join('')}
         </select>
       </div>
       <div class="form-group">
         <label class="form-label">Type de compte</label>
-        <select class="form-control" id="f_provider" onchange="document.getElementById('pwdGroup').style.display=(this.value==='local'?'block':'none');document.getElementById('emailGroup').style.display=(this.value==='local'?'block':'none')">
+        <select class="form-control" id="f_provider" data-lk-change="${_lkN}_utilFournisseurChange(this.value)">
           <option value="local" ${provider==='local'?'selected':''}>Local</option>
           <option value="microsoft" ${provider==='microsoft'?'selected':''}>Microsoft</option>
           <option value="google" ${provider==='google'?'selected':''}>Google</option>
@@ -338,5 +338,7 @@ async function deleteUser(id) {
   });
 }
 
-
-
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _utilFournisseurChange(v) {
+  ['pwdGroup', 'emailGroup'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = v === 'local' ? 'block' : 'none'; });
+}

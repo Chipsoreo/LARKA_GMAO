@@ -77,7 +77,7 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
       scCount = Array.isArray(a) ? a.length : 0;
     } catch(e) {}
     const tag = scCount >= 2 ? ` ${lk('zap')}x${scCount}` : '';
-    return `<option value="${c.Id}" ${(compteurId===c.Id||(!compteurId&&compteurs[0]?.Id===c.Id))?'selected':''}>${escHtml(c.Nom||'')}${c.Site?' ('+c.Site+')':''}${tag}</option>`;
+    return `<option value="${c.Id}" ${(compteurId===c.Id||(!compteurId&&compteurs[0]?.Id===c.Id))?'selected':''}>${escHtml(c.Nom||'')}${c.Site?' ('+escHtml(c.Site)+')':''}${tag}</option>`;
   }).join('');
 
   // Détecter le contrat lié
@@ -175,18 +175,18 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
       <div class="form-grid">
         <div class="form-group">
           <label class="form-label">Compteur <span class="req">*</span></label>
-          <select class="form-control" id="f_compteurId" onchange="onCompteurChangeReleve()">${optsCompteurs}</select>
+          <select class="form-control" id="f_compteurId" data-lk-change="${_lkN}onCompteurChangeReleve()">${optsCompteurs}</select>
         </div>
         <div class="form-group">
           <label class="form-label">Type de saisie</label>
-          <select class="form-control" id="f_typeSaisie" onchange="toggleReleveFields()">
+          <select class="form-control" id="f_typeSaisie" data-lk-change="${_lkN}toggleReleveFields()">
             <option value="Releve" ${typeSaisie==='Releve'?'selected':''}>Relevé manuel</option>
             <option value="Facture" ${typeSaisie==='Facture'?'selected':''}>Facture</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Date <span class="req">*</span></label>
-          <input class="form-control" type="date" id="f_date" value="${r.Date||new Date().toISOString().split('T')[0]}" onchange="recalcIndexPrecedent()">
+          <input class="form-control" type="date" id="f_date" value="${escHtml(r.Date||new Date().toISOString().split('T')[0])}" data-lk-change="${_lkN}recalcIndexPrecedent()">
         </div>
       </div>
     </div>
@@ -210,17 +210,17 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
         <div class="form-group">
           <label class="form-label">Index précédent (${cfg.unite})</label>
           <input class="form-control" type="number" step="0.01" id="f_indexDebut"
-            value="${r.IndexDebut ?? dernierIndex ?? ''}" oninput="calcFromIndex()" placeholder="Auto depuis dernier relevé">
+            value="${r.IndexDebut ?? dernierIndex ?? ''}" data-lk-input="${_lkN}calcFromIndex()" placeholder="Auto depuis dernier relevé">
         </div>
         <div class="form-group">
           <label class="form-label">Index actuel (${cfg.unite})</label>
           <input class="form-control" type="number" step="0.01" id="f_indexFin"
-            value="${r.IndexFin??''}" oninput="calcFromIndex()" placeholder="Relevé actuel">
+            value="${r.IndexFin??''}" data-lk-input="${_lkN}calcFromIndex()" placeholder="Relevé actuel">
         </div>
         <div class="form-group">
           <label class="form-label">Consommation (${cfg.unite})</label>
           <input class="form-control" type="number" step="0.01" id="f_consommation"
-            value="${r.Consommation??''}" oninput="calcFromConso()" placeholder="Index fin − Index début">
+            value="${r.Consommation??''}" data-lk-input="${_lkN}calcFromConso()" placeholder="Index fin − Index début">
         </div>
       </div>
       <div id="blocSousCompteursReleve" style="display:none;margin-top:10px"></div>
@@ -228,12 +228,12 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
         <div class="form-group">
           <label class="form-label">Montant HT (€)</label>
           <input class="form-control" type="number" step="0.01" id="f_montantHT"
-            value="${r.MontantHT??''}" oninput="calcTTCFromHT()" placeholder="Auto si contrat lié">
+            value="${r.MontantHT??''}" data-lk-input="${_lkN}calcTTCFromHT()" placeholder="Auto si contrat lié">
         </div>
         <div class="form-group">
           <label class="form-label">TVA (%)</label>
           <input class="form-control" type="number" step="0.1" id="f_tvaReleve"
-            value="${escHtml(r.TVAReleve||r.TVA||20)}" oninput="calcTTCFromHT()" title="TVA — modifiable si besoin">
+            value="${escHtml(r.TVAReleve||r.TVA||20)}" data-lk-input="${_lkN}calcTTCFromHT()" title="TVA — modifiable si besoin">
         </div>
         <div class="form-group">
           <label class="form-label">Montant TTC (€)</label>
@@ -267,11 +267,11 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
         <span>Détails facture</span>
         <div style="display:flex;gap:6px">
         ${hasPlages ? `
-        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleAdvanced" onclick="toggleAdvancedReleve()"
+        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleAdvanced" data-lk-click="${_lkN}toggleAdvancedReleve()"
           style="font-size:12px;border:1px solid #7c3aed;color:#7c3aed">
           ${lk('zap')} ${isAdvancedMode ? 'Version simple' : 'Détail par plage'}
         </button>` : ''}
-        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleLignes" onclick="toggleLignesFacture()"
+        <button type="button" class="btn btn-ghost btn-sm" id="btnToggleLignes" data-lk-click="${_lkN}toggleLignesFacture()"
           style="font-size:12px;border:1px solid #0891b2;color:#0891b2">
           ${lk('clipboard-list')} ${(r.ModeFacture === 'facture_lignes' || r.ModeFacture === 'indefini_avance') ? 'Masquer les lignes' : 'Détail des lignes'}
         </button>
@@ -308,18 +308,18 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
             <div class="form-group">
               <label class="form-label">Puissance souscrite (kW)</label>
               <input class="form-control" type="number" step="0.01" id="f_chauff_puissance"
-                value="${puissance}" oninput="calcChauffage()" placeholder="Ex: 260">
+                value="${puissance}" data-lk-input="${_lkN}calcChauffage()" placeholder="Ex: 260">
             </div>
             <div class="form-group">
               <label class="form-label">TVA R1 / R2.1-2-3 (%)</label>
               <input class="form-control" type="number" step="0.1" id="f_chauff_tva"
-                value="${dc.tva || tva}" oninput="calcChauffage()" placeholder="5.5">
+                value="${dc.tva || tva}" data-lk-input="${_lkN}calcChauffage()" placeholder="5.5">
               <div style="font-size:10px;color:var(--gray-text);margin-top:2px">Combustible + prestations</div>
             </div>
             <div class="form-group">
               <label class="form-label">TVA R2.4 / CO2 / S (%)</label>
               <input class="form-control" type="number" step="0.1" id="f_chauff_tva2"
-                value="${dc.tva2 || 20}" oninput="calcChauffage()" placeholder="20">
+                value="${dc.tva2 || 20}" data-lk-input="${_lkN}calcChauffage()" placeholder="20">
               <div style="font-size:10px;color:var(--gray-text);margin-top:2px">Investissement</div>
             </div>
           </div>
@@ -330,12 +330,12 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
               <div class="form-group">
                 <label class="form-label">Prix R1 (€/MWh)</label>
                 <input class="form-control" type="number" step="0.01" id="f_chauff_r1_prix"
-                  value="${dc.r1_prix||''}" oninput="calcChauffage()" placeholder="Ex: 58.14">
+                  value="${dc.r1_prix||''}" data-lk-input="${_lkN}calcChauffage()" placeholder="Ex: 58.14">
               </div>
               <div class="form-group">
                 <label class="form-label">Consommation (MWh)</label>
                 <input class="form-control" type="number" step="0.001" id="f_chauff_r1_conso"
-                  value="${dc.r1_conso||''}" oninput="calcChauffage()" placeholder="Ex: 66.370">
+                  value="${dc.r1_conso||''}" data-lk-input="${_lkN}calcChauffage()" placeholder="Ex: 66.370">
               </div>
               <div class="form-group">
                 <label class="form-label">R1 HT (€) — auto</label>
@@ -362,10 +362,10 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
               <div style="font-size:11px;font-weight:700;color:${col}">${label}</div>
               <input class="form-control chauff-r2-prix" type="number" step="0.01"
                 id="f_chauff_${key}_prix" data-key="${key}"
-                value="${dc[key+'_prix']||''}" oninput="calcChauffage()"
+                value="${dc[key+'_prix']||''}" data-lk-input="${_lkN}calcChauffage()"
                 style="font-size:12px" placeholder="—">
               ${hasRevision
-                ? `<input class="form-control chauff-r2-coeff" type="number" step="0.000001" id="f_chauff_${key}_coeff" data-key="${key}" value="${dc[key+'_coeff']||''}" oninput="calcChauffage()" style="font-size:12px;border-color:#bfdbfe" placeholder="ex: 1.229">`
+                ? `<input class="form-control chauff-r2-coeff" type="number" step="0.000001" id="f_chauff_${key}_coeff" data-key="${key}" value="${dc[key+'_coeff']||''}" data-lk-input="${_lkN}calcChauffage()" style="font-size:12px;border-color:#bfdbfe" placeholder="ex: 1.229">`
                 : '<div style="font-size:11px;color:var(--gray-text);text-align:center">—</div>'}
               <input class="form-control" type="number" step="0.01"
                 id="f_chauff_${key}_px_revise"
@@ -413,12 +413,12 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
                   <div>
                     <div style="font-size:10px;color:var(--gray-text)">Index début</div>
                     <input class="form-control det-plage-input" type="number" step="0.01" id="f_det_${key}_idxStart"
-                      value="${plageValues[key+'_idxStart'] || prefillStart}" oninput="calcDetailPlages()" style="font-size:12px">
+                      value="${plageValues[key+'_idxStart'] || prefillStart}" data-lk-input="${_lkN}calcDetailPlages()" style="font-size:12px">
                   </div>
                   <div>
                     <div style="font-size:10px;color:var(--gray-text)">Index fin</div>
                     <input class="form-control det-plage-input" type="number" step="0.01" id="f_det_${key}_idxEnd"
-                      value="${plageValues[key+'_idxEnd']||''}" oninput="calcDetailPlages()" style="font-size:12px">
+                      value="${plageValues[key+'_idxEnd']||''}" data-lk-input="${_lkN}calcDetailPlages()" style="font-size:12px">
                   </div>
                   <div>
                     <div style="font-size:10px;color:var(--gray-text)">Conso (${cfg.unite})</div>
@@ -428,7 +428,7 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
                   <div>
                     <div style="font-size:10px;color:var(--gray-text)">Montant HT (€)</div>
                     <input class="form-control det-plage-input" type="number" step="0.01" id="f_det_${key}_ht"
-                      value="${plageValues[key+'_ht']||''}" oninput="this.dataset._autoFilled='0';calcDetailPlages()" style="font-size:12px"
+                      value="${plageValues[key+'_ht']||''}" data-lk-input="${_lkN}this.dataset._autoFilled='0';calcDetailPlages()" style="font-size:12px"
                       data-prix-contrat="${pxContrat}">
                   </div>
                 </div>
@@ -452,7 +452,7 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
                     <div style="font-size:10px;color:var(--gray-text)">Montant HT (€)</div>
                     <input class="form-control det-charge-input" type="number" step="0.01" id="f_charge_${key}"
                       value="${saved ?? (isNew && fromContrat > 0 ? fromContrat : '')}"
-                      oninput="calcDetailPlages()" style="font-size:12px" placeholder="€ HT">
+                      data-lk-input="${_lkN}calcDetailPlages()" style="font-size:12px" placeholder="€ HT">
                   </div>
                 </div>
               </div>`;
@@ -484,7 +484,7 @@ async function editReleve(id, compteurId, type, defaultSaisie) {
                     </div>
                     <input class="form-control det-charge-input" type="number" step="0.01" id="f_charge_${key}"
                       value="${saved ?? (isNew && fromContrat > 0 ? fromContrat : '')}"
-                      oninput="calcDetailPlages()" style="font-size:12px" placeholder="€ HT">
+                      data-lk-input="${_lkN}calcDetailPlages()" style="font-size:12px" placeholder="€ HT">
                   </div>
                 </div>`;
               }).join('')}
@@ -1266,11 +1266,11 @@ async function _setupSousCompteursReleve(compteurId, existingDetail, lastDetail)
         </div>
         <div>
           <div style="font-size:10px;color:var(--gray-text);margin-bottom:3px">Index début</div>
-          <input class="form-control sc-debut" type="number" step="0.01" value="${d0}" oninput="_calcSousCompteursTotals()" style="font-size:12px">
+          <input class="form-control sc-debut" type="number" step="0.01" value="${d0}" data-lk-input="${_lkN}_calcSousCompteursTotals()" style="font-size:12px">
         </div>
         <div>
           <div style="font-size:10px;color:var(--gray-text);margin-bottom:3px">Index fin</div>
-          <input class="form-control sc-fin" type="number" step="0.01" value="${d1}" oninput="_calcSousCompteursTotals()" style="font-size:12px">
+          <input class="form-control sc-fin" type="number" step="0.01" value="${d1}" data-lk-input="${_lkN}_calcSousCompteursTotals()" style="font-size:12px">
         </div>
         <div>
           <div style="font-size:10px;color:var(--gray-text);margin-bottom:3px">Conso</div>
@@ -1452,13 +1452,13 @@ function _renderBlocLignesFacture(isVisible, isIndefini, detailIndefini) {
       // Main row — 8 cols: intitulé | qté | [+] | unité | PU | = | montant | ✕
       + '<div style="display:grid;grid-template-columns:1.6fr 0.85fr 34px 70px 1fr 24px 1fr 36px;gap:6px;align-items:center">'
       + '<input class="form-control lf-label" type="text" value="' + label + '" placeholder="Ex : Abonnement, Consommation\u2026" style="font-size:12px">'
-      + '<input class="form-control lf-quantite" type="number" step="any" value="' + qte + '" placeholder="Qt\xe9" oninput="calcLigneMontant(this)" style="font-size:12px;text-align:right">'
-      + '<button type="button" onclick="toggleAdditionQte(this)" title="D\xe9tailler la quantit\xe9" style="background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:0;width:34px;height:34px;font-size:16px;font-weight:700">+</button>'
+      + '<input class="form-control lf-quantite" type="number" step="any" value="' + qte + ('" placeholder="Qt\xe9" data-lk-input="' + _lkN + 'calcLigneMontant(this)" style="font-size:12px;text-align:right">')
+      + ('<button type="button" data-lk-click="' + _lkN + 'toggleAdditionQte(this)" title="D\xe9tailler la quantit\xe9" style="background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:0;width:34px;height:34px;font-size:16px;font-weight:700">+</button>')
       + '<input class="form-control lf-unite" type="text" value="' + unite + '" placeholder="unit\xe9" style="font-size:12px;color:var(--gray-text)">'
-      + '<input class="form-control lf-pu" type="number" step="any" value="' + pu + '" placeholder="Prix unit. HT" oninput="calcLigneMontant(this)" style="font-size:12px;text-align:right">'
+      + '<input class="form-control lf-pu" type="number" step="any" value="' + pu + ('" placeholder="Prix unit. HT" data-lk-input="' + _lkN + 'calcLigneMontant(this)" style="font-size:12px;text-align:right">')
       + '<span style="font-size:14px;color:var(--gray-text);text-align:center">=</span>'
-      + '<input class="form-control lf-montant" type="number" step="any" value="' + valeur + '" placeholder="Montant HT" oninput="calcLignesFacture()" style="font-size:12px;text-align:right">'
-      + '<button type="button" onclick="removeLigneFacture(this)" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:36px;height:36px">\xd7</button>'
+      + '<input class="form-control lf-montant" type="number" step="any" value="' + valeur + ('" placeholder="Montant HT" data-lk-input="' + _lkN + 'calcLignesFacture()" style="font-size:12px;text-align:right">')
+      + ('<button type="button" data-lk-click="' + _lkN + 'removeLigneFacture(this)" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:36px;height:36px">\xd7</button>')
       + '</div>'
       // Hidden additionneur zone
       + '<div class="lf-additionneur" style="display:none;margin-top:6px;padding-top:6px;border-top:1px dashed #bae6fd">'
@@ -1471,7 +1471,7 @@ function _renderBlocLignesFacture(isVisible, isIndefini, detailIndefini) {
       + '<div></div>'
       + '</div>'
       + '<div class="lf-additionneur-rows" style="display:flex;flex-direction:column;gap:4px"></div>'
-      + '<button type="button" onclick="addValeurAdditionneur(this)" style="margin-top:4px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:2px 10px;font-size:12px">+ Valeur</button>'
+      + ('<button type="button" data-lk-click="' + _lkN + 'addValeurAdditionneur(this)" style="margin-top:4px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:2px 10px;font-size:12px">+ Valeur</button>')
       + '</div>'
       + '</div>';
   }).join('');
@@ -1479,7 +1479,7 @@ function _renderBlocLignesFacture(isVisible, isIndefini, detailIndefini) {
   var consoFactureHtml = isIndefini
     ? '<div style="margin-bottom:10px;display:flex;align-items:center;gap:10px">'
       + '<label style="font-size:12px;font-weight:600;color:#0891b2;white-space:nowrap">Conso kWh factur\xe9e :</label>'
-      + '<input class="form-control" type="number" step="0.01" id="f_consoFacture" value="' + (detailIndefini.consoFacture || '') + '" placeholder="kWh sur la facture" oninput="calcCarboneElec()" style="max-width:160px;border-color:#7dd3fc;font-size:12px">'
+      + '<input class="form-control" type="number" step="0.01" id="f_consoFacture" value="' + (detailIndefini.consoFacture || '') + ('" placeholder="kWh sur la facture" data-lk-input="' + _lkN + 'calcCarboneElec()" style="max-width:160px;border-color:#7dd3fc;font-size:12px">')
       + '</div>'
     : '';
 
@@ -1501,7 +1501,7 @@ function _renderBlocLignesFacture(isVisible, isIndefini, detailIndefini) {
     // Rows container
     + '<div id="lignesFactureContainer">' + rowsHtml + '</div>'
     // Add button
-    + '<button type="button" onclick="addLigneFacture()" style="background:#0891b2;color:white;border:none;border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer;margin-top:6px">+ Ajouter une ligne</button>'
+    + ('<button type="button" data-lk-click="' + _lkN + 'addLigneFacture()" style="background:#0891b2;color:white;border:none;border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer;margin-top:6px">+ Ajouter une ligne</button>')
     // Totals
     + '<div style="display:grid;grid-template-columns:1fr 100px;gap:6px;margin-top:10px;padding-top:10px;border-top:2px solid #bae6fd">'
     + ('<div style="font-size:12px;font-weight:700;color:#0369a1;display:flex;align-items:center">' + lk('chart-column') + ' Total \u2014 report\xe9 dans Montant HT</div>')
@@ -1571,13 +1571,13 @@ function addLigneFacture() {
   div.style.cssText = 'margin-bottom:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:8px';
   div.innerHTML = '<div style="display:grid;grid-template-columns:1.6fr 0.85fr 34px 70px 1fr 24px 1fr 36px;gap:6px;align-items:center">'
     + '<input class="form-control lf-label" type="text" value="" placeholder="Ex : Abonnement, Consommation\u2026" style="font-size:12px">'
-    + '<input class="form-control lf-quantite" type="number" step="any" value="" placeholder="Qt\xe9" oninput="calcLigneMontant(this)" style="font-size:12px;text-align:right">'
-    + '<button type="button" onclick="toggleAdditionQte(this)" title="D\xe9tailler la quantit\xe9" style="background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:0;width:34px;height:34px;font-size:16px;font-weight:700">+</button>'
+    + ('<input class="form-control lf-quantite" type="number" step="any" value="" placeholder="Qt\xe9" data-lk-input="' + _lkN + 'calcLigneMontant(this)" style="font-size:12px;text-align:right">')
+    + ('<button type="button" data-lk-click="' + _lkN + 'toggleAdditionQte(this)" title="D\xe9tailler la quantit\xe9" style="background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:0;width:34px;height:34px;font-size:16px;font-weight:700">+</button>')
     + '<input class="form-control lf-unite" type="text" value="" placeholder="unit\xe9" style="font-size:12px;color:var(--gray-text)">'
-    + '<input class="form-control lf-pu" type="number" step="any" value="" placeholder="Prix unit. HT" oninput="calcLigneMontant(this)" style="font-size:12px;text-align:right">'
+    + ('<input class="form-control lf-pu" type="number" step="any" value="" placeholder="Prix unit. HT" data-lk-input="' + _lkN + 'calcLigneMontant(this)" style="font-size:12px;text-align:right">')
     + '<span style="font-size:14px;color:var(--gray-text);text-align:center">=</span>'
-    + '<input class="form-control lf-montant" type="number" step="any" value="" placeholder="Montant HT" oninput="calcLignesFacture()" style="font-size:12px;text-align:right">'
-    + '<button type="button" onclick="removeLigneFacture(this)" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:36px;height:36px">\xd7</button>'
+    + ('<input class="form-control lf-montant" type="number" step="any" value="" placeholder="Montant HT" data-lk-input="' + _lkN + 'calcLignesFacture()" style="font-size:12px;text-align:right">')
+    + ('<button type="button" data-lk-click="' + _lkN + 'removeLigneFacture(this)" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:20px;padding:0;line-height:1;width:36px;height:36px">\xd7</button>')
     + '</div>'
     + '<div class="lf-additionneur" style="display:none;margin-top:6px;padding-top:6px;border-top:1px dashed #bae6fd">'
     + '<div style="display:grid;grid-template-columns:1fr 24px 1fr 24px 80px 28px;gap:5px;padding-bottom:4px;border-bottom:1px dotted #bae6fd;margin-bottom:4px">'
@@ -1589,7 +1589,7 @@ function addLigneFacture() {
     + '<div></div>'
     + '</div>'
     + '<div class="lf-additionneur-rows" style="display:flex;flex-direction:column;gap:4px"></div>'
-    + '<button type="button" onclick="addValeurAdditionneur(this)" style="margin-top:4px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:2px 10px;font-size:12px">+ Valeur</button>'
+    + ('<button type="button" data-lk-click="' + _lkN + 'addValeurAdditionneur(this)" style="margin-top:4px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;cursor:pointer;border-radius:4px;padding:2px 10px;font-size:12px">+ Valeur</button>')
     + '</div>';
   container.appendChild(div);
   div.querySelector('.lf-label')?.focus();
@@ -1709,13 +1709,13 @@ function _addRowAdditionneur(container) {
   div.innerHTML =
     // Quantité partielle
     '<input type="number" step="any" class="add-qte" placeholder="Quantit\xe9\u2026"'
-    + ' oninput="recalcAdditionneur(this)"'
+    + (' data-lk-input="' + _lkN + 'recalcAdditionneur(this)"')
     + ' style="padding:4px 8px;border:1px solid #bae6fd;border-radius:4px;font-size:12px;text-align:right">'
     // ×
     + '<span style="text-align:center;color:var(--gray-text);font-size:12px">\xd7</span>'
     // Prix unitaire optionnel
     + '<input type="number" step="any" class="add-pu" placeholder="Prix unit. (opt.)"'
-    + ' oninput="recalcAdditionneur(this)"'
+    + (' data-lk-input="' + _lkN + 'recalcAdditionneur(this)"')
     + ' style="padding:4px 8px;border:1px solid #bae6fd;border-radius:4px;font-size:12px;text-align:right">'
     // =
     + '<span style="text-align:center;color:var(--gray-text);font-size:12px">=</span>'
@@ -1723,7 +1723,7 @@ function _addRowAdditionneur(container) {
     + '<input type="number" step="any" class="add-montant" placeholder="\u2014"'
     + ' readonly style="padding:4px 8px;border:1px solid #e2e8f0;border-radius:4px;font-size:12px;text-align:right;background:var(--gray-bg);color:#15803d">'
     // Supprimer
-    + '<button type="button" onclick="this.closest(\'.add-row\').remove();recalcAdditionneur(this)"'
+    + ('<button type="button" data-lk-click="' + _lkN + 'Lk.retirerProche(this, \'.add-row\');recalcAdditionneur(this)"')
     + ' style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;padding:0 4px">\xd7</button>';
   container.appendChild(div);
   div.querySelector('.add-qte').focus();
@@ -1792,7 +1792,7 @@ async function verifierRelevesEnergie(type) {
   const badge = g => g === 'erreur'
     ? `<span style="background:#fee2e2;color:#b91c1c;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;white-space:nowrap">Erreur</span>`
     : `<span style="background:#ffedd5;color:#9a3412;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;white-space:nowrap">À vérifier</span>`;
-  const autre = tous ? '' : `<button class="btn btn-ghost btn-sm" onclick="verifierRelevesEnergie('')">Vérifier tous les fluides</button>`;
+  const autre = tous ? '' : `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}verifierRelevesEnergie('')">Vérifier tous les fluides</button>`;
   let html = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px">
       <span>${Number(r.releves || 0).toLocaleString('fr-FR')} saisie(s) relue(s) sur ${r.nb_compteurs || 0} compteur(s) :</span>
       ${r.erreurs ? `<strong style="color:#b91c1c">${r.erreurs} erreur(s)</strong>` : ''}
@@ -1808,7 +1808,7 @@ async function verifierRelevesEnergie(type) {
           ${badge(p.gravite)}
           <span style="white-space:nowrap;color:var(--gray-text)">${escHtml(p.date ? new Date(p.date).toLocaleDateString('fr-FR') : '—')} · ${p.type === 'Facture' ? 'facture' : 'relevé'}</span>
           <span style="flex:1">${escHtml(p.message)}</span>
-          ${edit ? `<button class="btn btn-ghost btn-sm" style="padding:2px 8px" onclick="closeModal();editReleve(${parseInt(p.releve_id)}, ${parseInt(c.id)}, ${jsArg(c.type)})">Ouvrir</button>` : ''}
+          ${edit ? `<button class="btn btn-ghost btn-sm" style="padding:2px 8px" data-lk-click="${_lkN}closeModal();editReleve(${parseInt(p.releve_id)}, ${parseInt(c.id)}, ${jsArg(c.type)})">Ouvrir</button>` : ''}
         </div>`).join('')}
     </div>`).join('');
   z.innerHTML = html;

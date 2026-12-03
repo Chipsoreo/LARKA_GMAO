@@ -239,8 +239,8 @@ const LarkaMaj = (() => {
         <p>Version installée : <strong>${esc(e.locale.libelle)}</strong>. Aucune mise à jour disponible.</p>
         ${e.erreur ? `<p style="color:#b45309">Dernière vérification en échec : ${esc(e.erreur)}</p>` : ''}
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-          <button class="btn" onclick="LarkaMaj.historique()">Historique</button>
-          <button class="btn" onclick="document.getElementById('larkaMajFenetre').remove()">Fermer</button></div>`);
+          <button class="btn" data-lk-click="${_lkN}LarkaMaj.historique()">Historique</button>
+          <button class="btn" data-lk-click="${_lkN}Lk.retirer('larkaMajFenetre')">Fermer</button></div>`);
       return;
     }
     const d = e.distante;
@@ -324,7 +324,7 @@ const LarkaMaj = (() => {
       st.textContent = 'Restauration…';
       try {
         const r = await appel('maj_restaurer', 'POST', { id: b.dataset.id });
-        st.innerHTML = `${lk('circle-check', 'ok')} ${r.fichiers} fichier(s) restauré(s) — version ${esc(r.version.libelle)}. <a href="#" onclick="location.reload();return false">Recharger</a>`;
+        st.innerHTML = `${lk('circle-check', 'ok')} ${r.fichiers} fichier(s) restauré(s) — version ${esc(r.version.libelle)}. <a href="#" data-lk-click="${_lkN}location.reload();return false">Recharger</a>`;
         try { _etat = await appel('maj_etat'); rendrePanneau(); } catch (_) {}
       } catch (e) { st.innerHTML = `<span style="color:#b91c1c">${lk('circle-x', 'ko')} ${esc(e.message)}</span>`; }
     });

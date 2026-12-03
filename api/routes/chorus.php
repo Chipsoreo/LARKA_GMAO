@@ -706,15 +706,32 @@ if ($action === 'chorus_recue_importer' && $method === 'POST') {
     $f = is_array($b['facture'] ?? null) ? $b['facture'] : [];
     $idF = (string)($f['idFacture'] ?? '');
     if (!preg_match('/^\d{1,20}$/', $idF)) json_error('Identifiant de facture Chorus invalide.', 400);
+    require_once __DIR__ . '/../FacturesVentilation.php';
     $txt = static fn($v, int $n) => mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/u', ' ', (string)$v)), 0, $n);
-    $mt  = static fn($v) => is_numeric($v) ? round((float)$v, 2) : 0.0;
+    // Montants de Chorus (relus côté serveur) : lus en centimes entiers, jamais en flottants.
+    $mtC = static function ($v, string $quoi): int {
+        $c = Montant::centimes($v ?? 0);
+        if ($c === null) json_error("Montant $quoi illisible dans la réponse de Chorus Pro : import refusé.", 502);
+        return $c;
+    };
     $date = static fn($v) => (is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) ? $v : '';
     $typeBudget = $txt($b['typeBudget'] ?? '', 20);
 
+    // ⚠️ SÉCURITÉ (intégrité des factures) : le navigateur ne transmet que la
+    // RÉPARTITION. Chaque part est relue en centimes et contrôlée ici, contre le
+    // montant relu sur Chorus Pro : montant décimal valide, signe de la facture,
+    // somme jamais supérieure au TTC, interventions distinctes et existantes.
+    $lignesBrutes = $b['interventions'] ?? [];
+    if (!is_array($lignesBrutes) || count($lignesBrutes) > 200) json_error('Liste d\'interventions invalide (200 au plus).', 400);
     $interv = [];
-    foreach ((array)($b['interventions'] ?? []) as $l) {
-        $iid = (int)($l['id'] ?? 0);
-        if ($iid > 0) $interv[$iid] = $mt($l['montant'] ?? 0);
+    foreach ($lignesBrutes as $l) {
+        if (!is_array($l)) json_error('Ligne de répartition invalide.', 400);
+        $iid = filter_var($l['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($iid === false) json_error('Identifiant d\'intervention invalide.', 400);
+        if (isset($interv[$iid])) json_error("Intervention $iid citée deux fois dans la répartition.", 400);
+        $c = Montant::centimes($l['montant'] ?? null);
+        if ($c === null) json_error("Montant de l'intervention $iid invalide : un nombre avec 2 décimales au plus est attendu.", 400);
+        $interv[$iid] = $c;
     }
     foreach (array_keys($interv) as $iid) {
         if (!$db->fetchOne('SELECT Id FROM Interventions WHERE Id = :id', ['id' => $iid])) json_error("Intervention $iid introuvable.", 404);
@@ -738,7 +755,46 @@ if ($action === 'chorus_recue_importer' && $method === 'POST') {
         $f = $trouve;
     }
 
+    // Montants de référence : ceux de Chorus (nouvelle facture) ou ceux déjà enregistrés (relus sur Chorus à l'import).
+    if ($deja) {
+        $fxDeja = $db->fetchOne('SELECT Id, MontantHT, MontantTTC FROM Factures WHERE Id = :id', ['id' => (int)$deja['id']]) ?: [];
+        $ttcC = FacturesVentilation::ttcCentimes($fxDeja);
+        $htC = Montant::centimes(round((float)($fxDeja['MontantHT'] ?? $fxDeja['montantht'] ?? 0), 2)) ?? 0;
+    } else {
+        $ttcC = $mtC($f['montantTTC'] ?? 0, 'TTC');
+        $htC = $mtC($f['montantHT'] ?? 0, 'HT');
+        if (abs($htC) > abs($ttcC) && $ttcC !== 0) json_error('Montants Chorus Pro incohérents (HT supérieur au TTC) : import refusé.', 502);
+    }
+    $dejaVentile = 0;
+    if ($deja) {
+        foreach ($db->fetchAll('SELECT InterventionId FROM FactureInterventions WHERE FactureId = :f', ['f' => (int)$deja['id']]) as $r) {
+            $iidDeja = (int)($r['InterventionId'] ?? $r['interventionid'] ?? 0);
+            // Un nouvel import AJOUTE des interventions ; il ne réécrit pas la part de celles déjà rattachées.
+            if (isset($interv[$iidDeja])) {
+                json_error("L'intervention $iidDeja est déjà rattachée à cette facture : modifiez sa part depuis la fiche de l'intervention.", 409);
+            }
+        }
+        $dejaVentile = FacturesVentilation::totalLignes($db, (int)$deja['id']);
+    }
+    foreach ($interv as $iid => $c) {
+        if ($ttcC >= 0 && $c < 0) json_error("Montant négatif refusé pour l'intervention $iid : cette facture n'est pas un avoir.", 422);
+        if ($ttcC < 0 && $c > 0) json_error("Cette facture est un avoir : la part de l'intervention $iid doit être négative ou nulle.", 422);
+    }
+    $totalC = $dejaVentile + Montant::somme($interv);
+    if (abs($totalC) > abs($ttcC)) {
+        json_error(sprintf('Répartition refusée : %s € ventilés pour une facture de %s € TTC (montant relu sur Chorus Pro).',
+            number_format(Montant::euros($totalC), 2, ',', ' '), number_format(Montant::euros($ttcC), 2, ',', ' ')), 422);
+    }
+    $ecartC = $ttcC - $totalC;
+    if ($interv && $ecartC !== 0 && filter_var(cpro_cfg('ventilation_complete', false), FILTER_VALIDATE_BOOLEAN)) {
+        json_error(sprintf('La répartition doit couvrir exactement le TTC de la facture : il reste %s € à ventiler.',
+            number_format(Montant::euros($ecartC), 2, ',', ' ')), 422);
+    }
+
     $avert = [];
+    if ($interv && $ecartC !== 0) {
+        $avert[] = sprintf('Il reste %s € de la facture non ventilés sur des interventions.', number_format(Montant::euros($ecartC), 2, ',', ' '));
+    }
     $pdo = $db->getPdo();
     $pdo->beginTransaction();
     try {
@@ -749,8 +805,8 @@ if ($action === 'chorus_recue_importer' && $method === 'POST') {
                 'numero'      => $txt($f['numeroFacture'] ?? '', 60) ?: ('CHORUS-' . $idF),
                 'typeBudget'  => $typeBudget,
                 'numeroEJ'    => $txt($f['numeroBonCommande'] ?? '', 60),
-                'montantHT'   => $mt($f['montantHT'] ?? 0),
-                'montantTTC'  => $mt($f['montantTTC'] ?? 0),
+                'montantHT'   => Montant::euros($htC),
+                'montantTTC'  => Montant::euros($ttcC),
                 'fournisseur' => $txt($f['fournisseur'] ?? '', 200),
                 'dateFacture' => $date($f['dateFacture'] ?? ''),
                 'commentaire' => $txt('Importée de Chorus Pro (n° ' . $idF . (($f['statut'] ?? '') !== '' ? ', statut ' . $f['statut'] : '') . ')', 300),
@@ -761,11 +817,12 @@ if ($action === 'chorus_recue_importer' && $method === 'POST') {
         // prix HT (part TTC imputée ramenée au HT de la facture), seulement
         // dans les champs vides, avec l'origine « Chorus Pro ».
         $fx = $db->fetchOne('SELECT Numero, TypeBudget, MontantHT, MontantTTC FROM Factures WHERE Id = :id', ['id' => $factureId]) ?: [];
-        $ttcF = (float)($fx['MontantTTC'] ?? 0); $htF = (float)($fx['MontantHT'] ?? 0);
         $remplis = [];
-        foreach ($interv as $iid => $montant) {
-            $db->attachFactureToIntervention($iid, ['factureId' => $factureId, 'montantLigne' => $montant, '__login' => $user['Login'] ?? '']);
-            $ht = ($ttcF != 0.0 && $htF != 0.0) ? $montant * $htF / $ttcF : null;
+        foreach ($interv as $iid => $partC) {
+            $db->attachFactureToIntervention($iid, ['factureId' => $factureId, 'montantLigne' => Montant::euros($partC), '__login' => $user['Login'] ?? '']);
+            // Prorata HT de la part TTC, au centime (calcul entier).
+            $htPart = ($ttcC !== 0 && $htC !== 0) ? Montant::prorata($partC, $htC, $ttcC) : null;
+            $ht = $htPart === null ? null : Montant::euros($htPart);
             $champs = $db->suiviAdminDepuisChorus($iid, (string)($fx['TypeBudget'] ?? ''), $ht, (string)($fx['Numero'] ?? $idF), (string)($user['Login'] ?? ''));
             if ($champs) $remplis[$iid] = $champs;
         }

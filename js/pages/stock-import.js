@@ -132,8 +132,8 @@ function _siStepper() {
 }
 function _siPied(retour, suivant, actif = true, libelle = 'Suivant ▶') {
   return '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">'
-    + (retour ? '<button class="btn btn-secondary" onclick="' + retour + '">◀ Retour</button>' : '<button class="btn btn-secondary" onclick="closeModal()">Annuler</button>')
-    + '<button class="btn btn-primary" onclick="' + suivant + '" ' + (actif ? '' : 'disabled') + '>' + libelle + '</button></div>';
+    + (retour ? ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '') + retour + '">◀ Retour</button>' : ('<button class="btn btn-secondary" data-lk-click="' + _lkN + 'closeModal()">Annuler</button>'))
+    + ('<button class="btn btn-primary" data-lk-click="' + _lkN + '') + suivant + '" ' + (actif ? '' : 'disabled') + '>' + libelle + '</button></div>';
 }
 
 // ══════════════ ÉTAPE 1 — Fichier ══════════════
@@ -142,16 +142,16 @@ function _siStep1() {
   let html = '<div style="text-align:center;padding:24px 20px;border:2px dashed var(--gray-border);border-radius:10px;background:var(--gray-bg);margin-bottom:14px">'
     + '<div style="font-size:28px;margin-bottom:8px">' + lk('folder-open') + '</div>'
     + '<div style="font-size:13px;color:var(--text);margin-bottom:12px">Fichier <strong>Excel (.xlsx, .xls)</strong> ou <strong>CSV</strong> : un article par ligne</div>'
-    + '<input type="file" id="siFile" accept=".xlsx,.xls,.csv" onchange="_siFichierChoisi(event)" style="display:none">'
-    + '<button class="btn btn-primary" onclick="document.getElementById(\'siFile\').click()">' + lk('folder') + ' Choisir un fichier</button> '
-    + '<button class="btn btn-ghost" onclick="_siModele()" title="Un fichier CSV avec les colonnes reconnues et deux exemples">' + lk('download') + ' Télécharger un modèle</button>'
+    + ('<input type="file" id="siFile" accept=".xlsx,.xls,.csv" data-lk-change="' + _lkN + '_siFichierChoisi(event)" style="display:none">')
+    + ('<button class="btn btn-primary" data-lk-click="' + _lkN + 'Lk.cliquer(\'siFile\')">') + lk('folder') + ' Choisir un fichier</button> '
+    + ('<button class="btn btn-ghost" data-lk-click="' + _lkN + '_siModele()" title="Un fichier CSV avec les colonnes reconnues et deux exemples">') + lk('download') + ' Télécharger un modèle</button>'
     + '<div id="siFileInfo" style="margin-top:12px;font-size:12px;color:var(--gray-text)"></div></div>';
   if (_SI.sheetNames.length) {
     html += '<div style="display:flex;gap:14px;margin-bottom:12px;align-items:end;flex-wrap:wrap">'
-      + '<div style="flex:1;min-width:200px"><label class="form-label">Feuille à importer</label><select class="form-control" onchange="_siFeuilleChoisie(this.value)">'
+      + ('<div style="flex:1;min-width:200px"><label class="form-label">Feuille à importer</label><select class="form-control" data-lk-change="' + _lkN + '_siFeuilleChoisie(this.value)">')
       + _SI.sheetNames.map(s => '<option value="' + _esc(s) + '" ' + (s === _SI.selectedSheet ? 'selected' : '') + '>' + _esc(s) + '</option>').join('') + '</select></div>';
     if (_SI.rawRows.length) {
-      html += '<div><label class="form-label">' + (_SI.orientation === 'colonnes' ? 'Colonne des titres' : 'Ligne d\'en-tête') + '</label><select class="form-control" onchange="_SI.headerRowIdx=parseInt(this.value,10)||0;_siMajEntetes();_siRender()">';
+      html += '<div><label class="form-label">' + (_SI.orientation === 'colonnes' ? 'Colonne des titres' : 'Ligne d\'en-tête') + ('</label><select class="form-control" data-lk-change="' + _lkN + '_siLigneEntete(this.value)">');
       for (let i = 0; i < Math.min(20, _SI.rawRows.length); i++) {
         const ap = (_SI.rawRows[i] || []).map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(' · ');
         html += '<option value="' + i + '" ' + (i === _SI.headerRowIdx ? 'selected' : '') + '>' + _esc(_biRefLong(_SI.orientation, _SI.refs[i] || i + 1)) + (ap ? ' — ' + _esc(ap.substring(0, 50)) : '') + '</option>';
@@ -494,16 +494,16 @@ function _siStep2() {
       + (sures ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p vert') + ' ' + sures + ' sûres</span>' : '')
       + (aVoir ? '<span style="background:#fef3c7;color:#854d0e;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600">' + lk('circle', 'p jaune') + ' ' + aVoir + ' à vérifier</span>' : '')
       + '<span style="flex:1"></span>'
-      + '<button onclick="_siMajEntetes();_siPreparerCategories();_siRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>'
-      + (_SI.iaDispo ? '<button id="siBtnIa" onclick="_siProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">' + lk('bot') + ' Proposer avec l\'IA</button>' : '')
-      + '<button onclick="_SI.mapping={};_SI.nouvellesCases={};_SI.headers.forEach(h=>{h.score=0;h.reasons=[]});_siPreparerCategories();_siRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>'
+      + ('<button data-lk-click="' + _lkN + '_siMajEntetes();_siPreparerCategories();_siRender()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--blue);cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px">↺ Re-détecter</button>')
+      + (_SI.iaDispo ? ('<button id="siBtnIa" data-lk-click="' + _lkN + '_siProposerIa()" style="border:1px solid #7c3aed;background:#f5f3ff;color:#6d28d9;cursor:pointer;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px" title="Le modèle IA configuré reçoit les en-têtes et 5 valeurs d\'exemple par colonne — jamais le fichier">') + lk('bot') + ' Proposer avec l\'IA</button>' : '')
+      + ('<button data-lk-click="' + _lkN + '_siOublierCorrespondances()" style="border:1px solid var(--gray-border);background:var(--white);color:var(--gray-text);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px">Tout effacer</button>')
       + '</div>';
   }
   const libres = _SI.headers.filter(h => !_SI.mapping[h.idx] && (h.samples || []).length).length;
   if (libres && typeof ChampsPerso !== 'undefined') {
     html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:8px 12px;background:#f5f3ff;border:1px dashed #7c3aed;border-radius:8px;font-size:12px;color:#5b21b6">'
       + '<span style="flex:1"><b>' + libres + '</b> <span>colonne(s) remplie(s) sans champ de l\'article : elles peuvent devenir des cases de la fiche (section « Informations complémentaires »).</span></span>'
-      + '<button type="button" class="btn btn-ghost btn-sm" onclick="_siCasesPourNonAssociees()">' + lk('folders') + ' Créer les cases</button></div>';
+      + ('<button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_siCasesPourNonAssociees()">') + lk('folders') + ' Créer les cases</button></div>';
   }
   const utilises = new Set(Object.values(_SI.mapping).filter(Boolean));
   html += '<div style="border:1px solid var(--gray-border);border-radius:8px;overflow:hidden;max-height:380px;overflow-y:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">'
@@ -523,7 +523,7 @@ function _siStep2() {
       + '<td style="padding:8px 10px;text-align:center" title="' + _esc(titre + (raisons ? '\n\n' + raisons : '')) + '">' + icone + '</td>'
       + '<td style="padding:8px 10px;font-weight:600;color:var(--text)">' + _esc(h.label) + '</td>'
       + '<td style="padding:8px 10px;color:var(--gray-text);font-style:italic;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + _esc((h.samples || []).slice(0, 10).join('\n')) + '">' + (h.sample ? _esc(h.sample) : '<span style="opacity:.5">(vide)</span>') + '</td>'
-      + '<td style="padding:6px 10px"><select class="form-control" style="font-size:12px;padding:4px 8px;' + (f && f.required ? 'border-color:var(--blue);background:var(--blue-pale)' : '') + '" onchange="_siChoisir(' + h.idx + ',this.value)">'
+      + '<td style="padding:6px 10px"><select class="form-control" style="font-size:12px;padding:4px 8px;' + (f && f.required ? 'border-color:var(--blue);background:var(--blue-pale)' : '') + ('" data-lk-change="' + _lkN + '_siChoisir(') + h.idx + ',this.value)">'
       + '<option value="">— Ne pas importer —</option><optgroup label="Champs de l\'article">'
       + _SI_CHAMPS.map(x => { const u = utilises.has(x.key) && x.key !== cur; return '<option value="' + x.key + '" ' + (cur === x.key ? 'selected' : '') + (u ? ' style="color:#999"' : '') + '>' + _esc(x.label) + (x.required ? ' *' : '') + (u ? ' — déjà utilisé' : '') + '</option>'; }).join('')
       + '</optgroup>'
@@ -536,8 +536,8 @@ function _siStep2() {
     if (cur.startsWith('cp+:')) {
       const nc = _SI.nouvellesCases[h.idx] || {};
       html += '<div style="display:flex;gap:4px;margin-top:4px">'
-        + '<input class="form-control" style="font-size:11px;padding:3px 6px" value="' + _esc(nc.libelle || '') + '" title="Nom de la case dans les fiches" onchange="_siRenommerCase(' + h.idx + ',this.value);_siRender()">'
-        + '<select class="form-control" style="font-size:11px;padding:3px 6px;width:110px" title="Type de la case" onchange="_SI.nouvellesCases[' + h.idx + '].type=this.value">'
+        + '<input class="form-control" style="font-size:11px;padding:3px 6px" value="' + _esc(nc.libelle || '') + ('" title="Nom de la case dans les fiches" data-lk-change="' + _lkN + '_siRenommerCase(') + h.idx + ',this.value);_siRender()">'
+        + ('<select class="form-control" style="font-size:11px;padding:3px 6px;width:110px" title="Type de la case" data-lk-change="' + _lkN + '_importTypeNouvelleCase(\'_SI\', ') + h.idx + ', this.value)">'
         + (ChampsPerso.TYPES || []).map(([v, l]) => '<option value="' + v + '" ' + (nc.type === v ? 'selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
     }
     html += '</td></tr>';
@@ -553,7 +553,7 @@ function _siStep2() {
       + '<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;font-size:12px">';
     cats.forEach(v => {
       html += '<div style="padding:4px 8px;background:var(--white);border-radius:4px;border:1px solid var(--gray-border)"><strong>' + _esc(v) + '</strong></div><div style="text-align:center;color:var(--gray-text)">→</div>'
-        + '<select class="form-control" style="font-size:12px;padding:4px 8px" onchange="_SI.valueMap.categorie[' + jsArg(v) + ']=this.value">'
+        + ('<select class="form-control" style="font-size:12px;padding:4px 8px" data-lk-change="' + _lkN + '_importValeurCorrespondance(\'_SI\', \'categorie\', ') + jsArg(v) + ', this.value)">'
         + '<option value="">— Garder « ' + _esc(v) + ' » (nouvelle catégorie) —</option>'
         + _SI.categories.map(c => '<option value="' + _esc(c) + '" ' + (_SI.valueMap.categorie[v] === c ? 'selected' : '') + '>' + _esc(c) + '</option>').join('') + '</select>';
     });
@@ -561,7 +561,7 @@ function _siStep2() {
   }
 
   // Règles : article déjà là, quantités
-  const radio = (nom, val, cur, texte, maj) => '<label style="display:flex;align-items:flex-start;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="' + nom + '" value="' + val + '" ' + (cur === val ? 'checked' : '') + ' onchange="' + maj + '=this.value" style="margin-top:2px"> <span>' + texte + '</span></label>';
+  const radio = (nom, val, cur, texte, maj) => '<label style="display:flex;align-items:flex-start;gap:6px;cursor:pointer;font-size:12px;margin-bottom:4px"><input type="radio" name="' + nom + '" value="' + val + '" ' + (cur === val ? 'checked' : '') + (' data-lk-change="' + _lkN + '') + maj + '=this.value" style="margin-top:2px"> <span>' + texte + '</span></label>';
   html += '<div style="margin-top:14px;padding:12px;background:var(--gray-bg);border-radius:8px;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px">'
     + '<div><div style="font-weight:600;margin-bottom:6px;font-size:13px">' + lk('repeat') + ' Si l\'article existe déjà</div>'
     + '<div style="font-size:11px;color:var(--gray-text);margin-bottom:6px">Même référence et même type d\'article.</div>'
@@ -711,7 +711,7 @@ function _siRapportHtml(lignes) {
   let html = '<div style="padding:12px;background:' + (nErr ? '#fff5f5' : '#fffbeb') + ';border:1px solid ' + (nErr ? '#e74c3c' : '#eab308') + ';border-radius:8px;margin-bottom:12px">'
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="font-weight:600;font-size:13px;flex:1">'
     + (nErr ? lk('octagon-x', 'ko') + ' <b>' + nErr + '</b> erreur(s) : lignes ignorées' : '') + (lignes.length - nErr ? (nErr ? ' · ' : lk('triangle-exclamation-point', 'warn') + ' ') + '<b>' + (lignes.length - nErr) + '</b> avertissement(s)' : '') + '</div>'
-    + '<button class="btn btn-ghost btn-sm" onclick="_siTelechargerRapport()">' + lk('arrow-down') + ' Télécharger le rapport (CSV)</button></div>';
+    + ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_siTelechargerRapport()">') + lk('arrow-down') + ' Télécharger le rapport (CSV)</button></div>';
   Object.values(groupes).forEach(arr => {
     const { gravite, champ, message } = arr[0];
     html += '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:12px">' + (gravite === 'erreur' ? lk('octagon-x', 'ko') : lk('triangle-exclamation-point', 'warn')) + ' <strong>' + arr.length + '</strong> × '
@@ -754,7 +754,7 @@ function _siRendreApercu(a) {
       + '<div style="font-weight:600;margin-bottom:6px">' + lk('list-plus') + ' Nouvelles catégories ajoutées à la liste</div>'
       + '<div style="color:var(--gray-text);margin-bottom:6px">Décochez une catégorie pour ne pas l\'ajouter à la liste : les articles la gardent quand même.</div>'
       + toutes.map(v => '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:10px;cursor:pointer"><input type="checkbox" ' + (_SI.nePasCreer.has(v) ? '' : 'checked')
-        + ' onchange="_siCategorieBasculer(' + jsArg(v) + ',this.checked)"> ' + _esc(v) + '</label>').join('') + '</div>';
+        + (' data-lk-change="' + _lkN + '_siCategorieBasculer(') + jsArg(v) + ',this.checked)"> ' + _esc(v) + '</label>').join('') + '</div>';
   }
   if ((a.casesACreer || []).length) {
     html += '<div style="padding:12px;background:#f5f3ff;border:1px solid #7c3aed;border-radius:8px;margin-bottom:12px;font-size:12px;color:#5b21b6">'
@@ -767,8 +767,8 @@ function _siRendreApercu(a) {
 
   html += '<div id="siSel">' + _siSelHtml() + '</div>';
   html += '<div style="display:flex;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid var(--gray-border)">'
-    + '<button class="btn btn-secondary" onclick="_SI.step=2;_siRender()">◀ Retour aux correspondances</button>'
-    + '<button class="btn btn-primary" id="siBtnImporter" onclick="_siImporter()"></button></div>';
+    + ('<button class="btn btn-secondary" data-lk-click="' + _lkN + '_SI.step=2;_siRender()">◀ Retour aux correspondances</button>')
+    + ('<button class="btn btn-primary" id="siBtnImporter" data-lk-click="' + _lkN + '_siImporter()"></button></div>');
   c.innerHTML = html;
   _siMajBouton();
 }
@@ -802,10 +802,10 @@ function _siSelHtml() {
   const opt = (v, l) => '<option value="' + v + '" ' + (_SI.selFiltre === v ? 'selected' : '') + '>' + l + '</option>';
   let html = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:12px">'
     + '<span style="font-size:13px;font-weight:600">Lignes à importer : <span id="siSelCompte"></span></span><span style="flex:1"></span>'
-    + '<select class="form-control" style="width:auto;font-size:12px;padding:3px 6px" onchange="_SI.selFiltre=this.value;_SI.selPage=1;_siSelRendre()">'
+    + ('<select class="form-control" style="width:auto;font-size:12px;padding:3px 6px" data-lk-change="' + _lkN + '_SI.selFiltre=this.value;_SI.selPage=1;_siSelRendre()">')
     + opt('importables', 'Importables') + opt('creer', 'À créer') + opt('maj', 'Mises à jour') + opt('exclues', 'Décochées') + opt('laisse', 'Laissées') + opt('erreur', 'En erreur') + opt('toutes', 'Toutes') + '</select>'
-    + '<input class="form-control" style="width:170px;font-size:12px;padding:3px 6px" placeholder="Référence, désignation…" value="' + _esc(_SI.selRech) + '" oninput="_siSelRecherche(this.value)">'
-    + '<button class="btn btn-ghost btn-sm" onclick="_siSelVisibles(true)">Cocher</button><button class="btn btn-ghost btn-sm" onclick="_siSelVisibles(false)">Décocher</button>'
+    + '<input class="form-control" style="width:170px;font-size:12px;padding:3px 6px" placeholder="Référence, désignation…" value="' + _esc(_SI.selRech) + ('" data-lk-input="' + _lkN + '_siSelRecherche(this.value)">')
+    + ('<button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_siSelVisibles(true)">Cocher</button><button class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_siSelVisibles(false)">Décocher</button>')
     + '</div>'
     + '<div style="max-height:260px;overflow-y:auto;border:1px solid var(--gray-border);border-radius:6px;margin-bottom:6px"><table style="width:100%;font-size:11px;border-collapse:collapse">'
     + '<tr style="background:var(--gray-bg);font-weight:700;position:sticky;top:0"><td style="padding:6px 8px;width:24px"></td><td style="padding:6px 8px">' + (_SI.orientation === 'colonnes' ? 'Colonne' : 'Ligne') + '</td><td style="padding:6px 8px">Action</td><td style="padding:6px 8px">Référence</td><td style="padding:6px 8px">Désignation</td><td style="padding:6px 8px">Catégorie</td><td style="padding:6px 8px">Quantité</td></tr>';
@@ -815,7 +815,7 @@ function _siSelHtml() {
     const qte = l.quantiteAvant !== null && l.quantiteAvant !== undefined && l.quantiteAvant !== l.quantite ? l.quantiteAvant + ' → ' + l.quantite : String(l.quantite ?? '');
     const imp = _siImportable(l);
     html += '<tr style="border-top:1px solid var(--gray-bg);' + (imp && _SI.exclus.has(String(l.row)) ? 'opacity:.55' : '') + '">'
-      + '<td style="padding:4px 8px"><input type="checkbox" ' + (imp ? (_SI.exclus.has(String(l.row)) ? '' : 'checked') : 'disabled') + ' onchange="_siSelLigne(' + jsArg(l.row) + ',this.checked,this)"></td>'
+      + '<td style="padding:4px 8px"><input type="checkbox" ' + (imp ? (_SI.exclus.has(String(l.row)) ? '' : 'checked') : 'disabled') + (' data-lk-change="' + _lkN + '_siSelLigne(') + jsArg(l.row) + ',this.checked,this)"></td>'
       + '<td style="padding:4px 8px;color:var(--gray-text)">' + _esc(_siRef(l.row)) + '</td>'
       + '<td style="padding:4px 8px"><span class="badge badge-' + coul + '" style="font-size:10px">' + lib + '</span></td>'
       + '<td style="padding:4px 8px">' + _esc(l.reference) + '</td><td style="padding:4px 8px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + _esc(l.designation) + '">' + _esc(l.designation) + '</td>'
@@ -824,9 +824,9 @@ function _siSelHtml() {
   html += '</table></div>';
   if (pages > 1) {
     html += '<div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;font-size:12px">'
-      + '<button class="btn btn-ghost btn-sm" ' + (_SI.selPage <= 1 ? 'disabled' : '') + ' onclick="_SI.selPage--;_siSelRendre()">‹</button>'
+      + '<button class="btn btn-ghost btn-sm" ' + (_SI.selPage <= 1 ? 'disabled' : '') + (' data-lk-click="' + _lkN + '_importPage(\'_SI\', -1)">‹</button>')
       + '<span>' + _SI.selPage + ' / ' + pages + ' (' + liste.length + ' lignes)</span>'
-      + '<button class="btn btn-ghost btn-sm" ' + (_SI.selPage >= pages ? 'disabled' : '') + ' onclick="_SI.selPage++;_siSelRendre()">›</button></div>';
+      + '<button class="btn btn-ghost btn-sm" ' + (_SI.selPage >= pages ? 'disabled' : '') + (' data-lk-click="' + _lkN + '_importPage(\'_SI\', 1)">›</button></div>');
   }
   return html;
 }
@@ -894,8 +894,8 @@ async function _siImporter() {
     + (t.casesCreees ? '<div style="font-size:12px;color:var(--gray-text);margin-bottom:6px">+ ' + t.casesCreees + ' case(s) ajoutée(s) aux fiches du stock</div>' : '')
     + '<div style="font-size:12px;color:var(--gray-text)">L\'import est inscrit au Journal.</div></div>'
     + '<div style="text-align:left;max-width:680px;margin:0 auto">' + _siRapportHtml(rapport) + '</div>'
-    + '<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" onclick="openImportStock()">Importer un autre fichier</button> '
-    + '<button class="btn btn-primary" onclick="closeModal();_siRafraichir()">Fermer & rafraîchir</button></div>';
+    + ('<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" data-lk-click="' + _lkN + 'openImportStock()">Importer un autre fichier</button> ')
+    + ('<button class="btn btn-primary" data-lk-click="' + _lkN + 'closeModal();_siRafraichir()">Fermer & rafraîchir</button></div>');
   c.innerHTML = html;
   _siRafraichir();
   toast('Import du stock : ' + t.crees + ' créé(s), ' + t.misesAJour + ' mis à jour' + (t.echecs.length ? ', ' + t.echecs.length + ' échec(s)' : ''), t.echecs.length ? 'warning' : 'success');
@@ -904,3 +904,11 @@ async function _siImporter() {
 function _siRafraichir() {
   if (typeof renderStock === 'function' && typeof App !== 'undefined' && App.currentPage === 'stock') { try { renderStock(); } catch (_) {} }
 }
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _siOublierCorrespondances() {
+  _SI.mapping = {}; _SI.nouvellesCases = {};
+  _SI.headers.forEach(h => { h.score = 0; h.reasons = []; });
+  _siPreparerCategories(); _siRender();
+}
+function _siLigneEntete(v) { _SI.headerRowIdx = parseInt(v, 10) || 0; _siMajEntetes(); _siRender(); }
