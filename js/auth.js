@@ -125,7 +125,7 @@ function showForcedPasswordChange(user, ancienSaisi = '') {
   popup.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(4px)';
   popup.innerHTML = `
     <form id="forcedPwdForm" style="background:#1e293b;border-radius:16px;padding:32px;width:90%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.5);color:#e2e8f0">
-      <h2 style="margin:0 0 6px;font-size:18px;color:#fff">🔑 Nouveau mot de passe requis</h2>
+      <h2 style="margin:0 0 6px;font-size:18px;color:#fff">${lk('key-round')} Nouveau mot de passe requis</h2>
       <p style="font-size:12px;color:rgba(255,255,255,.6);margin:0 0 18px">Votre mot de passe doit être changé avant d'accéder à l'application.</p>
       <div style="margin-bottom:12px"><label style="${etiquette}">Mot de passe actuel</label>
         <input type="password" id="forcedOld" autocomplete="current-password" style="${champ}"></div>
@@ -403,7 +403,7 @@ function afficherAccesDemo(d) {
   // Libellés fixes dans leurs propres éléments : le pack de langue traduit un
   // texte entier, jamais un morceau de phrase mêlé au nom de la commune.
   el.innerHTML = `
-    <div class="demo-titre">🏙️ <span>Démonstration</span> « ${esc(d.nom)} »</div>
+    <div class="demo-titre">${lk('building')} <span>Démonstration</span> « ${esc(d.nom)} »</div>
     <div><span>Identifiant :</span> <code>${esc(p.login)}</code></div>
     <div><span>Mot de passe :</span> <code>${esc(d.mot_de_passe)}</code></div>
     <button type="button" class="demo-remplir" data-login="${esc(p.login)}"><span>Se connecter avec ce compte</span> (${profil(p)})</button>
@@ -444,7 +444,7 @@ async function loadSSOButtons() {
     }
     if (cfg.microsoft) {
       html += `
-        <button class="btn-microsoft" onclick="doLoginMicrosoft()" style="margin-bottom:10px">
+        <button class="btn-microsoft" data-lk-click="${_lkN}doLoginMicrosoft()" style="margin-bottom:10px">
           <svg width="18" height="18" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
             <rect x="1"  y="1"  width="9" height="9" fill="#f25022"/>
             <rect x="11" y="1"  width="9" height="9" fill="#7fba00"/>
@@ -456,7 +456,7 @@ async function loadSSOButtons() {
     }
     if (cfg.google) {
       html += `
-        <button class="btn-google" onclick="doLoginGoogle()">
+        <button class="btn-google" data-lk-click="${_lkN}doLoginGoogle()">
           <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -482,8 +482,8 @@ function showForgotPassword() {
   popup.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(4px)';
   popup.innerHTML = `
     <div style="background:#1e293b;border-radius:16px;padding:32px;width:90%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.5);color:#e2e8f0;position:relative">
-      <button onclick="document.getElementById('forgotPopup').remove()" style="position:absolute;top:12px;right:14px;background:none;border:none;color:rgba(255,255,255,.4);font-size:22px;cursor:pointer;line-height:1">×</button>
-      <h2 style="margin:0 0 6px;font-size:18px;color:#fff">🔑 Mot de passe oublié</h2>
+      <button data-lk-click="${_lkN}Lk.retirer('forgotPopup')" style="position:absolute;top:12px;right:14px;background:none;border:none;color:rgba(255,255,255,.4);font-size:22px;cursor:pointer;line-height:1">×</button>
+      <h2 style="margin:0 0 6px;font-size:18px;color:#fff">${lk('key-round')} Mot de passe oublié</h2>
       <p style="font-size:12px;color:rgba(255,255,255,.5);margin:0 0 18px">Comptes locaux uniquement</p>
 
       <!-- ÉTAPE 1 : login + email -->
@@ -500,7 +500,7 @@ function showForgotPassword() {
         </div>
         <div id="forgotError" style="display:none;color:#fca5a5;font-size:12px;margin:0 0 10px;text-align:center"></div>
         <div id="forgotSuccess" style="display:none;color:#86efac;font-size:12px;margin:0 0 10px;text-align:center"></div>
-        <button id="btnSendCode" onclick="doForgotSendCode()"
+        <button id="btnSendCode" data-lk-click="${_lkN}doForgotSendCode()"
           style="width:100%;padding:10px;border:none;border-radius:8px;background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;font-weight:600;font-size:14px;cursor:pointer">
           Envoyer le code
         </button>
@@ -525,7 +525,7 @@ function showForgotPassword() {
             style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.08);color:#fff;font-size:14px;box-sizing:border-box">
         </div>
         <div id="resetError" style="display:none;color:#fca5a5;font-size:12px;margin:0 0 10px;text-align:center"></div>
-        <button onclick="doForgotReset()"
+        <button data-lk-click="${_lkN}doForgotReset()"
           style="width:100%;padding:10px;border:none;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:600;font-size:14px;cursor:pointer">
           Réinitialiser le mot de passe
         </button>
@@ -566,7 +566,7 @@ async function doForgotSendCode() {
       btn.style.display = 'block';
       return;
     }
-    sucEl.textContent = `✅ Code envoyé à ${data.data.email}`;
+    sucEl.textContent = `Code envoyé à ${data.data.email}`;
     sucEl.style.display = 'block';
     // Passer à l'étape 2
     document.getElementById('forgotStep1').style.display = 'none';
@@ -606,7 +606,7 @@ async function doForgotReset() {
     document.getElementById('forgotPopup')?.remove();
     const errLogin = document.getElementById('loginError');
     if (errLogin) {
-      errLogin.textContent = '✅ Mot de passe réinitialisé ! Connectez-vous avec votre nouveau mot de passe.';
+      errLogin.textContent = 'Mot de passe réinitialisé ! Connectez-vous avec votre nouveau mot de passe.';
       errLogin.style.display = 'block';
       errLogin.style.color = '#86efac';
     }
@@ -618,7 +618,7 @@ async function doForgotReset() {
 
 // ── Changer son mot de passe (connecté) ──────────────────────────────────────
 function showChangePassword() {
-  openModal('🔑 Changer mon mot de passe', `
+  openModal('Changer mon mot de passe', `
     <div class="form-grid" style="grid-template-columns:1fr">
       <div class="form-group">
         <label class="form-label">Ancien mot de passe</label>

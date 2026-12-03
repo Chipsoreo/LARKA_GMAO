@@ -885,6 +885,11 @@ final class AssistantLLM implements AssistantModeleJson
      */
     private function http(string $url, array $payload, array $headers, ?callable $onLine): array
     {
+        // ⚠️ SÉCURITÉ (SSRF) : moteur local admis (boucle, réseau privé), jamais les
+        // métadonnées d'hébergeur ni le lien local ; adresse épinglée.
+        require_once __DIR__ . '/Sortie.php';
+        [$cible, $refus] = LarkaSortie::url($url, true);
+        if ($refus !== null) return ['http' => 0, '_error' => 'Adresse du fournisseur d\'IA refusée : ' . $refus . '.'];
         $ch = curl_init($url);
         $status = 0;
         $errBody = '';
@@ -933,6 +938,7 @@ final class AssistantLLM implements AssistantModeleJson
             $opts[CURLOPT_XFERINFOFUNCTION] = function () use ($tick) { return $tick() ? 1 : 0; };
         }
         curl_setopt_array($ch, $opts);
+        LarkaSortie::epingler($ch, $cible);
         $out = curl_exec($ch);
         $errno = curl_errno($ch);
         $err = curl_error($ch);

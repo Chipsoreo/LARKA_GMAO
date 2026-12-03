@@ -31,13 +31,18 @@ async function renderUtilisateurs() {
   showLoading(c);
 
   const canManage = isSuperAdmin() || isAdmin();
+  if (canManage) {
+    // Appareils mobiles : chacun relie les siens depuis « Mon profil » ; ici, la liste de tous (pour délier).
+    document.getElementById('topbarActions').innerHTML =
+      ('<button class="btn btn-ghost" id="btnAppareilsMobiles" data-lk-click="' + _lkN + 'ouvrirAppareilsEtablissement()" title="Appareils mobiles reliés à ce serveur : voir, délier">Appareils mobiles</button>');
+  }
 
   try {
     const data = await UtilisateursApi.getAll();
 
     data.forEach(u => {
       const p = u.Provider || 'local';
-      u._type = p === 'google' ? '🔴 Google' : p === 'microsoft' ? '🔵 Microsoft' : '🔑 Local';
+      u._type = p === 'google' ? 'Google' : p === 'microsoft' ? 'Microsoft' : 'Local';
       // Récapitulatif des onglets ouverts : visible directement dans la liste,
       // pour repérer qui a des accès élargis sans ouvrir chaque fiche.
       u._acces = _usrBadgeAcces(u);
@@ -59,12 +64,12 @@ async function renderUtilisateurs() {
         { key:'Prenom',  label:'Prénom' },
         { key:'Nom',     label:'Nom' },
         { key:'Email',   label:'Email' },
-        { key:'TelMobile', label:'📱 Mobile' },
-        { key:'TelPro',   label:'📞 Pro' },
+        { key:'TelMobile', label:'Mobile', nowrap:true },
+        { key:'TelPro',   label:'Pro', nowrap:true },
         { key:'Service', label:'Service' },
         { key:'Poste',   label:'Poste' },
         { key:'Role',    label:'Rôle',  badge:true },
-        { key:'_acces',  label:'👁️ Consultation', render: (v) => v || '' },
+        { key:'_acces',  label:'Consultation', render: (v) => v || '' },
         { key:'_type',   label:'Type' },
       ],
       addBtnFn: canManage ? 'editUser' : null,
@@ -99,7 +104,7 @@ function _usrBlocAccesLecture(u) {
   const visible = (u.Role || 'Demandeur') === 'Demandeur';
 
   let h = '<div class="form-group span-2" id="accesLectureGroup" style="display:' + (visible ? 'block' : 'none') + '">';
-  h += '  <label class="form-label">👁️ Onglets consultables par cette personne</label>';
+  h += ('  <label class="form-label">' + lk('eye') + ' Onglets consultables par cette personne</label>');
   h += '  <div style="border:1px solid var(--gray-border);border-radius:8px;padding:12px;background:var(--gray-bg)">';
   h += '    <div style="font-size:11px;color:var(--gray-text);margin-bottom:10px;line-height:1.5">';
   h += '      Onglets ajoutés au menu de <strong>ce compte uniquement</strong>, en lecture seule.';
@@ -123,7 +128,7 @@ function _usrBlocAccesLecture(u) {
       const on = accordes.includes(page);
       const sensible = (page === 'contrats' || page === 'gestion_materiel');
       h += '<label class="acces-pastille" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:6px 11px;border-radius:16px;border:1px solid ' + (on ? 'var(--teal,#0e7490)' : 'var(--gray-border)') + ';background:var(--card-bg);cursor:pointer">';
-      h += '  <input type="checkbox" class="acces-lecture-cb" value="' + page + '" ' + (on ? 'checked' : '') + ' onchange="_usrMajPastille(this)">';
+      h += '  <input type="checkbox" class="acces-lecture-cb" value="' + page + '" ' + (on ? 'checked' : '') + (' data-lk-change="' + _lkN + '_usrMajPastille(this)">');
       h += '  <span>' + items[page].icon + ' ' + items[page].label + '</span>';
       if (sensible) h += '<span title="Données financières ou contractuelles" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:7px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d">SENSIBLE</span>';
       h += '</label>';
@@ -133,7 +138,7 @@ function _usrBlocAccesLecture(u) {
   });
 
   h += '    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">';
-  h += '      <button type="button" class="btn btn-ghost btn-sm" onclick="_usrAccesTout(false)" style="font-size:11px">Tout décocher</button>';
+  h += ('      <button type="button" class="btn btn-ghost btn-sm" data-lk-click="' + _lkN + '_usrAccesTout(false)" style="font-size:11px">Tout décocher</button>');
   h += '      <span style="font-size:10px;color:var(--gray-text);font-style:italic">Les onglets Demandes, Ma mobilité, Plans et Procédures d\'urgence relèvent de leurs propres réglages.</span>';
   h += '    </div>';
   h += '  </div>';
@@ -177,7 +182,7 @@ function _usrBadgeAcces(u) {
   if (!n) return '<span style="color:var(--gray-text);font-size:11px">—</span>';
   const items = (typeof DEMANDEUR_LECTURE_ITEMS !== 'undefined') ? DEMANDEUR_LECTURE_ITEMS : {};
   const libelles = liste.map(function(p) { return (items[p] && items[p].label) || p; });
-  return '<span title="' + escHtml(libelles.join(', ')) + '" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#0e7490;color:#fff">👁️ ' + n + '</span>';
+  return '<span title="' + escHtml(libelles.join(', ')) + ('" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:#0e7490;color:#fff">' + lk('eye') + ' ') + n + '</span>';
 }
 
 function editUser(id) {
@@ -219,11 +224,11 @@ function editUser(id) {
         <div style="font-size:10px;color:var(--gray-text);margin-top:2px">Utilisé pour la récupération de mot de passe</div>
       </div>
       <div class="form-group">
-        <label class="form-label">📱 Tél. mobile</label>
+        <label class="form-label">${lk('smartphone')} Tél. mobile</label>
         <input class="form-control" id="f_telMobile" type="tel" value="${escHtml(u.TelMobile||u.Tel||'')}" placeholder="06 12 34 56 78">
       </div>
       <div class="form-group">
-        <label class="form-label">📞 Tél. professionnel</label>
+        <label class="form-label">${lk('phone')} Tél. professionnel</label>
         <input class="form-control" id="f_telPro" type="tel" value="${escHtml(u.TelPro||'')}" placeholder="05 61 00 00 00">
       </div>
       <div class="form-group">
@@ -237,13 +242,13 @@ function editUser(id) {
 
       <div class="form-group">
         <label class="form-label">Rôle</label>
-        <select class="form-control" id="f_role" onchange="_usrToggleAcces(this.value)">
+        <select class="form-control" id="f_role" data-lk-change="${_lkN}_usrToggleAcces(this.value)">
           ${rolesDispos.map(x => `<option ${u.Role===x?'selected':''}>${x}</option>`).join('')}
         </select>
       </div>
       <div class="form-group">
         <label class="form-label">Type de compte</label>
-        <select class="form-control" id="f_provider" onchange="document.getElementById('pwdGroup').style.display=(this.value==='local'?'block':'none');document.getElementById('emailGroup').style.display=(this.value==='local'?'block':'none')">
+        <select class="form-control" id="f_provider" data-lk-change="${_lkN}_utilFournisseurChange(this.value)">
           <option value="local" ${provider==='local'?'selected':''}>Local</option>
           <option value="microsoft" ${provider==='microsoft'?'selected':''}>Microsoft</option>
           <option value="google" ${provider==='google'?'selected':''}>Google</option>
@@ -276,10 +281,10 @@ function editUser(id) {
         <div style="display:flex;gap:16px;align-items:flex-start;margin-top:8px">
           ${u.PhotoUrl ? `<img src="${escHtml(u.PhotoUrl||'')}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--border);flex-shrink:0" alt="Photo">` : ''}
           <div style="font-size:12px;color:var(--text-secondary);line-height:1.7">
-            ${u.OfficeLocation ? `<div>📍 <strong>Bureau :</strong> ${escHtml(u.OfficeLocation||'')}</div>` : ''}
-            ${u.CompanyName ? `<div>🏢 <strong>Société :</strong> ${escHtml(u.CompanyName||'')}</div>` : ''}
-            ${u.ManagerName ? `<div>👤 <strong>Responsable :</strong> ${escHtml(u.ManagerName||'')}</div>` : ''}
-            ${u.MicrosoftId ? `<div style="opacity:.5">🔑 ID : ${u.MicrosoftId.substring(0,12)}…</div>` : ''}
+            ${u.OfficeLocation ? `<div>${lk('map-pin')} <strong>Bureau :</strong> ${escHtml(u.OfficeLocation||'')}</div>` : ''}
+            ${u.CompanyName ? `<div>${lk('building-complex')} <strong>Société :</strong> ${escHtml(u.CompanyName||'')}</div>` : ''}
+            ${u.ManagerName ? `<div>${lk('user')} <strong>Responsable :</strong> ${escHtml(u.ManagerName||'')}</div>` : ''}
+            ${u.MicrosoftId ? `<div style="opacity:.5">${lk('key-round')} ID : ${u.MicrosoftId.substring(0,12)}…</div>` : ''}
             ${!u.OfficeLocation && !u.CompanyName && !u.ManagerName ? '<div style="opacity:.5">Aucune donnée enrichie disponible</div>' : ''}
           </div>
         </div>
@@ -333,3 +338,7 @@ async function deleteUser(id) {
   });
 }
 
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+function _utilFournisseurChange(v) {
+  ['pwdGroup', 'emailGroup'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = v === 'local' ? 'block' : 'none'; });
+}

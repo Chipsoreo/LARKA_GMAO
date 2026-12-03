@@ -6,7 +6,7 @@
 Backend PHP sans framework, base PostgreSQL par client, frontend JavaScript sans build, installable en PWA.
 **Extensible par des modules qui ne contiennent aucun code.**
 
-[![Version](https://img.shields.io/badge/version-2.1.1%20(stable)-0a1628.svg)](Documentations/)
+[![Version](https://img.shields.io/badge/version-3.1.0%20(stable)-0a1628.svg)](Documentations/)
 [![Licence](https://img.shields.io/badge/licence-propri%C3%A9taire-red.svg)](LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir%20le%20projet-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/chipsoreo)
 [![PHP](https://img.shields.io/badge/PHP-8.3-777BB4.svg?logo=php&logoColor=white)](https://www.php.net/)
@@ -59,7 +59,7 @@ public, et l'ergonomie s'en ressent.
 
 ### Version
 
-**Version 2.1.1 (V2.1.1) — correctifs de la première version stable (2.1.0).** Larka s'installe sur un serveur Linux comme sur un poste
+**Version 3.1.0 (V3.1.0) — version stable : correctifs de sécurité et prise en charge de MySQL 8.** Larka s'installe sur un serveur Linux comme sur un poste
 Windows (d'un double-clic), avec une démonstration complète ; sauvegardes automatiques, politique de protection
 des données personnalisable par organisation, prérequis vérifiés avant toute installation ou mise à jour, aide
 intégrée propre à chaque rôle, interface en français et en anglais. Les nouveautés de chaque version sont
@@ -68,12 +68,12 @@ de Larka les affiche aussi.
 
 | Élément | Valeur | Où |
 |---|---|---|
-| Version applicative | `2.1.1` | `version.json` — source unique, lue par `api/Version.php` |
-| Libellé affiché | `V2.1.1` (une préversion : `V.Beta x.y.z`) | `LARKA_VERSION_LABEL`, bas de la page de connexion |
-| Service Worker | `2.1.1` | `SW_VERSION` (`sw.js`) |
-| Manifeste PWA | `2.1.1` | `manifest.webmanifest` |
-| Format des modules | `declaratif/1` · API d'extensions `1` | `ExtCapacites::VERSION_API` (révision interne `1.3`) |
-| Documentation | manuels v2.1 · DAT 2.1 | `Documentations/` ; l'écran **Aide** de l'application en reprend l'essentiel pour chaque rôle |
+| Version applicative | `3.1.0` | `version.json` — source unique, lue par `api/Version.php` |
+| Libellé affiché | `V3.1.0` (une préversion : `V.Beta x.y.z`) | `LARKA_VERSION_LABEL`, bas de la page de connexion |
+| Service Worker | `3.1.0` | `SW_VERSION` (`sw.js`) |
+| Manifeste PWA | `3.1.0` | `manifest.webmanifest` |
+| Format des modules | `declaratif/1` · API d'extensions `1` | `ExtCapacites::VERSION_API` (révision interne `1.4`) |
+| Documentation | manuels v3.0 · DAT 3.0 · référence du format 3.0 | `Documentations/` ; l'écran **Aide** de l'application en reprend l'essentiel pour chaque rôle |
 
 > Le paramètre `?v=` d'`index.html` n'est **pas** un numéro de version : c'est un
 > horodatage de cache navigateur, régénéré automatiquement à chaque déploiement
@@ -126,7 +126,7 @@ de Larka les affiche aussi.
 - 🪟 **Linux ou Windows** — serveur de production Nginx + PHP-FPM, ou poste autonome d'un double-clic (`Larka.cmd`).
 - ⬆️ **Mises à jour depuis l'interface** — nouvelle version détectée, installation validée à la main, archive signée (Ed25519), sauvegarde avant d'écrire et retour arrière ; ou depuis une archive (`./start.sh maj`, `Larka.cmd maj`), sans jamais réécrire `config.json` ni `.env`.
 - 🎬 **Démonstration « Ville de Larkaville »** — cinq ans d'activité fictive dans tous les modules, livrée dans `demo/` et proposée à l'installation.
-- 🧪 **24 suites d'épreuves automatisées** (≈ 1 900 contrôles) ; les plus rapides tournent avant chaque mise en production et refusent le déploiement si une protection tombe.
+- 🧪 **39 épreuves automatisées** (≈ 2 500 contrôles, volets PostgreSQL, MariaDB et MySQL compris) ; les plus rapides tournent avant chaque mise en production et refusent le déploiement si une protection tombe.
 
 ---
 
@@ -188,10 +188,10 @@ chaque appel.
 
 ### Ce qui est livré
 
-`extensions/` contient **7 modules**, 2 thèmes et 2 packs de langue prêts à
-installer : registre de clés, contrôles réglementaires, habilitations, annuaire
-de prestataires, réservation de bornes de recharge, démonstration d'images et
-moteur d'habillage. Ils servent autant d'exemples que d'outils.
+`extensions/` contient **6 modules**, 2 thèmes et le pack de langue anglais,
+prêts à installer : gestion des clés, compteurs et santé des installations,
+prestataires et habilitations, qualité de l'air intérieur, bornes de recharge et
+moteur d'apparence. Ils servent autant d'exemples que d'outils.
 
 ### Écrire le sien
 
@@ -233,7 +233,7 @@ php outils/langues/verifier-traduction.php extensions/langues/larka.langue-en/ex
 version du pack. `lang/complements.json` recense les libellés que le code assemble ou reçoit du serveur, et que
 l'extraction ne peut pas voir.
 
-Le pack anglais (`extensions/langues/larka.langue-en`, 4.2.1) est **livré et proposé à tous** : chaque utilisateur
+Le pack anglais (`extensions/langues/larka.langue-en`, 4.3.4) est **livré et proposé à tous** : chaque utilisateur
 le choisit (*Interface → Langue*), il s'applique aussi à l'écran de connexion, et il ne demande pas d'activer la
 couche de modules — ce ne sont que des libellés. Une version plus récente remplace d'elle-même un pack déjà installé.
 
@@ -262,7 +262,7 @@ s'installent un par un depuis l'écran **Modules**, capacité par capacité.
 | Serveur applicatif | PHP-FPM | 8.3 |
 | Serveur web | Nginx (reverse proxy, TLS, fichiers statiques) | ≥ 1.18 |
 | Base de données | PostgreSQL (une base par tenant) | ≥ 14 |
-| BDD (alternatives) | SQLite (poste autonome, Windows, démonstration) / MariaDB | ≥ 3.24 / ≥ 10.3 |
+| BDD (alternatives) | SQLite (poste autonome, Windows, démonstration) / MariaDB / MySQL | ≥ 3.24 / ≥ 10.4.3 / ≥ 8.0.13 |
 | TLS | Let's Encrypt (Certbot) — optionnel | — |
 | OS | Ubuntu / Debian — ou Windows 10/11 (poste autonome) | 22.04+ / 12+ |
 
@@ -650,7 +650,7 @@ Le port du moteur local (`11434`) **ne doit jamais être exposé** au réseau.
 
 ## ⬆️ Mises à jour
 
-La version installée est dans `version.json` (affichée sur la page de connexion : « V2.1.1 »).
+La version installée est dans `version.json` (affichée sur la page de connexion : « V3.1.0 »).
 
 **Détection automatique, installation validée.** Larka vérifie la source des versions (GitHub Releases de
 `mises_a_jour.depot`, ou un manifeste `latest.json`) au plus toutes les 12 h. Quand une version plus récente existe,
@@ -658,7 +658,7 @@ un bandeau la propose à l'administrateur du serveur (Super Admin ; Admin/Gestio
 nouveautés et coche une confirmation avant d'installer. Aussi : *Configuration → Version et mises à jour*.
 
 **Compatibilité vérifiée d'abord.** Chaque version déclare ses prérequis (bloc `prerequis` de son `version.json`,
-repris dans `latest.json`) : PHP, extensions, SQLite, PostgreSQL / MariaDB. Larka les compare au serveur avant
+repris dans `latest.json`) : PHP, extensions, SQLite, PostgreSQL / MariaDB / MySQL. Larka les compare au serveur avant
 tout téléchargement, puis sur l'archive avant d'écrire ; une version incompatible est présentée avec la raison
 (version de PHP trop ancienne, extension manquante…) mais ne s'installe pas. Hors interface :
 `php api/outils/prerequis.php --paquet=<dossier décompressé>`.
@@ -676,23 +676,9 @@ dans `config.json` (`mises_a_jour.cle_publique` est ignorée) : ce fichier se mo
 compte capable de le modifier ne doit pas pouvoir désigner qui a le droit d'envoyer du code au serveur. Pour la
 même raison, un retour arrière ne remet jamais l'outil de mise à jour ni la clé (`api/MiseAJour.php`,
 `api/CleEditeur.php`…), et une sauvegarde antérieure à la signature obligatoire ne se restaure qu'en ligne de
-commande sur le serveur. L'extension PHP **sodium** est requise. Changer de clé passe par une version de
-transition, signée avec l'ancienne : voir l'en-tête de `outils/publier-version.php`.
-
-> ⚠️ Un serveur vérifie avec la clé de la version qu'il a installée. Ne déployez donc sur un serveur que des
-> archives produites par `outils/publier-version.php` (clé inscrite) : un code dont `api/CleEditeur.php` est vide
-> refuse toute mise à jour par l'interface, et ne se met plus à jour que par réinstallation manuelle.
+commande sur le serveur. L'extension PHP **sodium** est requise.
 
 ```bash
-# Éditeur — une fois : paire de clés (la publique est écrite dans api/CleEditeur.php)
-php outils/publier-version.php --generer-cles
-# … ou, avec une clé privée existante : inscrire seulement la clé publique
-php outils/publier-version.php --ecrire-cle-publique --cle ~/.larka-publication.key
-# Éditeur — à chaque version : version.json, ?v=, zip, .sha256, .sig, latest.json
-# (canal : celui de version.json, sauf --canal Beta pour une préversion — alors gh … --prerelease)
-php outils/publier-version.php --version 2.1.1 --notes notes.md
-gh release create v2.1.1 dist/LARKA_GMAO-2.1.1.zip dist/LARKA_GMAO-2.1.1.zip.sha256 dist/LARKA_GMAO-2.1.1.zip.sig --notes-file notes.md
-
 # Serveur — sans interface (ou si les fichiers ne sont pas inscriptibles par PHP)
 sudo -u www-data php /var/www/gmao/api/outils/mise-a-jour.php --verifier
 sudo -u www-data php /var/www/gmao/api/outils/mise-a-jour.php --installer
@@ -703,9 +689,9 @@ l'installation — cela remplaçait aussi les réglages des modules (`extensions
 `config.json` ou de `.env` présente dans l'archive. Utilisez :
 
 ```bash
-./start.sh maj LARKA_GMAO-2.1.1.zip            # Linux (dev ou production : écrit avec le propriétaire des fichiers)
-Larka.cmd maj LARKA_GMAO-2.1.1.zip             # Windows
-php api/outils/mise-a-jour.php --archive LARKA_GMAO-2.1.1.zip   # directement
+./start.sh maj LARKA_GMAO-3.1.0.zip            # Linux (dev ou production : écrit avec le propriétaire des fichiers)
+Larka.cmd maj LARKA_GMAO-3.1.0.zip             # Windows
+php api/outils/mise-a-jour.php --archive LARKA_GMAO-3.1.0.zip   # directement
 ```
 
 Mêmes protections que la mise à jour en ligne (config.json, `.env`, `config.key`, `data/`, `php/` et les réglages
@@ -716,8 +702,8 @@ dossier de Larka, son dossier parent ou Téléchargements.
 
 > **Depuis une 2.1.0** (son outil ne sait pas encore lire une archive) : décompressez la nouvelle version **à côté**,
 > puis, depuis ce nouveau dossier, désignez l'installation à mettre à jour :
-> `./start.sh maj --cible /chemin/de/larka LARKA_GMAO-2.1.1.zip --sans-signature`
-> (Windows : `Larka.cmd maj --cible C:\chemin\de\Larka LARKA_GMAO-2.1.1.zip --sans-signature`).
+> `./start.sh maj --cible /chemin/de/larka LARKA_GMAO-3.1.0.zip --sans-signature`
+> (Windows : `Larka.cmd maj --cible C:\chemin\de\Larka LARKA_GMAO-3.1.0.zip --sans-signature`).
 > Le dossier décompressé peut ensuite être supprimé. Les versions suivantes : `./start.sh maj` dans l'installation.
 
 **Les scripts ne réécrivent plus la configuration.** `./start.sh` (setup, start, sharepoint, --host/--port) et
@@ -781,7 +767,7 @@ Repartir de zéro (**destructif**) : `./start.sh reset && ./start.sh start`.
 larka/
 ├── index.html              Coquille SPA / PWA (porte le ?v= des assets)
 ├── manifest.webmanifest    Métadonnées PWA
-├── sw.js                   Service Worker (push) — v2.1.1
+├── sw.js                   Service Worker (push) — v3.1.0
 ├── router.php              Routeur du serveur PHP intégré (dev / autonome / Windows)
 ├── start.sh  Makefile      Lanceur unifié + raccourcis
 ├── Larka.cmd               Lanceur Windows (double-clic) — voir deploy/windows/
@@ -803,7 +789,7 @@ larka/
 │   ├── AssistantTools.php  Outils de l'assistant IA
 │   ├── Assistant*.php      Moteur « fiable » : Langue, Comprehension, Moteur, Demandeur,
 │   │                       Interprete (recours au modèle, contraint), Fiable (enchaînement), LLM
-│   ├── routes/             26 modules (auth, inventaire, maintenance, urgences, assistant, rgpd, aide, …)
+│   ├── routes/             32 modules (auth, inventaire, maintenance, connect, supervision, assistant, rgpd, aide, …)
 │   ├── outils/             En ligne de commande : sauvegarde-auto, prerequis, mise-a-jour, postgresql
 │   └── extensions/         Couche des modules déclaratifs
 │       ├── Registre.php    Installation, activation, rôles accordés, exécution
@@ -812,19 +798,19 @@ larka/
 │       ├── declaratif/     Schema · Moteur · Expression (91 fn) · Condition (33 op)
 │       ├── securite/       Médiation des requêtes, politique de données, surveillance
 │       └── outils/         construire-paquet.php (fabrique un .larka)
-├── js/                     Frontend : cœur + 36 pages + filtres (lazy-loadés)
+├── js/                     Frontend : cœur + 41 pages + filtres (lazy-loadés)
 │   ├── declaratif.js       Rendu des écrans décrits par un module
 │   ├── extensions.js       Chargement des modules côté client
 │   └── vendor/             Leaflet (cartes) · pdf.js (plans PDF) · SheetJS (import Excel)
 │                           — servis par Larka, aucun CDN tiers (ZXing : js/zxing-browser.min.js)
-├── css/                    10 feuilles de style + polices WOFF2 embarquées
+├── css/                    12 feuilles de style + polices WOFF2 embarquées
 ├── lang/                   fr.json (catalogue des libellés) · en.json (traduction, ligne pour ligne)
 │                           · complements.json (libellés que l'extraction ne voit pas)
 ├── oauth/                  Callbacks OAuth (microsoft.php, google.php)
 ├── extensions/             Modules livrés : modules/ · themes/ · langues/ · config/
 ├── outils/                 Développement uniquement — NON déployé
 │   ├── verifier-module.php Valide une déclaration contre le schéma du serveur
-│   ├── epreuves/           22 suites PHP + 2 JS, ≈ 1 900 contrôles (voir epreuves/README.md)
+│   ├── epreuves/           33 suites PHP + 3 JS, ≈ 2 500 contrôles (voir epreuves/README.md)
 │   └── langues/            Extraction des libellés, construction et vérification des packs de langue
 ├── demo/                   Démonstration « Ville de Larkaville » (données fictives) — NON déployée
 ├── deploy/                 install.sh · nginx.conf · php-fpm-gmao.conf · gmao.service
@@ -842,84 +828,13 @@ larka/
 
 ---
 
-## 🐙 Publier sur GitHub
-
-Dépôt : <https://github.com/Chipsoreo/LARKA_GMAO>. `config.json`, `.env`, les clés (`*.key`), les bases et les
-données d'exécution sont exclus par `.gitignore` : ils ne partent jamais sur GitHub. L'archive « GitHub » d'une
-version (`LARKA_GMAO-2.1.1-github.zip`, dossier `LARKA_GMAO/`) contient exactement ce que le dépôt doit suivre,
-démonstration comprise (`demo/`) — mais ni PHP pour Windows, ni base, journaux ou sauvegardes.
-
-**Mettre à jour le dépôt** (il contient déjà une version) : on remplace son contenu, l'historique est conservé ;
-les fichiers qui n'existent plus dans la nouvelle version disparaissent aussi du dépôt.
-Depuis le dossier où se trouve le zip :
-
-```powershell
-# Windows (PowerShell) — Git pour Windows installé
-Expand-Archive LARKA_GMAO-2.1.1-github.zip -DestinationPath larka-2.1.1
-git clone https://github.com/Chipsoreo/LARKA_GMAO.git depot-larka
-cd depot-larka
-git rm -r -q .                                  # retire l'ancienne version (l'historique reste)
-Get-ChildItem -Force ..\larka-2.1.1\LARKA_GMAO | Copy-Item -Destination . -Recurse -Force
-git add -A
-git commit -m "Larka V2.1.1"
-git push
-```
-
-```bash
-# Linux, macOS ou Git Bash (Nobara, Fedora : sudo dnf install git unzip gh)
-unzip -q LARKA_GMAO-2.1.1-github.zip -d larka-2.1.1
-git clone https://github.com/Chipsoreo/LARKA_GMAO.git depot-larka
-cd depot-larka
-git rm -r -q .                                  # retire l'ancienne version (l'historique reste)
-cp -a ../larka-2.1.1/LARKA_GMAO/. .
-git add -A
-git commit -m "Larka V2.1.1"
-git push
-```
-
-**Premier envoi** (dépôt GitHub vide) : dans le dossier `LARKA_GMAO` décompressé,
-`git init`, `git add .`, `git commit -m "Larka V2.1.1"`, `git branch -M main`,
-`git remote add origin https://github.com/Chipsoreo/LARKA_GMAO.git`, puis `git push -u origin main`.
-
-Au premier `git push`, Git demande de se connecter à GitHub : fenêtre du navigateur sous Windows ; sous Linux,
-lancez d'abord `gh auth login` (ou donnez un jeton d'accès personnel en guise de mot de passe). Sur un poste
-neuf, Git veut aussi un nom et une adresse : `git config --global user.name "…"` et `user.email "…"`. Par le site (*Add file → Upload files*), GitHub n'accepte que
-100 fichiers par envoi, et Larka en compte plus de 300 : préférez git, ou GitHub Desktop.
-
-**Release** (c'est elle que les serveurs détectent pour la mise à jour automatique). `notes.md` : les notes de
-la version. L'écran de mise à jour de Larka les affiche telles quelles, en texte brut et dans la limite de 8 000
-caractères : préférez des listes simples aux tableaux.
-
-```bash
-# paquet + empreinte + signature (OBLIGATOIRE : les serveurs refusent toute version
-# non signée), puis release. Une seule fois, avant la première publication :
-# php outils/publier-version.php --generer-cles
-# (--reconstruire : 2.1.1 est déjà la version inscrite dans version.json ; inutile pour les suivantes.
-#  Le canal est celui de version.json : Stable. Une préversion : --canal Beta, et gh … --prerelease)
-php outils/publier-version.php --version 2.1.1 --notes notes.md --reconstruire
-git commit -am "Publication 2.1.1" && git push      # l'outil rafraîchit le ?v= d'index.html
-gh release create v2.1.1 dist/LARKA_GMAO-2.1.1.zip dist/LARKA_GMAO-2.1.1.zip.sha256 \
-    dist/LARKA_GMAO-2.1.1.zip.sig --title "Larka V2.1.1" --notes-file notes.md
-# (gh crée l'étiquette v2.1.1 ; sans le .sig, la version est refusée par tous les serveurs)
-```
-
-Sans l'outil `gh` : GitHub → *Releases* → *Draft a new release*, choisir l'étiquette `v2.1.1`, joindre le `.zip`,
-le `.sha256` **et le `.sig`** — et rien d'autre. Version stable : ne cochez pas *Set as a pre-release* (à cocher
-pour une préversion).
-
-La **démonstration** est dans le dépôt, dans `demo/` (un seul fichier, ≈ 14 Mo) : une copie fraîche la propose
-d'emblée. Ne la joignez pas à une release : une installation plus ancienne pourrait la prendre pour
-l'archive de la mise à jour, et refuserait alors la version, faute de signature.
-
----
-
 ## 🤝 Contribuer
 
 Les contributions sont les bienvenues. Quelques points utiles :
 
 - Lancez `./start.sh doctor` avant d'ouvrir une issue d'installation.
 - Avant un commit : `php -l` sur les fichiers PHP modifiés et `node --check` sur les fichiers JS.
-- Avant une livraison : `bash outils/epreuves/toutes.sh` (≈ 1 900 contrôles ;
+- Avant une livraison : `bash outils/epreuves/toutes.sh` (≈ 2 500 contrôles ;
   huit suites demandent une base configurée, SQLite suffit ;
   `LARKA_EPREUVE_PG="host=…;port=…;dbname=…;user=…;password=…"` ajoute les volets
   PostgreSQL). `./start.sh prod` lance les plus rapides tout seul et **refuse de

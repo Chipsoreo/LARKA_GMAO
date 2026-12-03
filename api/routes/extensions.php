@@ -150,7 +150,9 @@ if ($action === 'ext_reglages') {
     $id = (string)($_GET['extension'] ?? '');
     if (!preg_match('/^[a-z0-9\-]+\.[a-z0-9\-]+$/', $id)) json_error('Identifiant invalide.', 400);
 
-    $fichier = dirname(__DIR__, 2) . '/data/extensions/' . $id . '.reglages.json';
+    require_once __DIR__ . '/../extensions/Paquet.php';
+    $fichier = ExtPaquet::fichierReglages($id);   // propre au client (multi-tenant)
+    if ($fichier === null) json_error('Identifiant invalide.', 400);
     if ($method === 'GET') {
         json_ok(is_file($fichier) ? (json_decode(file_get_contents($fichier), true) ?: []) : []);
     }
@@ -211,7 +213,7 @@ require_once __DIR__ . '/../extensions/Fichiers.php';
  * Le module est-il actif, ouvert à CE rôle, et ce dossier déclaré ?
  * Rend [manifeste, déclaration].
  *
- * ⚠️ LE RÔLE DE L'APPELANT N'ÉTAIT PAS REGARDÉ.
+ * LE RÔLE DE L'APPELANT N'ÉTAIT PAS REGARDÉ.
  *
  * Ces routes se contentaient de `require_auth()` : n'importe quel compte
  * authentifié — un demandeur, un visionneur — pouvait lister et TÉLÉCHARGER

@@ -9,8 +9,9 @@
 /**
  * Larka — Routes : Maintenance
  *
- * Actions : interventions (CRUD), interv_autonumero, valider_intervention,
- *           archiver_intervention, contrats (CRUD)
+ * Actions : interventions (CRUD), import_interventions, interv_autonumero, valider_intervention,
+ *           archiver_intervention, contrats (CRUD), plans_maintenance (CRUD :
+ *           plans préventifs et de contrôle réglementaire)
  */
 
 // ── Interventions ─────────────────────────────────────────────────────────────
@@ -33,7 +34,7 @@ if ($action === 'realiser_prevue' && $method === 'POST') {
     json_ok('OK');
 }
 
-// ⚠️ CES ROUTES DE LECTURE N'ÉTAIENT GARDÉES QUE PAR require_auth().
+// CES ROUTES DE LECTURE N'ÉTAIENT GARDÉES QUE PAR require_auth().
 // La route « interventions » exige require_lecture(… 'interventions' …), mais
 // « interventions_prevues », « interventions_archivees » et
 // « facture_interventions » renvoyaient les MÊMES fiches (i.* : montants,
@@ -250,7 +251,7 @@ if ($action === 'interventions_archivees' && $method === 'GET') {
 if ($action === 'interventions') {
     $user = require_auth(); require_lecture($user, ['Admin','Gestionnaire','Visionneur'], 'interventions', $db);
     if ($method==='GET') {
-        // ⚠️ FIX PERFS : pagination opt-in. Si le client envoie ?paginated=1,
+        // FIX PERFS : pagination opt-in. Si le client envoie ?paginated=1,
         // on retourne {items, total, limit, offset} ; sinon, comportement
         // legacy (toute la liste) — pour ne pas casser le frontend existant.
         if (!empty($_GET['paginated'])) {
@@ -265,7 +266,7 @@ if ($action === 'interventions') {
             json_ok($db->getAllInterventions());
         }
     }
-    // ⚠️ L'ÉCRITURE N'ÉTAIT GARDÉE QUE PAR require_lecture().
+    // L'ÉCRITURE N'ÉTAIT GARDÉE QUE PAR require_lecture().
     // Un visionneur — et un demandeur à qui l'onglet avait été ouvert en
     // consultation — pouvait créer, modifier et SUPPRIMER des interventions
     // (avec leurs documents, lignes de stock et devis). require_lecture() est
@@ -273,10 +274,18 @@ if ($action === 'interventions') {
     // gestion, comme partout ailleurs.
     require_role($user, ['Admin','Gestionnaire']);
     if ($method==='POST') {
-        $nouvelId = $db->addIntervention(get_body(), $user['Login']);
+        $b = get_body();
+        $nouvelId = $db->addIntervention($b, $user['Login']);
+        // Cases complémentaires de la fiche (fusionnées : une case absente n'est pas effacée).
+        if (is_array($b['champsPerso'] ?? null)) $db->setChampsPersoValeurs('interventions', $nouvelId, $b['champsPerso']);
         json_ok(['id' => $nouvelId]);
     }
-    if ($method==='PUT')    { $db->updateIntervention($id, get_body(), $user['Login']); json_ok('OK'); }
+    if ($method==='PUT') {
+        $b = get_body();
+        $db->updateIntervention($id, $b, $user['Login']);
+        if (is_array($b['champsPerso'] ?? null)) $db->setChampsPersoValeurs('interventions', $id, $b['champsPerso']);
+        json_ok('OK');
+    }
     if ($method==='DELETE') {
         // Raison optionnelle de la suppression (saisie côté UI). Comme la
         // ligne est physiquement supprimée, on garde une trace dans le log
@@ -303,6 +312,53 @@ if ($action === 'interventions') {
     }
 }
 
+// ── Import d'interventions (Excel / CSV lu par le navigateur) ────────────────
+// Curatives, préventives, contrôles réglementaires, divers : voir
+// api/ImportInterventions.php. dryRun : aperçu sans rien modifier.
+if ($action === 'import_interventions') {
+    $user = require_auth(); require_role($user, ['Admin','Gestionnaire']);
+    if ($method !== 'POST') json_error('Méthode invalide.', 405);
+    @ini_set('memory_limit', '512M');
+    @set_time_limit(300);
+    require_once __DIR__ . '/../ImportInterventions.php';
+    try {
+        json_ok((new ImportInterventions($db, (string)$user['Login']))->executer(get_body()));
+    } catch (\InvalidArgumentException $e) {
+        json_error($e->getMessage(), 400);
+    }
+}
+
+// ── Plans préventifs et de contrôle réglementaire ───────────────────────────
+// Un plan prévoit plusieurs passages du même genre dans l'année ; chaque passage
+// est une intervention (voir Database::planSynchroniser). Lecture : mêmes
+// droits que les interventions, dont ils font partie ; écriture : gestion.
+if ($action === 'plans_maintenance') {
+    $user = require_auth(); require_lecture($user, ['Admin','Gestionnaire','Visionneur'], 'interventions', $db);
+    if ($method === 'GET') {
+        $nature = isset($_GET['nature']) ? (string)$_GET['nature'] : null;
+        if ($nature !== null && $nature !== '' && !in_array($nature, Database::PLAN_NATURES, true)) json_error('Nature inconnue.', 400);
+        if ($id) {
+            $plan = $db->getPlanMaintenance($id);
+            if (!$plan) json_error('Plan introuvable.', 404);
+            json_ok($plan);
+        }
+        json_ok($db->getPlansMaintenance($nature, isset($_GET['annee']) ? (int)$_GET['annee'] : null));
+    }
+    require_role($user, ['Admin','Gestionnaire']);
+    try {
+        if ($method === 'POST')   json_ok(['id' => $db->addPlanMaintenance(get_body(), $user['Login'])]);
+        if ($method === 'PUT')    { if (!$id) json_error('Plan manquant.', 400); $db->updatePlanMaintenance($id, get_body(), $user['Login']); json_ok('OK'); }
+        if ($method === 'DELETE') {
+            if (!$id) json_error('Plan manquant.', 400);
+            [$sup, $gardes] = $db->deletePlanMaintenance($id, $user['Login']);
+            json_ok(['supprimes' => $sup, 'gardes' => $gardes]);
+        }
+    } catch (\InvalidArgumentException $e) {
+        json_error($e->getMessage(), 400);
+    }
+    json_error('Méthode non prise en charge.', 405);
+}
+
 // ── Devis interventions ──────────────────────────────────────────────────────
 if ($action === 'interv_devis') {
     $user = require_auth(); require_role($user, ['Admin','Gestionnaire']);
@@ -311,6 +367,39 @@ if ($action === 'interv_devis') {
     if ($method==='POST')   json_ok(['id' => $db->addDevisIntervention($intervId, get_body())]);
     if ($method==='PUT')    { $db->updateDevisIntervention($id, get_body()); json_ok('OK'); }
     if ($method==='DELETE') { $db->deleteDevisIntervention($id); json_ok('OK'); }
+}
+
+/**
+ * Contrôle serveur d'une part de facture ventilée sur une intervention
+ * (api/FacturesVentilation.php) : montant lisible au centime, et pour une
+ * facture Chorus Pro, signe de la facture et somme jamais supérieure au TTC.
+ * Rend le corps avec le montant normalisé ; coupe la requête sinon.
+ */
+if (!function_exists('_facture_ventilation_controlee')) {
+    function _facture_ventilation_controlee(Database $db, array $body, ?int $ligneId, ?int $intervId = null): array {
+        require_once __DIR__ . '/../FacturesVentilation.php';
+        $fid = (int)($body['factureId'] ?? 0);
+        if ($fid <= 0) {
+            // Facture créée à la volée : ses montants doivent être lisibles.
+            [$body, $err] = FacturesVentilation::corpsModification([], $body);
+            if ($err !== null) json_error($err, 400);
+            $c = Montant::centimes($body['montantLigne'] ?? 0);
+            if ($c === null) json_error('Montant pour cette intervention invalide.', 400);
+            $body['montantLigne'] = Montant::euros($c);
+            return $body;
+        }
+        $f = $db->getFactureById($fid);
+        if (!$f) json_error('Facture introuvable.', 404);
+        // Rattacher une intervention déjà liée revient à modifier SA ligne : même contrôle, sa part actuelle exclue.
+        if ($ligneId === null && $intervId !== null) {
+            $ex = $db->fetchOne('SELECT Id FROM FactureInterventions WHERE FactureId = :f AND InterventionId = :i', ['f' => $fid, 'i' => $intervId]);
+            if ($ex) $ligneId = (int)($ex['Id'] ?? $ex['id']);
+        }
+        [$c, $err] = FacturesVentilation::controlerPart($db, $f, $body['montantLigne'] ?? 0, $ligneId);
+        if ($err !== null) json_error($err, 422);
+        $body['montantLigne'] = Montant::euros($c);
+        return $body;
+    }
 }
 
 // ── Factures (regroupement d'interventions) ──────────────────────────────────
@@ -326,8 +415,66 @@ if ($action === 'factures') {
     $user = require_auth(); require_role($user, ['Admin','Gestionnaire','Visionneur']);
     if ($method==='GET')    json_ok($db->getAllFactures());
     if ($method==='POST')   { require_role($user, ['Admin','Gestionnaire']); json_ok(['id' => $db->addFacture(get_body(), $user['Login'])]); }
-    if ($method==='PUT')    { require_role($user, ['Admin','Gestionnaire']); $db->updateFacture($id, get_body(), $user['Login']); json_ok('OK'); }
+    if ($method==='PUT')    {
+        require_role($user, ['Admin','Gestionnaire']);
+        // Facture importée de Chorus Pro : numéro, montants, fournisseur et date font foi
+        // (relus sur Chorus) et ne se modifient pas depuis le navigateur.
+        require_once __DIR__ . '/../FacturesVentilation.php';
+        $fAct = $id ? $db->getFactureById((int)$id) : null;
+        if (!$fAct) json_error('Facture introuvable.', 404);
+        [$corps, $errF, $ignores] = FacturesVentilation::corpsModification($fAct, get_body());
+        if ($errF !== null) json_error($errF, 400);
+        if ($ignores && class_exists('SecurityLog')) {
+            SecurityLog::audit('facture_chorus_modif_refusee', ['login' => (string)($user['Login'] ?? ''), 'role' => (string)($user['Role'] ?? ''),
+                'target_action' => 'facture #' . (int)$id, 'success' => false, 'reason' => 'montants Chorus Pro non modifiables']);
+        }
+        $db->updateFacture($id, $corps, $user['Login']);
+        json_ok($ignores ? ['message' => 'Les montants, le numéro, le fournisseur et la date d\'une facture Chorus Pro ne se modifient pas : ils ont été conservés.'] : 'OK');
+    }
     if ($method==='DELETE') { require_role($user, ['Admin','Gestionnaire']); $db->deleteFacture($id, $user['Login']); json_ok('OK'); }
+}
+
+// ── Service fait d'une facture, déduit de ses interventions ──────────────────
+// GET  : état (interventions rattachées, terminées, constatation).
+// POST : constater — { date (AAAA-MM-JJ, défaut aujourd'hui), motif }. Si une
+//        intervention n'est pas terminée, le motif est exigé : Larka avertit,
+//        il ne bloque pas.
+// DELETE : annuler une constatation — motif exigé, tracé.
+// Rien n'est envoyé à Chorus Pro : le traitement de la facture y reste libre.
+if ($action === 'facture_service_fait') {
+    $user = require_auth(); require_role($user, ['Admin','Gestionnaire']);
+    $fid = (int)($_GET['facture_id'] ?? 0);
+    $etat = $fid > 0 ? $db->etatServiceFait($fid) : null;
+    if (!$etat) json_error('Facture introuvable.', 404);
+    $trace = function (string $quoi, string $motif) use ($user, $etat) {
+        if (class_exists('SecurityLog')) SecurityLog::audit('service_fait', ['login' => (string)($user['Login'] ?? ''), 'role' => (string)($user['Role'] ?? ''),
+            'action' => $quoi, 'target_action' => 'facture ' . $etat['numero'] . ' (#' . $etat['facture_id'] . ')', 'reason' => mb_substr($motif, 0, 200), 'success' => true]);
+    };
+    if ($method === 'GET') json_ok($etat);
+    if ($method === 'POST') {
+        $b = get_body();
+        $motif = mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/u', ' ', (string)($b['motif'] ?? ''))), 0, 500);
+        $date = (string)($b['date'] ?? date('Y-m-d'));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate((int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) json_error('Date invalide.', 400);
+        if ($date > date('Y-m-d')) json_error('Le service fait ne peut pas être daté dans le futur.', 400);
+        if ($etat['etat'] === 'constate') json_error('Service fait déjà constaté le ' . $etat['date'] . ' par ' . $etat['par'] . '.', 409);
+        if ($etat['etat'] !== 'pret' && $motif === '') {
+            json_error($etat['nb'] === 0
+                ? 'Aucune intervention n\'est rattachée à cette facture : indiquez un motif pour constater le service fait quand même.'
+                : ($etat['nb'] - $etat['terminees']) . ' intervention(s) non terminée(s) : indiquez un motif pour constater le service fait quand même.', 400);
+        }
+        $db->constaterServiceFait($fid, $date, (string)($user['Login'] ?? ''), $motif);
+        $trace('constater', $motif);
+        json_ok($db->etatServiceFait($fid));
+    }
+    if ($method === 'DELETE') {
+        $motif = mb_substr(trim((string)($_GET['motif'] ?? (get_body()['motif'] ?? ''))), 0, 500);
+        if ($motif === '') json_error('Indiquez le motif de l\'annulation.', 400);
+        if ($etat['etat'] !== 'constate') json_error('Aucun service fait constaté sur cette facture.', 400);
+        $db->annulerServiceFait($fid, (string)($user['Login'] ?? ''));
+        $trace('annuler', $motif);
+        json_ok($db->etatServiceFait($fid));
+    }
 }
 
 // Interventions rattachées à une facture (vue détail / regroupement)
@@ -348,10 +495,26 @@ if ($action === 'interv_factures') {
         $body = get_body();
         // Trace l'auteur pour la facture créée à la volée (champ technique).
         $body['__login'] = $user['Login'] ?? '';
+        if (!$db->fetchOne('SELECT Id FROM Interventions WHERE Id = :id', ['id' => $intervId])) json_error('Intervention introuvable.', 404);
+        $body = _facture_ventilation_controlee($db, $body, null, $intervId);
         json_ok(['id' => $db->attachFactureToIntervention($intervId, $body)]);
     }
-    if ($method==='PUT')    { if ($id === null) json_error('Identifiant de liaison manquant.'); $db->updateFactureLigne($id, get_body()); json_ok('OK'); }
-    if ($method==='DELETE') { if ($id === null) json_error('Identifiant de liaison manquant.'); $db->detachFactureLigne($id); json_ok('OK'); }
+    if ($method==='PUT')    {
+        if ($id === null) json_error('Identifiant de liaison manquant.');
+        $lien = $db->fetchOne('SELECT FactureId, InterventionId FROM FactureInterventions WHERE Id = :id', ['id' => (int)$id]);
+        // La ligne doit appartenir à l'intervention de l'URL (pas de modification d'une ligne quelconque par son Id).
+        if (!$lien || (int)($lien['InterventionId'] ?? $lien['interventionid'] ?? 0) !== $intervId) json_error('Liaison introuvable.', 404);
+        $body = get_body();
+        $body['factureId'] = (int)($lien['FactureId'] ?? $lien['factureid'] ?? 0);
+        $body = _facture_ventilation_controlee($db, $body, (int)$id);
+        $db->updateFactureLigne($id, $body); json_ok('OK');
+    }
+    if ($method==='DELETE') {
+        if ($id === null) json_error('Identifiant de liaison manquant.');
+        $lien = $db->fetchOne('SELECT InterventionId FROM FactureInterventions WHERE Id = :id', ['id' => (int)$id]);
+        if (!$lien || (int)($lien['InterventionId'] ?? $lien['interventionid'] ?? 0) !== $intervId) json_error('Liaison introuvable.', 404);
+        $db->detachFactureLigne($id); json_ok('OK');
+    }
 }
 
 // Lier une facture (existante OU nouvelle) à une intervention CHOISIE — qui peut
@@ -365,6 +528,8 @@ if ($action === 'facture_link' && $method === 'POST') {
     $body['__login'] = $user['Login'] ?? '';
     $targetInterv = (int)($body['interventionId'] ?? 0);
     if ($targetInterv <= 0) json_error('Intervention cible manquante.');
+    if (!$db->fetchOne('SELECT Id FROM Interventions WHERE Id = :id', ['id' => $targetInterv])) json_error('Intervention introuvable.', 404);
+    $body = _facture_ventilation_controlee($db, $body, null, $targetInterv);
     json_ok(['id' => $db->attachFactureToIntervention($targetInterv, $body)]);
 }
 
@@ -372,7 +537,7 @@ if ($action === 'facture_link' && $method === 'POST') {
 if ($action === 'contrats') {
     $user = require_auth(); require_lecture($user, ['Admin','Gestionnaire','Visionneur'], 'contrats', $db);
     if ($method==='GET')    json_ok($db->getAllContrats());
-    // ⚠️ CORRECTIF SÉCURITÉ : POST et PUT s'exécutaient juste après la garde de
+    // CORRECTIF SÉCURITÉ : POST et PUT s'exécutaient juste après la garde de
     // LECTURE, qui admet le Visionneur — un compte en consultation pouvait donc
     // créer et modifier des contrats. Seul DELETE re-vérifiait. La garde
     // d'écriture est désormais posée avant toute modification, comme sur les

@@ -116,8 +116,8 @@ const FiltresEngine = {
     if (!config) return '';
     const count = this.activeCount(page);
     const badge = count > 0 ? `<span style="background:var(--blue,#2563eb);color:#fff;border-radius:50%;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;margin-left:4px">${count}</span>` : '';
-    return `<button class="btn btn-ghost btn-sm" id="btnFiltresAvance" onclick="FiltresEngine.toggle('${page}')" style="white-space:nowrap;display:flex;align-items:center;gap:4px" title="Recherche avancée">
-      🔎 Recherche avancée${badge}
+    return `<button class="btn btn-ghost btn-sm" id="btnFiltresAvance" data-lk-click="${_lkN}FiltresEngine.toggle(${jsArg(page)})" style="white-space:nowrap;display:flex;align-items:center;gap:4px" title="Recherche avancée">
+      ${lk('search')} Recherche avancée${badge}
     </button>`;
   },
 
@@ -141,36 +141,36 @@ const FiltresEngine = {
       switch (f.type) {
         case 'select': {
           const opts = typeof f.options === 'function' ? f.options() : (f.options || []);
-          fieldsHtml += `<select class="form-control" style="font-size:12px;width:100%" onchange="FiltresEngine._onChange('${page}','${f.key}',this.value)" id="ff_${f.key}">`;
+          fieldsHtml += `<select class="form-control" style="font-size:12px;width:100%" data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(page)},${jsArg(f.key)},this.value)" id="ff_${f.key}">`;
           fieldsHtml += `<option value="">— Tous —</option>`;
           opts.forEach(o => {
             const oVal = typeof o === 'object' ? o.value : o;
             const oLbl = typeof o === 'object' ? o.label : o;
-            fieldsHtml += `<option value="${oVal}" ${val===String(oVal)?'selected':''}>${oLbl}</option>`;
+            fieldsHtml += `<option value="${escHtml(oVal)}" ${val===String(oVal)?'selected':''}>${escHtml(oLbl)}</option>`;   // FIX XSS : valeurs issues des données
           });
           fieldsHtml += `</select>`;
           break;
         }
         case 'text':
-          fieldsHtml += `<input class="form-control" type="text" style="font-size:12px;width:100%" placeholder="${f.placeholder||'…'}" value="${typeof escHtml==='function'?escHtml(val):val}" id="ff_${f.key}" autocomplete="off" oninput="FiltresEngine._onInput('${page}','${f.key}',this.value)">`;
+          fieldsHtml += `<input class="form-control" type="text" style="font-size:12px;width:100%" placeholder="${f.placeholder||'…'}" value="${typeof escHtml==='function'?escHtml(val):val}" id="ff_${f.key}" autocomplete="off" data-lk-input="${_lkN}FiltresEngine._onInput(${jsArg(page)},${jsArg(f.key)},this.value)">`;
           break;
         case 'date':
-          fieldsHtml += `<input class="form-control" type="date" style="font-size:12px;width:100%" value="${val}" id="ff_${f.key}" onchange="FiltresEngine._onChange('${page}','${f.key}',this.value)">`;
+          fieldsHtml += `<input class="form-control" type="date" style="font-size:12px;width:100%" value="${val}" id="ff_${f.key}" data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(page)},${jsArg(f.key)},this.value)">`;
           break;
         case 'daterange':
           const valFrom = state[f.key + '_from'] || '';
           const valTo   = state[f.key + '_to'] || '';
           fieldsHtml += `<div style="display:flex;gap:6px">
-            <input class="form-control" type="date" style="font-size:12px;flex:1" value="${valFrom}" id="ff_${f.key}_from" onchange="FiltresEngine._onChange('${page}','${f.key}_from',this.value)" title="Du">
-            <input class="form-control" type="date" style="font-size:12px;flex:1" value="${valTo}" id="ff_${f.key}_to" onchange="FiltresEngine._onChange('${page}','${f.key}_to',this.value)" title="Au">
+            <input class="form-control" type="date" style="font-size:12px;flex:1" value="${valFrom}" id="ff_${f.key}_from" data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(page)},'${f.key}_from',this.value)" title="Du">
+            <input class="form-control" type="date" style="font-size:12px;flex:1" value="${valTo}" id="ff_${f.key}_to" data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(page)},'${f.key}_to',this.value)" title="Au">
           </div>`;
           break;
         case 'number': {
           const valMin = state[f.key + '_min'] || '';
           const valMax = state[f.key + '_max'] || '';
           fieldsHtml += `<div style="display:flex;gap:6px">
-            <input class="form-control" type="number" style="font-size:12px;flex:1" value="${valMin}" placeholder="Min" id="ff_${f.key}_min" oninput="FiltresEngine._onInput('${page}','${f.key}_min',this.value)">
-            <input class="form-control" type="number" style="font-size:12px;flex:1" value="${valMax}" placeholder="Max" id="ff_${f.key}_max" oninput="FiltresEngine._onInput('${page}','${f.key}_max',this.value)">
+            <input class="form-control" type="number" style="font-size:12px;flex:1" value="${valMin}" placeholder="Min" id="ff_${f.key}_min" data-lk-input="${_lkN}FiltresEngine._onInput(${jsArg(page)},'${f.key}_min',this.value)">
+            <input class="form-control" type="number" style="font-size:12px;flex:1" value="${valMax}" placeholder="Max" id="ff_${f.key}_max" data-lk-input="${_lkN}FiltresEngine._onInput(${jsArg(page)},'${f.key}_max',this.value)">
           </div>`;
           break;
         }
@@ -178,11 +178,11 @@ const FiltresEngine = {
           const opts = typeof f.options === 'function' ? f.options() : (f.options || []);
           const cur = val || 'Tous';
           fieldsHtml += `<div style="display:flex;flex-wrap:wrap;gap:4px">`;
-          fieldsHtml += `<button class="btn btn-sm ${cur==='Tous'?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px" onclick="FiltresEngine._onChange('${page}','${f.key}','Tous')">Tous</button>`;
+          fieldsHtml += `<button class="btn btn-sm ${cur==='Tous'?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px" data-lk-click="${_lkN}FiltresEngine._onChange(${jsArg(page)},${jsArg(f.key)},'Tous')">Tous</button>`;
           opts.forEach(o => {
             const oVal = typeof o === 'object' ? o.value : o;
             const oLbl = typeof o === 'object' ? o.label : o;
-            fieldsHtml += `<button class="btn btn-sm ${cur===String(oVal)?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px" onclick="FiltresEngine._onChange(${jsArg(page)},${jsArg(f.key)},${jsArg(oVal)})">${escHtml(oLbl)}</button>`;
+            fieldsHtml += `<button class="btn btn-sm ${cur===String(oVal)?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px" data-lk-click="${_lkN}FiltresEngine._onChange(${jsArg(page)},${jsArg(f.key)},${jsArg(oVal)})">${escHtml(oLbl)}</button>`;
           });
           fieldsHtml += `</div>`;
           break;
@@ -196,9 +196,9 @@ const FiltresEngine = {
     <div id="filtresPanel" style="display:${isOpen?'block':'none'};border-top:1px solid var(--gray-border);background:var(--gray-bg);padding:14px 20px;animation:fadeIn .15s ease">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
         <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--gray-text)">
-          🔎 Recherche avancée ${count > 0 ? `<span style="color:var(--blue)">(${count} filtre${count>1?'s':''} actif${count>1?'s':''})</span>` : ''}
+          ${lk('search')} Recherche avancée ${count > 0 ? `<span style="color:var(--blue)">(${count} filtre${count>1?'s':''} actif${count>1?'s':''})</span>` : ''}
         </span>
-        <button class="btn btn-ghost btn-sm" onclick="FiltresEngine.resetAndRefresh('${page}')" style="font-size:11px;color:var(--red)">✕ Tout effacer</button>
+        <button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}FiltresEngine.resetAndRefresh(${jsArg(page)})" style="font-size:11px;color:var(--red)">✕ Tout effacer</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;align-items:start">
         ${fieldsHtml}

@@ -87,7 +87,7 @@ function _extPageHtml() {
       </div>
 
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <button class="btn btn-primary" onclick="extActiverCouche(true)">
+        <button class="btn btn-primary" data-lk-click="${_lkN}extActiverCouche(true)">
           Activer les modules complémentaires</button>
         <span style="font-size:12px;color:var(--gray-text)">
           réversible à tout moment</span>
@@ -174,7 +174,7 @@ function _extZoneDepot() {
               <code>${_extEsc(p.fichier)}</code></div>
           </span>
           <button class="btn btn-sm btn-primary"
-            onclick="extImporterLocal('${_extEsc(p.fichier)}')">Examiner</button>
+            data-lk-click="${_lkN}extImporterLocal(${jsArg(p.fichier)})">Examiner</button>
         </div>` : `
         <div style="padding:9px 12px;border:1px solid #b91c1c;border-radius:6px;
           margin-bottom:6px;font-size:12px">
@@ -186,20 +186,20 @@ function _extZoneDepot() {
 
   return `<div class="card" style="margin-bottom:16px"><div class="card-body">
     <div id="extDropZone"
-      ondragover="extDragSurvol(event, true)"
-      ondragleave="extDragSurvol(event, false)"
-      ondrop="extDrop(event)"
-      onclick="document.getElementById('extFichier').click()"
+      data-lk-dragover="${_lkN}extDragSurvol(event, true)"
+      data-lk-dragleave="${_lkN}extDragSurvol(event, false)"
+      data-lk-drop="${_lkN}extDrop(event)"
+      data-lk-click="${_lkN}Lk.cliquer('extFichier')"
       style="border:2px dashed var(--gray-border);border-radius:10px;padding:26px;
         text-align:center;cursor:pointer;transition:all .15s;background:var(--gray-bg)">
-      <div style="font-size:30px;line-height:1">🧩</div>
+      <div style="font-size:30px;line-height:1">${lk('puzzle')}</div>
       <div style="font-weight:600;margin-top:6px">
         Glissez un paquet <code>.larka</code> ici</div>
       <div style="font-size:12px;color:var(--gray-text);margin-top:3px">
         ou cliquez pour parcourir · rien ne s'installe avant votre accord</div>
     </div>
     <input type="file" id="extFichier" accept=".larka" style="display:none"
-      onchange="extFichierChoisi(this)">
+      data-lk-change="${_lkN}extFichierChoisi(this)">
     ${liste}
   </div></div>`;
 }
@@ -364,22 +364,26 @@ function _extTableau() {
         ${etat}
         ${e.suspendue ? `<div style="font-size:11px">${_extEsc(e.suspendue)}</div>
           <button class="btn btn-sm btn-secondary" style="margin-top:4px"
-            onclick="extRelancer('${_extEsc(e.identifiant)}')">Relancer</button>` : ''}
+            data-lk-click="${_lkN}extRelancer(${jsArg(e.identifiant)})">Relancer</button>` : ''}
         ${e.echecs ? `<div style="font-size:11px">${e.echecs} échec(s)</div>` : ''}
         ${e.installee && e.roles_effectifs ? `
           <div style="font-size:11px;color:var(--gray-text);margin-top:3px">
-            👥 ${_extEsc(e.roles_effectifs.join(', '))}</div>` : ''}
+            ${lk('users')} ${_extEsc(e.roles_effectifs.join(', '))}</div>` : ''}
       </td>
       <td style="white-space:nowrap">
         <button class="btn btn-sm btn-secondary"
-          onclick="extExaminer('${_extEsc(e.identifiant)}')">Examiner</button>
+          data-lk-click="${_lkN}extExaminer(${jsArg(e.identifiant)})">Examiner</button>
         ${e.installee && (e.roles_optionnels || []).length ? `
           <button class="btn btn-sm btn-secondary"
-            onclick="extRoles('${_extEsc(e.identifiant)}')"
-            title="Qui voit ce module">👥 Accès</button>` : ''}
+            data-lk-click="${_lkN}extRoles(${jsArg(e.identifiant)})"
+            title="Qui voit ce module">${lk('users')} Accès</button>` : ''}
+        ${e.installee && e.active ? `
+          <button class="btn btn-sm btn-secondary"
+            data-lk-click="${_lkN}extReglages(${jsArg(e.identifiant)})"
+            title="Réglages déclarés par le module">${lk('settings')} Réglages</button>` : ''}
         ${e.installee && !e.code_modifie && !e.capacites_nouvelles?.length ? `
           <button class="btn btn-sm ${e.active ? 'btn-secondary' : 'btn-primary'}"
-            onclick="extBasculer('${_extEsc(e.identifiant)}', ${!e.active})">
+            data-lk-click="${_lkN}extBasculer(${jsArg(e.identifiant)}, ${!e.active})">
             ${e.active ? 'Désactiver' : 'Activer'}</button>` : ''}
       </td>
     </tr>`;
@@ -437,7 +441,7 @@ function _extExamenHtml(d) {
       border:1px solid var(--gray-border);border-left:4px solid ${rc.couleur};
       border-radius:6px;margin-bottom:8px;cursor:pointer;background:${rc.fond}">
       <input type="checkbox" data-cap="${_extEsc(c.capacite)}" style="margin-top:3px"
-        ${deja.has(c.capacite) ? 'checked' : ''} onchange="extCocher(this)">
+        ${deja.has(c.capacite) ? 'checked' : ''} data-lk-change="${_lkN}extCocher(this)">
       <span>
         <strong>${_extEsc(c.libelle)}</strong>
         <span style="color:${rc.couleur};font-size:11px;font-weight:700;margin-left:6px">
@@ -519,7 +523,7 @@ function _extExamenHtml(d) {
       <label style="display:flex;gap:10px;align-items:center;padding:8px 12px;
         border:1px dashed var(--gray-border);border-radius:6px;margin-bottom:10px;
         cursor:pointer;font-size:13px">
-        <input type="checkbox" id="extChkTout" onchange="extToutCocher(this)"
+        <input type="checkbox" id="extChkTout" data-lk-change="${_lkN}extToutCocher(this)"
           ${d.capacites.every(c => deja.has(c.capacite)) ? 'checked' : ''}>
         <span><strong>Tout accepter</strong>
           <span style="color:var(--gray-text)">— ${d.capacites.length} permissions.
@@ -530,9 +534,9 @@ function _extExamenHtml(d) {
 
     <div style="display:flex;gap:10px;align-items:center;margin-top:18px">
       <button id="extBtnInstaller" class="btn btn-primary" disabled
-        onclick="extInstaller()">Installer et activer</button>
+        data-lk-click="${_lkN}extInstaller()">Installer et activer</button>
       <button class="btn btn-secondary"
-        onclick="document.getElementById('extZoneExamen').innerHTML=''">Annuler</button>
+        data-lk-click="${_lkN}Lk.vider('extZoneExamen')">Annuler</button>
       <span id="extCompteur" style="font-size:13px;color:var(--gray-text)"></span>
     </div>
   </div></div>`;
@@ -777,7 +781,7 @@ async function extRoles(id) {
   const possibles = e.roles_optionnels || [];
   const actifs = new Set(e.roles_effectifs || []);
 
-  openModal(`👥 Accès à « ${_extEsc(e.nom || id)} »`, `
+  openModal(`Accès à « ${_extEsc(e.nom || id)} »`, `
     <div class="form-grid cols-1">
       <p style="font-size:13px;color:var(--gray-text);margin:0">
         Les gestionnaires et administrateurs conservent l'accès dans tous les
@@ -808,6 +812,74 @@ async function extRoles(id) {
       toast('Accès mis à jour.', 'success');
       closeModal();
       renderExtensions();
+    } catch (err) { toast(err.message, 'error'); }
+  }, 'Enregistrer');
+}
+
+/**
+ * Réglages d'un module (couleur, délais, seuils…).
+ *
+ * FIX FONCTIONNEL : les modules déclarent des réglages (« Préalerte (jours) »
+ * et « Note minimale » de Prestataires, « Durée maximale » de Recharge…), le
+ * serveur sait les valider et les enregistrer (dp_definir_reglages), et la
+ * documentation renvoie à « l'écran Modules » — mais AUCUN écran ne les
+ * proposait : seul un fichier JSON déposé à la main sur le serveur
+ * (extensions/config/) permettait de les changer.
+ */
+async function extReglages(id) {
+  let decl = null;
+  try {
+    const rep  = await apiRequest('ext_manifeste', 'GET');
+    const data = rep?.data ?? rep;
+    const ext  = (data?.extensions || []).find(x => x.identifiant === id);
+    decl = ext?.declaration || null;
+  } catch (err) { toast(err.message, 'error'); return; }
+  const declares = decl?.declaration_reglages || {};
+  const valeurs  = decl?.reglages || {};
+  const nom      = decl?.nom || id;
+  const cles     = Object.keys(declares);
+  if (!cles.length) {
+    openModal('Réglages — ' + nom, '<p style="margin:0;color:var(--gray-text)">Ce module ne déclare aucun réglage.</p>', null, null, 'Fermer');
+    return;
+  }
+  const champ = (cle, r) => {
+    const v = valeurs[cle] ?? r.defaut ?? '';
+    const ident = 'extReg_' + cle.replace(/[^A-Za-z0-9_]/g, '_');
+    switch (r.type) {
+      case 'entier':  return `<input type="number" step="1" class="form-control" id="${ident}" value="${escHtml(v)}">`;
+      case 'decimal': return `<input type="number" step="any" class="form-control" id="${ident}" value="${escHtml(v)}">`;
+      case 'couleur': return `<input type="color" class="form-control" id="${ident}" value="${escHtml(/^#[0-9a-f]{6}$/i.test(String(v)) ? v : '#000000')}" style="height:38px;padding:2px">`;
+      case 'booleen': return `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="${ident}" ${v ? 'checked' : ''}> Activé</label>`;
+      case 'date':    return `<input type="date" class="form-control" id="${ident}" value="${escHtml(v)}">`;
+      case 'choix':   return `<select class="form-control" id="${ident}">${(r.valeurs || []).map(o =>
+                        `<option value="${escHtml(o)}" ${String(o) === String(v) ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>`;
+      default:        return `<input type="text" class="form-control" id="${ident}" maxlength="500" value="${escHtml(v)}">`;
+    }
+  };
+  openModal('Réglages — ' + nom, `
+    <div class="form-grid cols-1">
+      ${cles.map(cle => {
+        const r = declares[cle] || {};
+        return `<div class="form-group">
+          <label class="form-label">${escHtml(r.libelle || cle)}</label>
+          ${champ(cle, r)}
+          ${r.aide ? `<div style="font-size:12px;color:var(--gray-text);margin-top:3px">${escHtml(r.aide)}</div>` : ''}
+        </div>`;
+      }).join('')}
+      <div style="font-size:12px;color:var(--gray-text)">S'applique à tous les utilisateurs du module${
+        ' '}(un fichier déposé dans extensions/config/ ne fournit plus que les valeurs par défaut).</div>
+    </div>`, async () => {
+    const nouvelles = {};
+    cles.forEach(cle => {
+      const el = document.getElementById('extReg_' + cle.replace(/[^A-Za-z0-9_]/g, '_'));
+      if (!el) return;
+      nouvelles[cle] = (declares[cle]?.type === 'booleen') ? el.checked : el.value;
+    });
+    try {
+      await apiRequest('ext_appel', 'POST', { extension: id, action: 'dp_definir_reglages', charge: { valeurs: nouvelles } });
+      toast('Réglages enregistrés.', 'success');
+      closeModal();
+      if (typeof LarkaExtensions !== 'undefined' && LarkaExtensions.recharger) await LarkaExtensions.recharger();
     } catch (err) { toast(err.message, 'error'); }
   }, 'Enregistrer');
 }

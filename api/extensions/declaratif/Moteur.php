@@ -24,6 +24,7 @@
 
 require_once __DIR__ . '/Schema.php';
 require_once __DIR__ . '/Expression.php';
+require_once __DIR__ . '/Connectivite.php';
 require_once __DIR__ . '/../securite/Securite.php';
 require_once __DIR__ . '/../Fichiers.php';
 require_once __DIR__ . '/../Paquet.php';
@@ -37,6 +38,8 @@ final class ExtMoteurDeclaratif
 
     private $db;
     private array $utilisateur;
+    /** Lecteur du bâtiment connecté, créé à la première mesure ou au premier lien. */
+    private ?ExtConnectivite $connectivite = null;
 
     public function __construct(string $identifiant, array $declaration, $db,
                                 array $utilisateur = [])
@@ -187,6 +190,22 @@ final class ExtMoteurDeclaratif
                 array_column($lignes, $cle), fn($v) => (int)$v > 0)));
             if ($ids === []) continue;
 
+            // Bâtiment connecté : libellés composés par le cœur, jamais lus
+            // dans les tables de Larka Connect par une requête du module.
+            if (ExtConnectivite::sert($champ['vers'])) {
+                try {
+                    $index = $this->connectivite()->libelles($champ['vers'], $ids);
+                } catch (\Throwable $e) {
+                    continue;
+                }
+                foreach ($lignes as $i => $l) {
+                    $v = (int)($l[$cle] ?? 0);
+                    $lignes[$i][$cle . '_libelle'] = $v > 0
+                        ? ($index[$v] ?? 'Supprimé (#' . $v . ')') : null;
+                }
+                continue;
+            }
+
             $affichage = ExtSchemaDeclaratif::CIBLES_LIEN[$champ['vers']]['affichage'] ?? ['Id'];
             $index = [];
             try {
@@ -213,6 +232,63 @@ final class ExtMoteurDeclaratif
                 // d'afficher un vide qui ferait croire à une absence de lien.
                 $lignes[$i][$cle . '_libelle'] = $v > 0
                     ? ($index[$v] ?? 'Supprimé (#' . $v . ')') : null;
+            }
+        }
+        return $lignes;
+    }
+
+    private function connectivite(): ExtConnectivite
+    {
+        return $this->connectivite ??= new ExtConnectivite($this->db, $this->identifiant,
+            ExtSchemaDeclaratif::capacitesRequises($this->declaration));
+    }
+
+    /**
+     * Lit les champs « mesure » de chaque ligne sur le bâtiment connecté.
+     *
+     * Groupées par lien et par cible : une page de cinquante salles qui
+     * affiche la température, le CO₂ et leur état fait UNE lecture par cible,
+     * pas cent cinquante. Pour chaque mesure, la ligne reçoit :
+     *   <champ>         la valeur (nombre, horodatage ou état)
+     *   <champ>_unite   l'unité du point, pour une valeur chiffrée
+     *   <champ>_etat    l'état du point (normal, alarme, ancienne…), pour que
+     *                   l'écran grise une valeur périmée et signale une alarme
+     *
+     * Avant les formules : une formule peut donc s'appuyer sur une mesure —
+     * « {{if(record.co2 >= record.seuil_alerte, 'À aérer', 'Bon')}} ».
+     */
+    private function enrichirMesures(array $lignes, array $jeu): array
+    {
+        $mesures = array_filter($jeu['champs'], fn($c) => ($c['type'] ?? '') === 'mesure');
+        if ($mesures === [] || $lignes === []) return $lignes;
+
+        // Par lien : quelles grandeurs lire, pour quels objets.
+        $parLien = [];
+        foreach ($mesures as $cle => $m) {
+            $parLien[$m['de']]['vers'] = $m['vers'];
+            $parLien[$m['de']]['grandeurs'][] = $m['grandeur'];
+        }
+        $lu = [];
+        foreach ($parLien as $lien => $q) {
+            $ids = array_values(array_unique(array_filter(
+                array_map('intval', array_column($lignes, $lien)), fn($v) => $v > 0)));
+            try {
+                $lu[$lien] = $ids === [] ? [] : $this->connectivite()->mesures(
+                    $q['vers'], $ids, $q['grandeurs']);
+            } catch (\Throwable $e) {
+                // Capacité retirée, Larka Connect absent : la case reste vide,
+                // la liste s'affiche.
+                $lu[$lien] = [];
+            }
+        }
+
+        foreach ($lignes as $i => $l) {
+            foreach ($mesures as $cle => $m) {
+                $obj = (int)($l[$m['de']] ?? 0);
+                $r = $obj > 0 ? ($lu[$m['de']][$obj][$m['grandeur']] ?? null) : null;
+                $lignes[$i][$cle] = $r['valeur'] ?? null;
+                $lignes[$i][$cle . '_etat'] = $obj > 0 ? ($r['etat'] ?? 'sans_valeur') : null;
+                if (isset($r['unite'])) $lignes[$i][$cle . '_unite'] = $r['unite'];
             }
         }
         return $lignes;
@@ -289,7 +365,8 @@ final class ExtMoteurDeclaratif
             foreach ($jeu['champs'] as $cle => $champ) {
                 // Un champ calculé n'a pas de colonne : il est recalculé à la
                 // lecture. En créer une le laisserait se désynchroniser.
-                if (($champ['type'] ?? '') === 'formule') continue;
+                if (!empty($champ['calcule'])
+                    || in_array($champ['type'] ?? '', ['formule', 'mesure'], true)) continue;
 
                 $colonnes[$cle] = ExtSchemaDeclaratif::TYPES[$champ['type']]['sql'];
             }
@@ -318,6 +395,40 @@ final class ExtMoteurDeclaratif
     //  Actions, toutes dérivées de la déclaration
     // ═══════════════════════════════════════════════════════════════════════
 
+    /**
+     * ═══════════════════════════════════════════════════════════════════════
+     *  PÉRIMÈTRE DES RÔLES DE CONSULTATION
+     * ═══════════════════════════════════════════════════════════════════════
+     *
+     * ⚠️ FIX SÉCURITÉ : LE MOTEUR N'AVAIT AUCUNE NOTION DE PROPRIÉTAIRE.
+     * Une page ouverte au Demandeur listait TOUTES les fiches du jeu, et son
+     * action « supprimer » s'appliquait à n'importe quel identifiant. Vérifié
+     * sur « larka.recharge » (page « Mes recharges ») : un demandeur voyait les
+     * 1 046 réservations de la démonstration — nom et immatriculation de chacun —
+     * et supprimait celle d'un collègue d'un seul appel. Même chose pour le
+     * Visionneur, rôle de CONSULTATION ailleurs dans Larka, qui supprimait les
+     * fiches de « larka.cles » ou « larka.prestataires ».
+     *
+     * Règle désormais, quelle que soit la déclaration du module :
+     *   • Demandeur : ne voit, n'exporte, ne modifie et ne supprime que les
+     *     fiches qu'il a créées (colonne d'audit cree_par, écrite par le moteur) ;
+     *   • Visionneur : voit tout le jeu (consultation), mais ne modifie et ne
+     *     supprime que ses propres fiches ;
+     *   • Gestionnaire / Admin : inchangé.
+     * La création reste gouvernée par les surfaces déclarées.
+     */
+    private function perimetreLecture(): array
+    {
+        return (($this->utilisateur['Role'] ?? '') === 'Demandeur')
+            ? ['cree_par' => (string)($this->utilisateur['Login'] ?? "\0")] : [];
+    }
+
+    private function perimetreEcriture(): array
+    {
+        return in_array((string)($this->utilisateur['Role'] ?? ''), ['Demandeur', 'Visionneur'], true)
+            ? ['cree_par' => (string)($this->utilisateur['Login'] ?? "\0")] : [];
+    }
+
     public function lister(string $jeuNom, array $charge): array
     {
         $jeu = $this->jeu($jeuNom);
@@ -332,6 +443,20 @@ final class ExtMoteurDeclaratif
         foreach ($vue['filtres'] as $f) {
             $v = $charge['filtres'][$f['champ']] ?? null;
             if ($v !== null && $v !== '') $ou[$f['champ']] = $v;
+        }
+        $ou = $this->perimetreLecture() + $ou;   // le périmètre l'emporte sur un filtre homonyme
+
+        // Jeu alimenté par les alarmes techniques : on relève ce qui est
+        // arrivé depuis le dernier passage de la collecte, pour que l'écran
+        // ne montre jamais un registre en retard d'une minute sur l'alarme
+        // que l'utilisateur vient de recevoir. Espacé, et sans effet sur
+        // l'affichage s'il échoue.
+        foreach ($this->declaration['alarmes'] ?? [] as $rec) {
+            if (($rec['jeu'] ?? '') === $jeuNom) {
+                ExtConnectivite::recevoirDepuisEcran($this->db, $this->identifiant,
+                                                     $this->declaration);
+                break;
+            }
         }
 
         // ── Pagination ───────────────────────────────────────────────────
@@ -381,6 +506,7 @@ final class ExtMoteurDeclaratif
         }
 
         $lignes = $this->enrichirLiens($lignes, $jeu);
+        $lignes = $this->enrichirMesures($lignes, $jeu);
         $lignes = $this->enrichirFormules($lignes, $jeu);
         $lignes = $this->enrichirCalculs($lignes);
 
@@ -471,11 +597,14 @@ final class ExtMoteurDeclaratif
         }
 
         if ($id > 0) {
-            $this->securite->requeter([
+            $r = $this->securite->requeter([
                 '_intention' => $jeuNom . '.modification',
                 'action' => 'UPDATE', 'table' => $this->table($jeuNom),
-                'valeurs' => $valeurs, 'ou' => ['id' => $id],
+                'valeurs' => $valeurs, 'ou' => ['id' => $id] + $this->perimetreEcriture(),
             ]);
+            if ($this->perimetreEcriture() !== [] && (int)($r['affectees'] ?? 0) === 0) {
+                throw new ExtErreurUtilisateur('Fiche introuvable, ou créée par quelqu\'un d\'autre.');
+            }
             return ['id' => $id, 'cree' => false];
         }
 
@@ -495,8 +624,11 @@ final class ExtMoteurDeclaratif
 
         $r = $this->securite->requeter([
             '_intention' => $jeuNom . '.suppression',
-            'action' => 'SUPPRIMER', 'table' => $this->table($jeuNom), 'ou' => ['id' => $id],
+            'action' => 'SUPPRIMER', 'table' => $this->table($jeuNom), 'ou' => ['id' => $id] + $this->perimetreEcriture(),
         ]);
+        if ($this->perimetreEcriture() !== [] && (int)($r['affectees'] ?? 0) === 0) {
+            throw new ExtErreurUtilisateur('Fiche introuvable, ou créée par quelqu\'un d\'autre.');
+        }
         return ['supprimees' => $r['affectees']];
     }
 
@@ -520,6 +652,11 @@ final class ExtMoteurDeclaratif
         $champ = $jeu['champs'][(string)($charge['champ'] ?? '')] ?? null;
         if (!$champ || ($champ['type'] ?? '') !== 'lien') {
             throw new ExtErreurUtilisateur('Champ de lien inconnu.');
+        }
+
+        if (ExtConnectivite::sert($champ['vers'])) {
+            return $this->connectivite()->cibles($champ['vers'],
+                                                 (string)($charge['recherche'] ?? ''));
         }
 
         $affichage = ExtSchemaDeclaratif::CIBLES_LIEN[$champ['vers']]['affichage'] ?? ['Id'];
@@ -567,6 +704,7 @@ final class ExtMoteurDeclaratif
             'action'   => 'SELECT',
             'table'    => $this->table($jeuNom),
             'colonnes' => [$cle],
+            'ou'       => $this->perimetreLecture(),   // un demandeur ne voit pas les saisies d'autrui
             'limite'   => 2000,
         ]);
 
@@ -684,7 +822,7 @@ final class ExtMoteurDeclaratif
         $categorie = (string)$champ['liste'];
 
         /**
-         * ⚠️ CE CONTRÔLE ÉTAIT TOUJOURS VRAI, DONC L'AJOUT TOUJOURS REFUSÉ.
+         * CE CONTRÔLE ÉTAIT TOUJOURS VRAI, DONC L'AJOUT TOUJOURS REFUSÉ.
          *
          * `ajout_autorise` est bien une propriété du CHAMP — deux champs
          * peuvent puiser dans la même catégorie sans avoir le même droit de
@@ -767,6 +905,9 @@ final class ExtMoteurDeclaratif
             'table'    => $this->table($a['source']),
             'colonnes' => ['*'],
             'ou'       => $ou,
+            // Une liste liée montre d'abord le plus récent : sous la courbe
+            // d'une sonde, le dépassement d'hier avant celui du mois dernier.
+            'tri'      => $a['type'] === 'liste_liee' ? ['id' => 'DESC'] : [],
             'limite'   => 500,
         ]);
 
@@ -787,9 +928,20 @@ final class ExtMoteurDeclaratif
             $valeur = round($valeur, 2);
         }
 
+        // Une liste liée affiche des COLONNES du jeu : un lien doit y montrer
+        // son libellé, une mesure sa valeur, une formule son résultat — comme
+        // dans la page du module. Elle montrait des numéros bruts.
+        $lignes = $r['lignes'] ?? [];
+        if ($a['type'] === 'liste_liee' && $lignes !== []) {
+            $jeu = $this->jeu((string)$a['source']);
+            $lignes = $this->enrichirLiens($lignes, $jeu);
+            $lignes = $this->enrichirMesures($lignes, $jeu);
+            $lignes = $this->enrichirFormules($lignes, $jeu);
+        }
+
         return ['type' => $a['type'], 'libelle' => $a['libelle'],
                 'nombre' => $valeur,
-                'lignes' => $r['lignes'] ?? [], 'declaration' => $a];
+                'lignes' => $lignes, 'declaration' => $a];
     }
 
     public function exporter(string $jeuNom, array $charge): array
@@ -801,13 +953,152 @@ final class ExtMoteurDeclaratif
         $entetes = array_map(fn($c) => $c['libelle'], $jeu['champs']);
         $csv = [implode(';', array_map(fn($e) => '"' . str_replace('"', '""', $e) . '"',
                                        $entetes))];
+        // FIX (injection de formule) : une cellule saisie « =HYPERLINK(…) » ou
+        // « +cmd… » devenait une formule à l'ouverture du CSV dans Excel ou
+        // LibreOffice. Préfixée d'une apostrophe, elle reste du texte.
+        $cellule = static function ($v): string {
+            $v = (string)$v;
+            if ($v !== '' && strpbrk($v[0], "=+-@\t\r") !== false && !is_numeric($v)) $v = "'" . $v;
+            return '"' . str_replace('"', '""', $v) . '"';
+        };
         foreach ($lignes as $l) {
             $csv[] = implode(';', array_map(
-                fn($c) => '"' . str_replace('"', '""', (string)($l[$c] ?? '')) . '"',
+                fn($c) => $cellule($l[$c] ?? ''),
                 array_keys($jeu['champs'])));
         }
         return ['nom' => $jeuNom . '-' . date('Y-m-d') . '.csv',
                 'contenu' => implode("\r\n", $csv)];
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    //  Import (fichier CSV / Excel lu par le navigateur)
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /** Nombre maximal de lignes par appel ; le navigateur découpe au-delà. */
+    public const IMPORT_LOT = 500;
+
+    /**
+     * Importe des fiches dans un jeu de données.
+     *
+     * Aucune règle propre à l'import : chaque ligne suit EXACTEMENT le chemin
+     * d'une création depuis le formulaire — surfaces « creer » de l'utilisateur,
+     * champs que ses écrans exposent, validation déclarée, colonnes d'audit
+     * posées par le moteur. L'import ne peut donc rien écrire que le
+     * formulaire n'aurait accepté ; il ne fait que l'enchaîner.
+     *
+     * Seule tolérance : les formats d'un tableur (date « 31/12/2026 »,
+     * nombre « 1 234,50 », « oui » / « non », casse d'une valeur de liste)
+     * sont ramenés à ceux du formulaire avant validation.
+     *
+     * Charge : { jeu, lignes: [{ _ligne, valeurs: {cle: valeur} }], simuler }
+     * Sans lignes, renvoie seulement les champs importables (pour le
+     * rapprochement des colonnes).
+     */
+    public function importer(string $jeuNom, array $charge): array
+    {
+        $jeu = $this->jeu($jeuNom);
+        $surfaces = $this->surfaces($jeuNom, 'creer');
+        if ($surfaces === []) {
+            throw new ExtErreurUtilisateur('La création n\'est pas prévue par cet écran : rien ne peut y être importé.');
+        }
+        $permis = $this->champsSaisissables($surfaces);
+        $champs = [];
+        foreach ($jeu['champs'] as $cle => $c) {
+            if (in_array($c['type'] ?? '', ['formule', 'mesure'], true)) continue;
+            if ($permis !== null && !in_array($cle, $permis, true)) continue;
+            $champs[] = [
+                'cle' => $cle, 'libelle' => (string)($c['libelle'] ?? $cle), 'type' => (string)($c['type'] ?? 'texte'),
+                'obligatoire' => !empty($c['obligatoire']) && ($c['defaut'] ?? null) === null && !isset($c['defaut_arbre']),
+                'valeurs' => array_values((array)($c['valeurs'] ?? [])),
+            ];
+        }
+
+        $lignes = array_values((array)($charge['lignes'] ?? []));
+        if ($lignes === []) return ['champs' => $champs, 'lot' => self::IMPORT_LOT];
+        if (count($lignes) > self::IMPORT_LOT) {
+            throw new ExtErreurUtilisateur('Au plus ' . self::IMPORT_LOT . ' lignes par envoi.');
+        }
+        $simuler = !empty($charge['simuler']);
+        $qui = (string)($this->utilisateur['Login'] ?? '?');
+        $valides = 0; $crees = 0; $erreurs = [];
+        foreach ($lignes as $i => $l) {
+            $num = is_array($l) && isset($l['_ligne']) ? (int)$l['_ligne'] : $i + 2;
+            $saisie = (is_array($l) && is_array($l['valeurs'] ?? null)) ? $l['valeurs'] : [];
+            try {
+                $saisie = $this->ecarterChampsNonExposes($saisie, $surfaces, $jeuNom);
+                $saisie = $this->normaliserImport($jeu, $saisie);
+                $valeurs = $this->valider($jeu, $saisie, $jeuNom, 0);
+                $valides++;
+                if ($simuler) continue;
+                $now = date('Y-m-d H:i:s');
+                $valeurs['modifie_le'] = $now; $valeurs['modifie_par'] = $qui;
+                $valeurs['cree_le']    = $now; $valeurs['cree_par']    = $qui;
+                $this->securite->requeter([
+                    '_intention' => $jeuNom . '.creation',
+                    'action' => 'INSERT', 'table' => $this->table($jeuNom), 'valeurs' => $valeurs,
+                ]);
+                $crees++;
+            } catch (ExtErreurUtilisateur $e) {
+                if (count($erreurs) < 1000) $erreurs[] = ['ligne' => $num, 'message' => $e->getMessage()];
+            }
+        }
+        return ['champs' => $champs, 'total' => count($lignes), 'valides' => $valides,
+                'crees' => $crees, 'erreurs' => $erreurs, 'simulation' => $simuler];
+    }
+
+    /** Formats d'un tableur → formats du formulaire. Ce qui n'est pas reconnu passe tel quel (valider() tranche). */
+    private function normaliserImport(array $jeu, array $saisie): array
+    {
+        $plat = static fn(string $s): string => mb_strtolower(trim(preg_replace('/\s+/u', ' ',
+            strtr($s, ['é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','à'=>'a','â'=>'a','î'=>'i','ï'=>'i','ô'=>'o','ù'=>'u','û'=>'u','ç'=>'c','É'=>'E','È'=>'E']))));
+        foreach ($saisie as $cle => $v) {
+            $c = $jeu['champs'][$cle] ?? null;
+            if ($c === null || is_array($v)) continue;
+            $s = trim((string)$v);
+            if ($s === '') { $saisie[$cle] = ''; continue; }
+            switch ($c['type'] ?? '') {
+                case 'entier': case 'decimal': case 'pourcentage': case 'note':
+                    $n = str_replace(["\u{00A0}", "\u{202F}", ' ', '€', '%'], '', $s);
+                    if (preg_match('/^-?\d{1,3}(\.\d{3})+(,\d+)?$/', $n)) $n = str_replace('.', '', $n);
+                    $saisie[$cle] = str_replace(',', '.', $n);
+                    break;
+                case 'date':
+                    if (preg_match('#^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$#', $s, $m) && checkdate((int)$m[2], (int)$m[1], (int)$m[3])) {
+                        $saisie[$cle] = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+                    } elseif (preg_match('/^(\d{4}-\d{2}-\d{2})[ T]/', $s, $m)) {
+                        $saisie[$cle] = $m[1];
+                    }
+                    break;
+                case 'booleen':
+                    $saisie[$cle] = in_array($plat($s), ['1', 'oui', 'o', 'vrai', 'x', 'yes', 'y', 'true'], true) ? 1 : 0;
+                    break;
+                case 'heure':
+                    if (preg_match('/^(\d{1,2})\s*[h:]\s*(\d{2})?$/i', $s, $m)) $saisie[$cle] = sprintf('%02d:%02d', $m[1], $m[2] ?? 0);
+                    break;
+                case 'choix':
+                    foreach ((array)($c['valeurs'] ?? []) as $val) {
+                        if ($plat((string)$val) === $plat($s)) { $saisie[$cle] = $val; break; }
+                    }
+                    break;
+                case 'choix_multiple':
+                    $out = [];
+                    foreach (preg_split('/\s*[,;|]\s*/', $s) as $x) {
+                        $trouve = $x;
+                        foreach ((array)($c['valeurs'] ?? []) as $val) {
+                            if ($plat((string)$val) === $plat($x)) { $trouve = $val; break; }
+                        }
+                        if ($trouve !== '') $out[] = $trouve;
+                    }
+                    $saisie[$cle] = $out;
+                    break;
+                case 'lien':
+                    if (!ctype_digit($s)) {
+                        throw new ExtErreurUtilisateur('« ' . ($c['libelle'] ?? $cle) . ' » : indiquez le numéro de la fiche liée (colonne « id » d\'un export).');
+                    }
+                    break;
+            }
+        }
+        return $saisie;
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -846,7 +1137,7 @@ final class ExtMoteurDeclaratif
 
             // ── Mise à jour PARTIELLE ────────────────────────────────────
             //
-            // ⚠️ UN CHAMP ABSENT DE LA SAISIE ÉTAIT ÉCRASÉ.
+            // UN CHAMP ABSENT DE LA SAISIE ÉTAIT ÉCRASÉ.
             // La boucle reconstruit tout le jeu de champs : ce qui n'était pas
             // envoyé repartait à null ou à son défaut. Un appel qui ne porte
             // qu'une valeur — un bouton « Accepter », un script — vidait donc
@@ -862,7 +1153,7 @@ final class ExtMoteurDeclaratif
             // Sans cette ligne, l'écriture était refusée par la Security API
             // — « colonne inexistante » — ce qui était exact, mais le message
             // ne désignait pas la cause.
-            if (($champ['type'] ?? '') === 'formule') continue;
+            if (in_array($champ['type'] ?? '', ['formule', 'mesure'], true)) continue;
             $brut = $saisie[$cle] ?? null;
             $lib  = $champ['libelle'];
 
@@ -873,7 +1164,7 @@ final class ExtMoteurDeclaratif
 
             $vide = $brut === null || (is_string($brut) && trim($brut) === '');
             if ($vide) {
-                // ⚠️ LE DÉFAUT PASSE AVANT LE CONTRÔLE D'OBLIGATION.
+                // LE DÉFAUT PASSE AVANT LE CONTRÔLE D'OBLIGATION.
                 //
                 // Il était consulté APRÈS : un champ obligatoire absent du
                 // formulaire levait « est obligatoire » alors qu'il avait une
@@ -934,7 +1225,9 @@ final class ExtMoteurDeclaratif
                               ['max_jours', '>', 'ne peut pas être postérieure au']]
                              as [$b, $op, $texte]) {
                         if (!isset($champ[$b]) || $champ[$b] === null) continue;
-                        $borne = date('Y-m-d', strtotime('+' . (int)$champ[$b] . ' days'));
+                        // sprintf('%+d') : « +-30 days » était lu « +30 days » par strtotime(),
+                        // si bien qu'une borne négative (« pas plus de 30 jours en arrière ») se retournait.
+                        $borne = date('Y-m-d', strtotime(sprintf('%+d days', (int)$champ[$b])));
                         $cmp = strcmp($s, $borne);
                         if (($op === '<' && $cmp < 0) || ($op === '>' && $cmp > 0)) {
                             throw new ExtErreurUtilisateur("« $lib » $texte "
@@ -968,11 +1261,13 @@ final class ExtMoteurDeclaratif
                         $out[$cle] = null;
                         break;
                     }
-                    $existe = $this->securite->requeter([
-                        '_intention' => 'lien.verification',
-                        'action' => 'COUNT', 'table' => $champ['vers'],
-                        'ou' => ['Id' => $id],
-                    ])['nombre'] ?? 0;
+                    $existe = ExtConnectivite::sert($champ['vers'])
+                        ? (int)$this->connectivite()->existe($champ['vers'], $id)
+                        : ($this->securite->requeter([
+                            '_intention' => 'lien.verification',
+                            'action' => 'COUNT', 'table' => $champ['vers'],
+                            'ou' => ['Id' => $id],
+                        ])['nombre'] ?? 0);
                     if ($existe < 1) {
                         throw new ExtErreurUtilisateur("« $lib » : l'enregistrement "
                             . "sélectionné n'existe pas ou plus.");
@@ -1157,7 +1452,7 @@ final class ExtMoteurDeclaratif
         foreach ($t as $champ => $sens) {
             $champ = (string)$champ;
             if (!isset($jeu['champs'][$champ])) continue;
-            if (($jeu['champs'][$champ]['type'] ?? '') === 'formule') continue;
+            if (in_array($jeu['champs'][$champ]['type'] ?? '', ['formule', 'mesure'], true)) continue;
             $out[$champ] = strtoupper((string)$sens) === 'DESC' ? 'DESC' : 'ASC';
         }
         return $out;
@@ -1174,7 +1469,7 @@ final class ExtMoteurDeclaratif
     /**
      * L'action est-elle déclarée par une page que CET utilisateur peut utiliser ?
      *
-     * ⚠️ LA PREMIÈRE PAGE DÉCLARÉE DÉCIDAIT POUR TOUTES LES AUTRES.
+     * LA PREMIÈRE PAGE DÉCLARÉE DÉCIDAIT POUR TOUTES LES AUTRES.
      *
      * Le contrôle lisait `pageDe()`, qui rend la PREMIÈRE page dont la source
      * correspond. Un module qui présente le même jeu à deux publics — c'est le
@@ -1215,7 +1510,7 @@ final class ExtMoteurDeclaratif
      * notion d'autorisation du format — l'auteur ne déclare rien d'autre — et
      * c'est donc elle qui doit décider, partout.
      *
-     * ⚠️ ELLE NE DÉCIDAIT QUE POUR « supprimer » ET « exporter ».
+     * ELLE NE DÉCIDAIT QUE POUR « supprimer » ET « exporter ».
      *
      * `lister`, `enregistrer`, `cibles`, `suggestions`, `ancrage` et l'ajout de
      * valeurs de liste ne la consultaient pas. Le seul contrôle qu'ils
@@ -1392,7 +1687,7 @@ final class ExtMoteurDeclaratif
     /**
      * Crée les dossiers de fichiers déclarés par le module.
      *
-     * ⚠️ CETTE MÉTHODE N'ÉTAIT APPELÉE DE NULLE PART.
+     * CETTE MÉTHODE N'ÉTAIT APPELÉE DE NULLE PART.
      * Le manifeste pouvait déclarer « fichiers », le schéma le validait, la
      * capacité apparaissait à l'installation — et aucun dossier n'était créé.
      * Un module qui livre des icônes n'avait donc nulle part où les ranger, et
@@ -1551,8 +1846,8 @@ final class ExtMoteurDeclaratif
     /** Réglages RÉELLEMENT posés par l'administrateur, sans les défauts. */
     private function reglagesPoses(): array
     {
-        $f = dirname(__DIR__, 3) . '/data/extensions/' . $this->identifiant . '.reglages.json';
-        if (!is_file($f)) return [];
+        $f = ExtPaquet::fichierReglages($this->identifiant);
+        if ($f === null || !is_file($f)) return [];
         $j = json_decode((string)@file_get_contents($f), true);
         return is_array($j) ? $j : [];
     }
@@ -1574,8 +1869,8 @@ final class ExtMoteurDeclaratif
         if ($declares === []) return [];
 
         $poses = [];
-        $f = dirname(__DIR__, 3) . '/data/extensions/' . $this->identifiant . '.reglages.json';
-        if (is_file($f)) {
+        $f = ExtPaquet::fichierReglages($this->identifiant);
+        if ($f !== null && is_file($f)) {
             $j = json_decode((string)@file_get_contents($f), true);
             if (is_array($j)) $poses = $j;
         }
@@ -1641,10 +1936,11 @@ final class ExtMoteurDeclaratif
             }
         }
 
-        $dossier = dirname(__DIR__, 3) . '/data/extensions';
-        if (!is_dir($dossier)) @mkdir($dossier, 0750, true);
-        @file_put_contents($dossier . '/' . $this->identifiant . '.reglages.json',
-            json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $f = ExtPaquet::fichierReglages($this->identifiant);
+        if ($f !== null) {
+            if (!is_dir(dirname($f))) @mkdir(dirname($f), 0750, true);
+            @file_put_contents($f, json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        }
 
         return $out;
     }

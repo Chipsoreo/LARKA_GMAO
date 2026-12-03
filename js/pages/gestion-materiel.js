@@ -40,7 +40,7 @@ async function renderGestionMateriel() {
     data.forEach(cp => {
       // Texte BRUT : l'échappement est fait une seule fois, à l'affichage
       // (_escC). Échappé ici aussi, « 14" » s'affichait « 14&quot; ».
-      cp._assetDisplay = `${cp.AssetType === 'Bien' ? '🏢' : '⚙️'} ${cp.AssetNumero || ''} ${cp.AssetLabel || ''}`.trim();
+      cp._assetDisplay = `${cp.AssetType === 'Bien' ? '' : ''} ${cp.AssetNumero || ''} ${cp.AssetLabel || ''}`.trim();
       cp._isSorti = ETATS_SORTIE.includes(cp.AssetEtat);
       cp._isCloture = cp.EstCloture == 1;
     });
@@ -74,18 +74,18 @@ async function renderGestionMateriel() {
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <div class="search-input-wrap" style="min-width:220px">
-              <span class="search-icon">🔍</span>
+              <span class="search-icon">${lk('search')}</span>
               <input class="search-input" type="text" placeholder="Rechercher…"
-                value="${App.searchTerm||''}" oninput="App.handleSearch(this.value)" onkeydown="App.handleSearchKey(event)">
+                value="${App.searchTerm||''}" data-lk-input="${_lkN}App.handleSearch(this.value)" data-lk-keydown="${_lkN}App.handleSearchKey(event)">
             </div>
             ${FiltresEngine.renderButton('gestion_materiel')}
             ${nbSortis > 0 ? `
               <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--gray-text)">
-                <input type="checkbox" ${_gmShowSortis?'checked':''} onchange="_gmShowSortis=this.checked;renderGestionMateriel()">
+                <input type="checkbox" ${_gmShowSortis?'checked':''} data-lk-change="${_lkN}_gmShowSortis=this.checked;renderGestionMateriel()">
                 Afficher les sortis (${nbSortis})
               </label>
             ` : ''}
-            ${isEdit ? `<button class="btn btn-primary btn-sm" onclick="editGM()">+ Nouvelle fiche</button>` : ''}
+            ${isEdit ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}editGM()">+ Nouvelle fiche</button>` : ''}
           </div>
         </div>
         ${FiltresEngine.renderPanel('gestion_materiel')}
@@ -112,14 +112,14 @@ async function renderGestionMateriel() {
               const isSorti = d._isSorti;
               const rowStyle = isSorti ? 'opacity:0.6;background:rgba(220,53,69,0.04)' : '';
               const etatBadge = isSorti
-                ? `<span class="badge badge-red" style="font-size:10px">\u{1F6AB} ${_escC(d.AssetEtat)}</span>`
-                : (d.AssetEtat ? `<span class="badge badge-teal" style="font-size:10px">\u2705 ${_escC(d.AssetEtat)}</span>` : '<span style="color:var(--gray-text)">\u2014</span>');
+                ? `<span class="badge badge-red" style="font-size:10px">${lk('ban', 'ko')} ${_escC(d.AssetEtat)}</span>`
+                : (d.AssetEtat ? `<span class="badge badge-teal" style="font-size:10px">${lk('circle-check', 'ok')} ${_escC(d.AssetEtat)}</span>` : '<span style="color:var(--gray-text)">\u2014</span>');
               const commentaire = isSorti && d.AssetCommentaireSortie
-                ? `<div style="font-size:10px;color:var(--red);margin-top:2px" title="${_escC(d.AssetCommentaireSortie)}">\u{1F4AC} ${_escC(d.AssetCommentaireSortie.substring(0,40))}${d.AssetCommentaireSortie.length>40?'\u2026':''}</div>`
+                ? `<div style="font-size:10px;color:var(--red);margin-top:2px" title="${_escC(d.AssetCommentaireSortie)}">${lk('message-circle')} ${_escC(d.AssetCommentaireSortie.substring(0,40))}${d.AssetCommentaireSortie.length>40?'\u2026':''}</div>`
                 : '';
               const dateAchat = d.DateAchat ? new Date(d.DateAchat).toLocaleDateString('fr-FR') : '\u2014';
               const valeur = d.ValeurAchat ? parseFloat(d.ValeurAchat).toLocaleString('fr-FR',{style:'currency',currency:'EUR'}) : '\u2014';
-              return `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer;${rowStyle}" onclick="editGM(${d.Id})">
+              return `<tr style="border-bottom:1px solid var(--gray-border);cursor:pointer;${rowStyle}" data-lk-click="${_lkN}editGM(${d.Id})">
                 <td style="padding:10px 12px;font-weight:600">${_escC(d.NumeroImmo || '\u2014')}</td>
                 <td style="padding:10px 12px">
                   ${_escC(d._assetDisplay || '\u2014')}
@@ -131,13 +131,13 @@ async function renderGestionMateriel() {
                 <td style="padding:10px 12px">${dateAchat}</td>
                 <td style="padding:10px 12px;text-align:right">${valeur}</td>
                 <td style="padding:10px 12px;text-align:right">${d.DureeAmortissement ? d.DureeAmortissement + ' ans' : '\u2014'}</td>
-                <td style="padding:10px 12px;text-align:center" onclick="event.stopPropagation()">
-                  ${isEdit ? `<button class="btn btn-sm" onclick="editGM(${d.Id})" title="Modifier">\u270F\uFE0F</button>` : ''}
+                <td style="padding:10px 12px;text-align:center" data-lk-click="${_lkN}event.stopPropagation()">
+                  ${isEdit ? `<button class="btn btn-sm" data-lk-click="${_lkN}editGM(${d.Id})" title="Modifier">${lk('pencil')}</button>` : ''}
                   ${isEdit ? (d._isSorti
-                    ? `<button class="btn btn-sm" onclick="cloturerGMFromGM(${d.Id})" title="Clôturer définitivement" style="color:var(--orange)">🔒</button>`
-                    : `<button class="btn btn-sm" disabled title="Clôture impossible : le bien doit être Jeté/Recyclé ou Don/Vendu" style="opacity:.35;cursor:not-allowed">🔒</button>`)
+                    ? `<button class="btn btn-sm" data-lk-click="${_lkN}cloturerGMFromGM(${d.Id})" title="Clôturer définitivement" style="color:var(--orange)">${lk('lock')}</button>`
+                    : `<button class="btn btn-sm" disabled title="Clôture impossible : le bien doit être Jeté/Recyclé ou Don/Vendu" style="opacity:.35;cursor:not-allowed">${lk('lock')}</button>`)
                     : ''}
-                  ${isDel && isSorti ? `<button class="btn btn-sm" onclick="deleteGM(${d.Id})" title="Retirer de la liste">\u{1F5D1}\uFE0F</button>` : ''}
+                  ${isDel && isSorti ? `<button class="btn btn-sm" data-lk-click="${_lkN}deleteGM(${d.Id})" title="Retirer de la liste">${lk('trash')}</button>` : ''}
                 </td>
               </tr>`;
             }).join('')}
@@ -166,20 +166,20 @@ function editGM(id) {
 
     const bienOpts  = biensDispos.map(b => {
       const sorti = ETATS_SORTIE.includes(b.Etat);
-      return `<option value="Bien:${b.Id}" ${cp.AssetType === 'Bien' && cp.AssetId === b.Id ? 'selected' : ''}>${escHtml(b.Numero||'')}${b.InfoProduit ? ' — '+b.InfoProduit : (b.Famille ? ' — '+b.Famille : '')}${sorti ? ' \u{1F6AB}' : ''}</option>`;
+      return `<option value="Bien:${b.Id}" ${cp.AssetType === 'Bien' && cp.AssetId === b.Id ? 'selected' : ''}>${escHtml(b.Numero||'')}${escHtml(b.InfoProduit ? ' — '+b.InfoProduit : (b.Famille ? ' — '+b.Famille : ''))}${sorti ? ' (sorti)' : ''}</option>`;
     }).join('');
     const equipOpts = equipsDispos.map(e => {
       const sorti = ETATS_SORTIE.includes(e.Etat);
-      return `<option value="Equipement:${e.Id}" ${cp.AssetType === 'Equipement' && cp.AssetId === e.Id ? 'selected' : ''}>${escHtml(e.Numero||'')}${e.Marque ? ' — '+e.Marque : ''}${e.Modele ? ' '+e.Modele : ''}${sorti ? ' \u{1F6AB}' : ''}</option>`;
+      return `<option value="Equipement:${e.Id}" ${cp.AssetType === 'Equipement' && cp.AssetId === e.Id ? 'selected' : ''}>${escHtml(e.Numero||'')}${escHtml((e.Marque ? ' — '+e.Marque : '') + (e.Modele ? ' '+e.Modele : ''))}${sorti ? ' (sorti)' : ''}</option>`;
     }).join('');
 
     const isSorti = ETATS_SORTIE.includes(cp.AssetEtat);
     const alerteSortie = isSorti ? `
       <div style="background:var(--red-light,rgba(220,53,69,0.08));border:1px solid rgba(220,53,69,0.3);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:flex-start;gap:10px">
-        <span style="font-size:18px">\u{1F6AB}</span>
+        <span style="font-size:18px">${lk('ban', 'ko')}</span>
         <div>
           <div style="font-weight:700;color:var(--red);font-size:13px">Actif sorti \u2014 ${_escC(cp.AssetEtat)}</div>
-          ${cp.AssetCommentaireSortie ? `<div style="font-size:12px;color:var(--gray-text);margin-top:4px">\u{1F4AC} ${_escC(cp.AssetCommentaireSortie)}</div>` : ''}
+          ${cp.AssetCommentaireSortie ? `<div style="font-size:12px;color:var(--gray-text);margin-top:4px">${lk('message-circle')} ${_escC(cp.AssetCommentaireSortie)}</div>` : ''}
           <div style="font-size:11px;color:var(--gray-text);margin-top:4px">Vous pouvez supprimer cette fiche de la gestion mat\u00e9riel si l\u2019actif est d\u00e9finitivement sorti.</div>
         </div>
       </div>
@@ -198,8 +198,8 @@ function editGM(id) {
             <label class="form-label">Bien / \u00c9quipement li\u00e9 <span class="req">*</span></label>
             <select class="form-control" id="f_asset">
               <option value=""></option>
-              <optgroup label="🏢 Biens">${bienOpts}</optgroup>
-              <optgroup label="⚙️ Équipements">${equipOpts}</optgroup>
+              <optgroup label="Biens">${bienOpts}</optgroup>
+              <optgroup label="Équipements">${equipOpts}</optgroup>
             </select>
           </div>
           <div class="form-group">
@@ -212,7 +212,7 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Exercice</label>
-            <input class="form-control" id="f_exercice" value="${cp.Exercice || new Date().getFullYear()}">
+            <input class="form-control" id="f_exercice" value="${escHtml(cp.Exercice || new Date().getFullYear())}">
           </div>
           <div class="form-group">
             <label class="form-label">Bon de commande</label>
@@ -220,15 +220,15 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Date d\u2019achat</label>
-            <input class="form-control" type="date" id="f_dateAchat" value="${cp.DateAchat || ''}">
+            <input class="form-control" type="date" id="f_dateAchat" value="${escHtml(cp.DateAchat || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">Date mise en service</label>
-            <input class="form-control" type="date" id="f_dateMES" value="${cp.DateMiseEnService || ''}">
+            <input class="form-control" type="date" id="f_dateMES" value="${escHtml(cp.DateMiseEnService || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">Date bascule</label>
-            <input class="form-control" type="date" id="f_dateBascule" value="${cp.DateBascule || ''}">
+            <input class="form-control" type="date" id="f_dateBascule" value="${escHtml(cp.DateBascule || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">N\u00b0 Mandat</label>
@@ -236,19 +236,19 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Valeur d\u2019achat (\u20ac)</label>
-            <input class="form-control" type="number" id="f_valeurAchat" value="${cp.ValeurAchat || 0}">
+            <input class="form-control" type="number" id="f_valeurAchat" value="${escHtml(cp.ValeurAchat || 0)}">
           </div>
           <div class="form-group">
             <label class="form-label">Valeur v\u00e9nale (\u20ac)</label>
-            <input class="form-control" type="number" id="f_valeurVenale" value="${cp.ValeurVenale || 0}">
+            <input class="form-control" type="number" id="f_valeurVenale" value="${escHtml(cp.ValeurVenale || 0)}">
           </div>
           <div class="form-group">
             <label class="form-label">Dur\u00e9e amortissement (ans)</label>
-            <input class="form-control" type="number" id="f_dureeAmort" value="${cp.DureeAmortissement || 5}">
+            <input class="form-control" type="number" id="f_dureeAmort" value="${escHtml(cp.DureeAmortissement || 5)}">
           </div>
           <div class="form-group">
             <label class="form-label">Montant du march\u00e9 (\u20ac)</label>
-            <input class="form-control" type="number" id="f_montantMarche" value="${cp.MontantDuMarche || 0}">
+            <input class="form-control" type="number" id="f_montantMarche" value="${escHtml(cp.MontantDuMarche || 0)}">
           </div>
         </div>
       </div>
@@ -266,15 +266,15 @@ function editGM(id) {
           </div>
           <div class="form-group">
             <label class="form-label">Date calcul d\u00e9pr\u00e9ciation</label>
-            <input class="form-control" type="date" id="f_dateCalcDep" value="${cp.DateCalculDepreciation || ''}">
+            <input class="form-control" type="date" id="f_dateCalcDep" value="${escHtml(cp.DateCalculDepreciation || '')}">
           </div>
           <div class="form-group">
             <label class="form-label">User7</label>
-            <input class="form-control" id="f_user7" value="${cp.User7 || ''}">
+            <input class="form-control" id="f_user7" value="${escHtml(cp.User7 || '')}">
           </div>
           <div class="form-group span-2">
             <label class="form-label">Item</label>
-            <input class="form-control" id="f_item" value="${cp.Item || ''}">
+            <input class="form-control" id="f_item" value="${escHtml(cp.Item || '')}">
           </div>
         </div>
         <div class="section-label">Informatique</div>
@@ -430,7 +430,7 @@ async function cloturerGMFromGM(id) {
     }
   } catch(e) { /* continue si erreur de vérification */ }
 
-  openModal('🔒 Clôturer définitivement', `
+  openModal('Clôturer définitivement', `
   <div class="form-grid cols-1">
     <div class="form-group">
       <label class="form-label">Motif de clôture (optionnel)</label>
@@ -438,7 +438,7 @@ async function cloturerGMFromGM(id) {
         placeholder="Ex: Bien entièrement amorti, sorti d'inventaire…"></textarea>
     </div>
     <div style="background:var(--gray-bg);border:1px solid var(--gray-border);border-radius:8px;padding:12px;font-size:12px;color:var(--text-mid)">
-      ⚠️ Cette action est <strong>définitive</strong>. La fiche sera archivée dans l'historique
+      ${lk('triangle-exclamation-point', 'warn')} Cette action est <strong>définitive</strong>. La fiche sera archivée dans l'historique
       et disparaîtra de la vue gestion matériel.
     </div>
   </div>`, async () => {

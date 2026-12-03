@@ -71,7 +71,7 @@ function _energiePanelWrap(pageKey, title, icon, accentColor, bodyHtml) {
           : ''}
       </span>
       <button class="btn btn-ghost btn-sm"
-        onclick="FiltresEngine.resetAndRefresh('${pageKey}')"
+        data-lk-click="${_lkN}FiltresEngine.resetAndRefresh(${jsArg(pageKey)})"
         style="font-size:11px;color:var(--red)">✕ Tout effacer</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-items:start">
@@ -102,10 +102,10 @@ function _numF(pageKey, key, label, unit) {
     <div style="display:flex;gap:4px;width:100%">
       <input class="form-control" type="number" style="font-size:12px;flex:1;min-width:0" value="${vMin}"
         placeholder="Min" id="ff_${pageKey}_${key}_min"
-        oninput="FiltresEngine._onInput('${pageKey}','${key}_min',this.value)">
+        data-lk-input="${_lkN}FiltresEngine._onInput(${jsArg(pageKey)},'${key}_min',this.value)">
       <input class="form-control" type="number" style="font-size:12px;flex:1;min-width:0" value="${vMax}"
         placeholder="Max" id="ff_${pageKey}_${key}_max"
-        oninput="FiltresEngine._onInput('${pageKey}','${key}_max',this.value)">
+        data-lk-input="${_lkN}FiltresEngine._onInput(${jsArg(pageKey)},'${key}_max',this.value)">
     </div>
   </div>`;
 }
@@ -115,9 +115,9 @@ function _textF(pageKey, key, label, placeholder) {
   return `<div style="min-width:150px">
     <label style="font-size:11px;font-weight:600;color:var(--gray-text);display:block;margin-bottom:4px">${label}</label>
     <input class="form-control" type="text" style="font-size:12px;width:100%"
-      placeholder="${placeholder || '…'}" value="${state[key] || ''}"
+      placeholder="${placeholder || '…'}" value="${escHtml(state[key] || '')}"
       id="ff_${pageKey}_${key}"
-      oninput="FiltresEngine._onInput('${pageKey}','${key}',this.value)">
+      data-lk-input="${_lkN}FiltresEngine._onInput(${jsArg(pageKey)},${jsArg(key)},this.value)">
   </div>`;
 }
 
@@ -128,12 +128,12 @@ function _selectF(pageKey, key, label, optsFn) {
   return `<div style="min-width:150px">
     <label style="font-size:11px;font-weight:600;color:var(--gray-text);display:block;margin-bottom:4px">${label}</label>
     <select class="form-control" style="font-size:12px;width:100%"
-      onchange="FiltresEngine._onChange('${pageKey}','${key}',this.value)" id="ff_${pageKey}_${key}">
+      data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(pageKey)},${jsArg(key)},this.value)" id="ff_${pageKey}_${key}">
       <option value="">— Tous —</option>
       ${opts.map(o => {
         const v = typeof o === 'object' ? o.value : o;
         const l = typeof o === 'object' ? o.label : o;
-        return `<option value="${v}" ${val===String(v)?'selected':''}>${l}</option>`;
+        return `<option value="${escHtml(v)}" ${val===String(v)?'selected':''}>${escHtml(l)}</option>`;   // FIX XSS : noms de compteurs
       }).join('')}
     </select>
   </div>`;
@@ -146,12 +146,12 @@ function _chipsF(pageKey, key, label, options) {
     <label style="font-size:11px;font-weight:600;color:var(--gray-text);display:block;margin-bottom:4px">${label}</label>
     <div style="display:flex;flex-wrap:wrap;gap:4px">
       <button class="btn btn-sm ${cur==='Tous'?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px"
-        onclick="FiltresEngine._onChange('${pageKey}','${key}','Tous')">Tous</button>
+        data-lk-click="${_lkN}FiltresEngine._onChange(${jsArg(pageKey)},${jsArg(key)},'Tous')">Tous</button>
       ${options.map(o => {
         const v = typeof o === 'object' ? o.value : o;
         const l = typeof o === 'object' ? o.label : o;
         return `<button class="btn btn-sm ${cur===String(v)?'btn-primary':'btn-ghost'}" style="font-size:11px;padding:3px 10px"
-          onclick="FiltresEngine._onChange('${pageKey}','${key}','${v}')">${l}</button>`;
+          data-lk-click="${_lkN}FiltresEngine._onChange(${jsArg(pageKey)},${jsArg(key)},${jsArg(v)})">${escHtml(l)}</button>`;
       }).join('')}
     </div>
   </div>`;
@@ -166,10 +166,10 @@ function _daterangeF(pageKey, key, label) {
     <div style="display:flex;gap:6px">
       <input class="form-control" type="date" style="font-size:12px;flex:1" value="${vFrom}"
         id="ff_${pageKey}_${key}_from"
-        onchange="FiltresEngine._onChange('${pageKey}','${key}_from',this.value)" title="Du">
+        data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(pageKey)},'${key}_from',this.value)" title="Du">
       <input class="form-control" type="date" style="font-size:12px;flex:1" value="${vTo}"
         id="ff_${pageKey}_${key}_to"
-        onchange="FiltresEngine._onChange('${pageKey}','${key}_to',this.value)" title="Au">
+        data-lk-change="${_lkN}FiltresEngine._onChange(${jsArg(pageKey)},'${key}_to',this.value)" title="Au">
     </div>
   </div>`;
 }
@@ -180,7 +180,7 @@ function _chipsDirect(items, activeVal, onclickFn, accentColor) {
   return `<div style="display:flex;flex-wrap:wrap;gap:4px">
     ${items.map(([v, ico, lbl]) => {
       const a = activeVal === v;
-      return `<button onclick="${onclickFn}('${v}')"
+      return `<button data-lk-click="${_lkN}${onclickFn}(${jsArg(v)})"
         style="padding:5px 11px;border:1px solid ${a ? accentColor : 'var(--gray-border)'};
           background:${a ? accentColor : 'white'};color:${a ? 'white' : 'var(--gray-text)'};
           border-radius:6px;cursor:pointer;font-size:12px;font-weight:${a?'600':'400'}">
@@ -200,8 +200,8 @@ function _renderPanelFacture() {
   const body = `
     ${_sep('Général')}
     ${_chipsF('energie_facture', 'TypeSaisie', 'Type de saisie', [
-        { value: 'Releve',  label: '🔵 Relevé'  },
-        { value: 'Facture', label: '🟣 Facture' },
+        { value: 'Releve',  label: 'Relevé'  },
+        { value: 'Facture', label: 'Facture' },
     ])}
     ${_selectF('energie_facture', 'CompteurId', 'Compteur', _energieCompteurOptions)}
     <div style="grid-column:span 2">${_daterangeF('energie_facture', 'dates', 'Période')}</div>
@@ -210,7 +210,7 @@ function _renderPanelFacture() {
     ${_textF('energie_facture', 'Fournisseur', 'Fournisseur', 'Nom du fournisseur…')}
     ${_textF('energie_facture', 'NumeroFacture', 'N° Facture', 'Numéro…')}
   `;
-  return _energiePanelWrap('energie_facture', 'Factures & Relevés', '🟣', 'var(--blue)', body);
+  return _energiePanelWrap('energie_facture', 'Factures & Relevés', lk('circle', 'p violet'), 'var(--blue)', body);
 }
 
 
@@ -230,14 +230,14 @@ function _renderPanelSpecifique() {
 
   const body = `
     ${_sep('Plages HTA 5 plages — Conso kWh', htaActive)}
-    ${_numF('energie_specifique', 'hphs_conso', '🌞 HPHS — Hiver HP',  'kWh')}
-    ${_numF('energie_specifique', 'hchs_conso', '🌙 HCHS — Hiver HC',  'kWh')}
-    ${_numF('energie_specifique', 'hpbs_conso', '☀️ HPBS — Été HP',    'kWh')}
-    ${_numF('energie_specifique', 'hcbs_conso', '💤 HCBS — Été HC',    'kWh')}
+    ${_numF('energie_specifique', 'hphs_conso', (lk('sun') + ' HPHS — Hiver HP'),  'kWh')}
+    ${_numF('energie_specifique', 'hchs_conso', (lk('moon') + ' HCHS — Hiver HC'),  'kWh')}
+    ${_numF('energie_specifique', 'hpbs_conso', (lk('sun') + ' HPBS — Été HP'),    'kWh')}
+    ${_numF('energie_specifique', 'hcbs_conso', (lk('moon-star') + ' HCBS — Été HC'),    'kWh')}
 
     ${_sep('Plages HP / HC — Conso kWh', hphcActive)}
-    ${_numF('energie_specifique', 'hp_conso', '🌞 Heures Pleines', 'kWh')}
-    ${_numF('energie_specifique', 'hc_conso', '🌙 Heures Creuses', 'kWh')}
+    ${_numF('energie_specifique', 'hp_conso', (lk('sun') + ' Heures Pleines'), 'kWh')}
+    ${_numF('energie_specifique', 'hc_conso', (lk('moon') + ' Heures Creuses'), 'kWh')}
 
     ${_sep('Charges & taxes — Montant HT (€)', chargesActive)}
     ${_numF('energie_specifique', 'charge_abo',      'Abonnement',       '€')}
@@ -248,7 +248,7 @@ function _renderPanelSpecifique() {
     ${_numF('energie_specifique', 'charge_turpe',    'TURPE / Achemin.', '€')}
   `;
 
-  return _energiePanelWrap('energie_specifique', 'Plages HPHS / HCHS / HPBS / HCBS', '📐', '#f59e0b', body);
+  return _energiePanelWrap('energie_specifique', 'Plages HPHS / HCHS / HPBS / HCBS', lk('ruler'), '#f59e0b', body);
 }
 
 
@@ -267,7 +267,7 @@ function _renderPanelStats() {
     background:#f0f9ff;padding:14px 20px;animation:fadeIn .15s ease">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
       <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--gray-text)">
-        📊 Statistiques
+        ${lk('chart-column')} Statistiques
       </span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
@@ -292,15 +292,15 @@ function _renderPanelStats() {
         <label style="font-size:11px;font-weight:600;color:var(--gray-text);display:block;margin-bottom:6px">KPI affichés</label>
         <div style="display:flex;flex-wrap:wrap;gap:6px">
           ${[
-            ['kpi_conso',    '⚡', 'Consommation', true ],
-            ['kpi_cout',     '💶', 'Coût',         true ],
-            ['kpi_contrat',  '📄', 'Contrat',      true ],
-            ['kpi_tendance', '📈', 'Tendance',     true ],
-            ['kpi_extremes', '🏆', 'Extrêmes',     false],
-            ['kpi_carbone',  '🌿', 'Carbone',      true ],
+            ['kpi_conso',    lk('zap'), 'Consommation', true ],
+            ['kpi_cout',     lk('euro'), 'Coût',         true ],
+            ['kpi_contrat',  lk('file-text'), 'Contrat',      true ],
+            ['kpi_tendance', lk('trending-up'), 'Tendance',     true ],
+            ['kpi_extremes', lk('trophy'), 'Extrêmes',     false],
+            ['kpi_carbone',  lk('leaf'), 'Carbone',      true ],
           ].map(([id, ico, lbl, defOn]) => {
             const on = (S.kpiVisible || {})[id] ?? defOn;
-            return `<button id="kpiBtn_${id}" onclick="toggleKpiGroupe('${id}')"
+            return `<button id="kpiBtn_${id}" data-lk-click="${_lkN}toggleKpiGroupe(${jsArg(id)})"
               style="padding:4px 10px;border:1px solid ${on ? 'var(--blue)' : 'var(--gray-border)'};
                 background:${on ? 'var(--blue)' : 'white'};
                 color:${on ? 'white' : 'var(--gray-text)'};
@@ -328,13 +328,13 @@ function _renderPanelGraph() {
   const SC = window.CarboneGraphState  || { periode:'12', graphType:'barres' };
 
   const btnG = (v, lbl, active) =>
-    `<button onclick="switchEnergieGraph('${v}')"
+    `<button data-lk-click="${_lkN}switchEnergieGraph(${jsArg(v)})"
       style="padding:5px 11px;border:1px solid ${active ? 'var(--blue)' : 'var(--gray-border)'};
         background:${active ? 'var(--blue)' : 'transparent'};color:${active ? 'white' : 'var(--gray-text)'};
         border-radius:6px;cursor:pointer;font-size:12px;font-weight:${active?'600':'400'}">${lbl}</button>`;
 
   const btnC = (fn, lbl, active, col) =>
-    `<button onclick="${fn}"
+    `<button data-lk-click="${_lkN}${fn}"
       style="padding:5px 11px;border:1px solid ${active ? col : 'var(--gray-border)'};
         background:${active ? col : 'transparent'};color:${active ? 'white' : 'var(--gray-text)'};
         border-radius:6px;cursor:pointer;font-size:12px;font-weight:${active?'600':'400'}">${lbl}</button>`;
@@ -344,7 +344,7 @@ function _renderPanelGraph() {
     background:var(--gray-bg);padding:14px 20px;animation:fadeIn .15s ease">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
       <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--gray-text)">
-        📈 Réglages graphiques
+        ${lk('trending-up')} Réglages graphiques
       </span>
     </div>
 
@@ -360,10 +360,10 @@ function _renderPanelGraph() {
         <div style="margin-bottom:10px">
           <label style="font-size:11px;color:var(--gray-text);display:block;margin-bottom:6px;font-weight:600">Type de graphique</label>
           <div style="display:flex;flex-wrap:wrap;gap:4px">
-            ${btnG('barres',    '📊 Barres',      S.graphType==='barres')}
-            ${btnG('ligne',     '📈 Ligne',        S.graphType==='ligne')}
-            ${btnG('area',      '📉 Aire',         S.graphType==='area')}
-            ${btnG('comparaison','🔀 Par compteur', S.graphType==='comparaison')}
+            ${btnG('barres',    (lk('chart-column') + ' Barres'),      S.graphType==='barres')}
+            ${btnG('ligne',     (lk('trending-up') + ' Ligne'),        S.graphType==='ligne')}
+            ${btnG('area',      (lk('trending-down') + ' Aire'),         S.graphType==='area')}
+            ${btnG('comparaison',(lk('shuffle') + ' Par compteur'), S.graphType==='comparaison')}
           </div>
         </div>
 
@@ -388,13 +388,13 @@ function _renderPanelGraph() {
           <div style="display:flex;gap:12px">
             <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
               <input type="checkbox" id="fs_showReleve" ${S.showReleve!==false?'checked':''}
-                onchange="toggleStatsCourbes()">
+                data-lk-change="${_lkN}toggleStatsCourbes()">
               <span style="display:inline-block;width:10px;height:10px;background:var(--blue);border-radius:2px"></span>
               Relevés
             </label>
             <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
               <input type="checkbox" id="fs_showFacture" ${S.showFacture!==false?'checked':''}
-                onchange="toggleStatsCourbes()">
+                data-lk-change="${_lkN}toggleStatsCourbes()">
               <span style="display:inline-block;width:10px;height:10px;background:#9b59b6;border-radius:2px"></span>
               Factures
             </label>
@@ -406,14 +406,14 @@ function _renderPanelGraph() {
       <div style="padding:14px 16px">
         <div style="font-size:11px;font-weight:700;color:#16a34a;margin-bottom:12px;display:flex;align-items:center;gap:6px">
           <span style="display:inline-block;width:8px;height:8px;background:#16a34a;border-radius:50%"></span>
-          🌿 Émissions CO₂
+          ${lk('leaf')} Émissions CO₂
         </div>
 
         <div style="margin-bottom:10px">
           <label style="font-size:11px;color:var(--gray-text);display:block;margin-bottom:6px;font-weight:600">Type de graphique CO₂</label>
           <div style="display:flex;gap:4px">
-            ${btnC(`switchCarboneGraphType('barres')`, '📊 Barres', SC.graphType==='barres', '#16a34a')}
-            ${btnC(`switchCarboneGraphType('ligne')`,  '📈 Ligne',  SC.graphType==='ligne',  '#16a34a')}
+            ${btnC(`switchCarboneGraphType('barres')`, (lk('chart-column') + ' Barres'), SC.graphType==='barres', '#16a34a')}
+            ${btnC(`switchCarboneGraphType('ligne')`,  (lk('trending-up') + ' Ligne'),  SC.graphType==='ligne',  '#16a34a')}
           </div>
         </div>
 
@@ -421,7 +421,7 @@ function _renderPanelGraph() {
           <label style="font-size:11px;color:var(--gray-text);display:block;margin-bottom:6px;font-weight:600">Période CO₂</label>
           <div style="display:flex;flex-wrap:wrap;gap:4px">
             ${[['3','3 m'],['6','6 m'],['12','12 m'],['all','Tout']].map(([v,l]) =>
-              `<button onclick="switchCarbonePeriode('${v}')"
+              `<button data-lk-click="${_lkN}switchCarbonePeriode(${jsArg(v)})"
                 style="padding:5px 11px;border:1px solid ${SC.periode===v?'#16a34a':'var(--gray-border)'};
                   background:${SC.periode===v?'#16a34a':'transparent'};color:${SC.periode===v?'white':'var(--gray-text)'};
                   border-radius:6px;cursor:pointer;font-size:12px;font-weight:${SC.periode===v?'600':'400'}">${l}</button>`
@@ -445,10 +445,10 @@ function _renderPanelGraph() {
  */
 function renderEnergieFilterButtons() {
   return [
-    { page: 'energie_facture',    icon: '🟣', label: 'Facture',   accent: 'var(--blue)'   },
-    { page: 'energie_specifique', icon: '📐', label: 'HPBS/HCHS', accent: '#f59e0b'       },
-    { page: 'energie_stats',      icon: '📊', label: 'Stats',      accent: 'var(--teal)'  },
-    { page: 'energie_graph',      icon: '📈', label: 'Graphique',  accent: '#9b59b6'       },
+    { page: 'energie_facture',    icon: lk('circle', 'p violet'), label: 'Facture',   accent: 'var(--blue)'   },
+    { page: 'energie_specifique', icon: lk('ruler'), label: 'HPBS/HCHS', accent: '#f59e0b'       },
+    { page: 'energie_stats',      icon: lk('chart-column'), label: 'Stats',      accent: 'var(--teal)'  },
+    { page: 'energie_graph',      icon: lk('trending-up'), label: 'Graphique',  accent: '#9b59b6'       },
   ].map(({ page, icon, label, accent }) => {
     const count  = FiltresEngine.activeCount(page);
     const isOpen = FiltresEngine._open[page];
@@ -461,7 +461,7 @@ function renderEnergieFilterButtons() {
       ? `background:color-mix(in srgb,${accent} 12%,white);color:${accent};border-color:${accent};font-weight:600;`
       : '';
     return `<button class="btn btn-ghost btn-sm" id="btnFiltre_${page}"
-      onclick="toggleEnergiePanel('${page}')"
+      data-lk-click="${_lkN}toggleEnergiePanel(${jsArg(page)})"
       style="white-space:nowrap;display:inline-flex;align-items:center;gap:3px;${openStyle}">
       ${icon} ${label}${badge}
     </button>`;

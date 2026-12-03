@@ -42,7 +42,7 @@
     return s.toUpperCase().replace(/[^A-Z0-9À-Ý]/g, '') || '?';
   }
   function colorFor(u, override) {
-    if (override) return override;
+    if (override && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(String(override).trim())) return String(override).trim();
     const id = Number(u.Id) || 0;
     return PALETTE[id % PALETTE.length];
   }
@@ -55,9 +55,9 @@
       + 'align-items:center;justify-content:center;overflow:hidden;background:' + color
       + ';color:#fff;font-weight:500;font-size:' + Math.round(s * 0.4) + 'px';
     if (u.PhotoUrl) {
-      const fb = "this.style.display='none';this.parentNode.textContent='" + ini + "'";
+      // Photo introuvable : les initiales à la place (sans code inline ; initiales échappées).
       return '<span style="' + wrap + '"><img src="' + escAttr(u.PhotoUrl) + '" alt="" '
-        + 'style="width:100%;height:100%;object-fit:cover" onerror="' + fb + '"></span>';
+        + ('style="width:100%;height:100%;object-fit:cover" data-lk-error="' + _lkN + '_paPhotoAbsente(this, ') + escAttr(JSON.stringify(String(ini))) + ')"></span>';
     }
     return '<span style="' + wrap + '">' + ini + '</span>';
   }
@@ -81,7 +81,7 @@
       + 'background:' + color + ';color:#fff;display:flex;align-items:center;justify-content:center;'
       + 'font-weight:500;font-size:' + Math.round(s * 0.4) + 'px">'
       + (u.PhotoUrl
-        ? '<img src="' + escAttr(u.PhotoUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\';this.parentNode.textContent=\'' + initials(u) + '\'">'
+        ? '<img src="' + escAttr(u.PhotoUrl) + ('" alt="" style="width:100%;height:100%;object-fit:cover" data-lk-error="' + _lkN + '_paPhotoAbsente(this, ') + jsArg(initials(u)) + ')">'
         : initials(u))
       + '</div>'
       + '<div style="position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);width:0;height:0;'
@@ -125,7 +125,7 @@
       return esc(txt.slice(0, i)) + '<mark style="background:#fde68a;color:#7c2d12;border-radius:2px">' + esc(txt.slice(i, i + q.length)) + '</mark>' + esc(txt.slice(i + q.length));
     }
     function renderLead() {
-      lead.innerHTML = sel ? avatarHtml(sel, 24) : '<span style="font-size:16px">🔍</span>';
+      lead.innerHTML = sel ? avatarHtml(sel, 24) : ('<span style="font-size:16px">' + lk('search') + '</span>');
     }
     function applySelected() {
       renderLead();
@@ -183,3 +183,10 @@
 
   global.PersonPicker = { avatarHtml, pinHtml, mount, colorFor, initials, fullName, subLabel };
 })(window);
+
+// ── Gestionnaires déclaratifs (data-lk-…) : ce que faisaient les anciens onclick inline (CSP). ──
+/** Photo introuvable : les initiales à la place. */
+function _paPhotoAbsente(img, initiales) {
+  img.style.display = 'none';
+  if (img.parentNode) img.parentNode.textContent = String(initiales || '');
+}

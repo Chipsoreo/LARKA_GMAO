@@ -195,9 +195,9 @@ const LarkaDeclaratif = (() => {
       // Les mêmes attributs que la liste : les gestionnaires d'événements
       // existants les reconnaissent, il n'y a rien à brancher en plus.
       if (peutEditer) btn.push(`<button class="dp-cal-b" data-modif="${l.id}"
-        title="Modifier">✎</button>`);
+        title="Modifier">${lk('pencil')}</button>`);
       if (peutOter) btn.push(`<button class="dp-cal-b" data-suppr="${l.id}"
-        style="border-color:#b91c1c;color:#b91c1c" title="Supprimer">🗑</button>`);
+        style="border-color:#b91c1c;color:#b91c1c" title="Supprimer">${lk('trash')}</button>`);
       return `<div class="dp-cal-resa">
         <div class="dp-cal-qui">${esc(qui) || '—'}</div>
         ${plaque ? `<div class="dp-cal-sub">${esc(plaque)}</div>` : ''}
@@ -209,6 +209,66 @@ const LarkaDeclaratif = (() => {
 
   function teinte(v) {
     return /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : '#6b7280';
+  }
+
+  /**
+   * États d'une mesure lue sur le bâtiment connecté — le vocabulaire fermé du
+   * serveur (ExtSchemaDeclaratif::ETATS_MESURE), avec sa couleur.
+   */
+  const ETATS_MESURE = {
+    normal:       ['Normal', '#16a34a'],
+    alarme:       ['En alarme', '#b91c1c'],
+    defaut:       ['En défaut', '#ea580c'],
+    partiel:      ['Partiel', '#d97706'],
+    ancienne:     ['Valeur ancienne', '#6b7280'],
+    sans_valeur:  ['Sans valeur', '#6b7280'],
+    inactif:      ['Inactif', '#6b7280'],
+    indisponible: ['Larka Connect fermé', '#6b7280'],
+  };
+
+  /**
+   * Une mesure, telle que la supervision l'aurait montrée : le nombre avec
+   * l'unité du point, grisé quand la valeur est trop ancienne pour décrire le
+   * présent, une cloche quand le point est en alarme. Le serveur fournit
+   * <champ>, <champ>_unite et <champ>_etat ; rien n'est calculé ici.
+   */
+  function afficherMesure(ligne, cle, champ) {
+    const v = ligne[cle];
+    const etat = ligne[cle + '_etat'];
+    const [libEtat, couleur] = ETATS_MESURE[etat] || ['', '#6b7280'];
+
+    if (champ.nature === 'etat') {
+      if (!v) return '<span style="color:var(--gray-text)">—</span>';
+      const [lib, c] = ETATS_MESURE[v] || [String(v), '#6b7280'];
+      return `<span class="dp-mesure-etat" style="display:inline-block;padding:1px 8px;
+        border-radius:10px;font-size:12px;color:#fff;background:${teinte(c)}">${esc(lib)}</span>`;
+    }
+    if (v === null || v === undefined || v === '') {
+      return `<span style="color:var(--gray-text)"${libEtat ? ` title="${esc(libEtat)}"` : ''}>—</span>`;
+    }
+
+    let texte;
+    if (champ.nature === 'horodatage') {
+      texte = String(v).replace(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}).*$/, '$3/$2/$1 $4');
+    } else {
+      const n = Number(v);
+      texte = isFinite(n) ? n.toLocaleString('fr-FR', { maximumFractionDigits: 6 }) : String(v);
+      if (ligne[cle + '_unite']) texte += ' ' + ligne[cle + '_unite'];
+    }
+    const alarme = etat === 'alarme' && champ.nature !== 'horodatage';
+    const terne  = ['ancienne', 'defaut', 'inactif', 'indisponible'].includes(etat);
+    const cloche = alarme
+      ? (typeof window !== 'undefined' && typeof window.lk === 'function' ? window.lk('bell') : '!') + ' '
+      : '';
+    return `<span class="dp-mesure${alarme ? ' dp-mesure-alarme' : ''}${terne ? ' dp-mesure-terne' : ''}"
+      style="white-space:nowrap${alarme ? `;color:${couleur};font-weight:600` : ''}${terne ? ';color:var(--gray-text)' : ''}"
+      ${libEtat && etat !== 'normal' ? `title="${esc(libEtat)}"` : ''}>${cloche}${esc(texte)}</span>`;
+  }
+
+  /** Une cellule de liste : mesure, lien (son libellé) ou valeur saisie. */
+  function cellule(l, c, champ) {
+    if (champ && champ.type === 'mesure') return afficherMesure(l, c, champ);
+    return afficher(l[c + '_libelle'] !== undefined ? l[c + '_libelle'] : l[c], champ);
   }
 
   function afficher(valeur, champ) {
@@ -1758,9 +1818,14 @@ const LarkaDeclaratif = (() => {
     const modele = document.getElementById('ap-modele');
     if (modele) modele.addEventListener('click', async () => {
       try {
-        const r = await fetch('lang/fr.json', { credentials: 'same-origin' });
-        if (!r.ok) throw new Error('Le catalogue lang/fr.json est absent.');
-        const txt = await r.text();
+        // Tiré du fichier de traduction unique (lang/traductions.json) : clé et
+        // valeur en français, la forme qu'un traducteur remplit.
+        const r = await fetch('lang/traductions.json', { credentials: 'same-origin' });
+        if (!r.ok) throw new Error('Le fichier de traduction lang/traductions.json est absent.');
+        const j = await r.json();
+        const libelles = {};
+        Object.entries(j.libelles || {}).forEach(([k, e]) => { libelles[k] = (e && e.fr) || k; });
+        const txt = JSON.stringify({ langue: 'fr', nom: 'Français', version: j.version || '', libelles }, null, 2);
         const url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
         const a = document.createElement('a');
         a.href = url; a.download = 'larka-libelles-fr.json';
@@ -2021,10 +2086,12 @@ const LarkaDeclaratif = (() => {
           ${filtres}
           ${peut('creer') ? `<button id="dp-new" class="btn btn-primary btn-sm">
             + ${esc(jeu.libelle)}</button>` : ''}
+          ${peut('creer') && ['Admin', 'Gestionnaire'].includes(((typeof App !== 'undefined' && App.currentUser) || {}).Role) ? `<button id="dp-import" class="btn btn-secondary btn-sm">
+            ${lk('upload')} Importer</button>` : ''}
           ${peut('exporter') ? `<button id="dp-csv" class="btn btn-secondary btn-sm">
             Exporter</button>` : ''}
           ${peut('exporter') ? `<button id="dp-print" class="btn btn-secondary btn-sm">
-            🖨️ Imprimer</button>` : ''}
+            ${lk('printer')} Imprimer</button>` : ''}
         </div>
         <div id="dp-stat" style="font-size:12px;color:var(--gray-text);margin-top:8px"></div>
       </div></div>
@@ -2119,8 +2186,7 @@ const LarkaDeclaratif = (() => {
 
       const rangee = (l, i) => `<tr${surlignage(l)}
         style="${style.zebre && i % 2 ? 'background:var(--gray-bg)' : ''}">
-        ${cols.map(c => `<td>${afficher(l[c + '_libelle'] !== undefined
-            ? l[c + '_libelle'] : l[c], champs[c])}</td>`).join('')}
+        ${cols.map(c => `<td>${cellule(l, c, champs[c])}</td>`).join('')}
         ${actions ? `<td style="text-align:right;white-space:nowrap">
           ${peut('modifier') ? (vue.actions_rapides || []).map((a, k) =>
             // Un bouton par décision, à même la ligne. La valeur déjà posée
@@ -2203,6 +2269,7 @@ const LarkaDeclaratif = (() => {
               const px = (vue.largeurs || {})[c];
               const l = px ? `width:${px}px;` : '';
               return vue.tri_utilisateur && champs[c].type !== 'formule'
+                  && champs[c].type !== 'mesure'
                 ? `<th style="${l}cursor:pointer;user-select:none" data-tri="${esc(c)}">
                      ${esc(champs[c].libelle)}${_tri.champ === c ? (_tri.sens === 'ASC' ? ' ▲' : ' ▼') : ''}</th>`
                 : `<th${l ? ` style="${l}"` : ''}>${esc(champs[c].libelle)}</th>`;
@@ -2291,7 +2358,9 @@ const LarkaDeclaratif = (() => {
       const saisissables = (retenus.length
           ? retenus.filter(n => champs[n]).map(n => [n, champs[n]])
           : Object.entries(champs))
-        .filter(([, c]) => c.type !== 'formule');
+        // Ni formule ni mesure : l'une se calcule, l'autre se lit sur le
+        // bâtiment. Aucune n'a de case à remplir.
+        .filter(([, c]) => c.type !== 'formule' && c.type !== 'mesure');
 
       // Regroupement visuel : les champs liés au même sujet vont ensemble, et
       // une fiche de quinze champs cesse d'être un mur. Les groupes sont
@@ -2446,7 +2515,7 @@ const LarkaDeclaratif = (() => {
             // vient du moteur, il est écrit pour l'utilisateur.
             toast(e.message, 'error');
           }
-        }, '💾 Enregistrer');
+        }, 'Enregistrer');
     }
 
     function brancher(lignes) {
@@ -2536,6 +2605,153 @@ const LarkaDeclaratif = (() => {
       } catch (e) { toast(e.message, 'error'); }
     });
 
+    // ── Import d'un fichier (CSV / Excel) ──────────────────────────────────
+    // Lecture dans le worker de l'import des biens (aucune formule évaluée,
+    // seules des chaînes en sortent) ; chaque ligne suit ensuite côté serveur
+    // le chemin d'une création au formulaire (dp_importer).
+    if ($('#dp-import')) $('#dp-import').addEventListener('click', () => ouvrirImport());
+
+    function lireClasseur(fichier) {
+      return fichier.arrayBuffer().then(buf => new Promise((ok, ko) => {
+        let w;
+        try { w = new Worker('js/pages/biens-import.worker.js?v=' + encodeURIComponent((window.PageLoader && window.PageLoader.version) || '1')); }
+        catch (e) { ko(new Error('lecteur indisponible')); return; }
+        const t = setTimeout(() => { w.terminate(); ko(new Error('lecture trop longue : fichier trop lourd ou mal formé.')); }, 60000);
+        w.onmessage = (e) => {
+          clearTimeout(t); w.terminate();
+          const d = e.data;
+          if (!d || d.ok !== true || !Array.isArray(d.feuilles)) { ko(new Error((d && d.message) || 'lecture impossible')); return; }
+          ok(d.feuilles.filter(f => Array.isArray(f) && typeof f[0] === 'string' && Array.isArray(f[1]))
+            .map(f => ({ nom: f[0], lignes: f[1].map(l => Array.isArray(l) ? Array.from(l, c => typeof c === 'string' ? c : '') : []) })));
+        };
+        w.onerror = (e) => { clearTimeout(t); w.terminate(); if (e && e.preventDefault) e.preventDefault(); ko(new Error('lecture impossible')); };
+        w.postMessage({ buf, nom: fichier.name }, [buf]);
+      }));
+    }
+
+    async function ouvrirImport() {
+      const plat = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const st = { champs: [], lot: 500, feuilles: [], feuille: 0, entete: [], lignes: [], mapping: {}, erreurs: [], valides: 0 };
+      openModal('Importer — ' + jeu.libelle_pluriel, '<div id="dpImp">Chargement…</div>', null, null, 'Fermer');
+      const zone = () => document.getElementById('dpImp');
+      try {
+        const r = await api.appel('dp_importer', { jeu: vue.source, lignes: [] });
+        const d = r?.data ?? r;
+        st.champs = d.champs || []; st.lot = d.lot || 500;
+      } catch (e) { zone().innerHTML = `<div style="color:var(--red)">${esc(e.message)}</div>`; return; }
+
+      const modele = () => {
+        const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+        const blob = new Blob(['﻿' + st.champs.map(c => q(c.libelle)).join(';') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = vue.source + '-modele.csv'; a.click(); URL.revokeObjectURL(a.href);
+      };
+      const choisirFeuille = (i) => {
+        st.feuille = i;
+        const brutes = (st.feuilles[i] || {}).lignes || [];
+        const debut = brutes.findIndex(l => l.some(c => String(c).trim() !== ''));
+        st.entete = debut >= 0 ? brutes[debut].map(c => String(c).trim()) : [];
+        st.lignes = debut >= 0 ? brutes.slice(debut + 1).map((l, k) => ({ n: debut + k + 2, l })).filter(x => x.l.some(c => String(c).trim() !== '')) : [];
+        st.mapping = {};
+        const pris = new Set();
+        st.entete.forEach((h, col) => {
+          const c = st.champs.find(c => !pris.has(c.cle) && (plat(c.libelle) === plat(h) || plat(c.cle) === plat(h)));
+          if (c) { st.mapping[col] = c.cle; pris.add(c.cle); }
+        });
+        st.erreurs = []; st.valides = 0;
+        dessiner();
+      };
+      const lignesAEnvoyer = (exclure) => st.lignes.filter(x => !exclure || !exclure.has(x.n)).map(x => {
+        const valeurs = {};
+        Object.entries(st.mapping).forEach(([col, cle]) => { if (cle) valeurs[cle] = String(x.l[col] ?? '').trim(); });
+        return { _ligne: x.n, valeurs };
+      });
+      const envoyer = async (simuler, lignes, progres) => {
+        const tot = { valides: 0, crees: 0, erreurs: [] };
+        for (let i = 0; i < lignes.length; i += st.lot) {
+          if (progres) progres(i, lignes.length);
+          const r = await api.appel('dp_importer', { jeu: vue.source, simuler, lignes: lignes.slice(i, i + st.lot) });
+          const d = r?.data ?? r;
+          tot.valides += d.valides || 0; tot.crees += d.crees || 0; tot.erreurs.push(...(d.erreurs || []));
+        }
+        return tot;
+      };
+      const manquants = () => {
+        const mappes = new Set(Object.values(st.mapping).filter(Boolean));
+        return st.champs.filter(c => c.obligatoire && !mappes.has(c.cle));
+      };
+
+      function dessiner(resultat) {
+        const z = zone(); if (!z) return;
+        let h = `<div style="font-size:13px;color:var(--gray-text);margin-bottom:10px">Fichier CSV ou Excel, une ligne par ${esc(jeu.libelle.toLowerCase())}, la première ligne donnant les titres de colonnes. Un fichier exporté depuis cet écran se réimporte tel quel.</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+            <input type="file" id="dpImpFichier" accept=".csv,.xlsx,.xls,.ods,.txt" class="form-control" style="flex:1;min-width:220px">
+            <button class="btn btn-secondary btn-sm" id="dpImpModele">Modèle CSV</button>
+          </div>`;
+        if (st.feuilles.length > 1) {
+          h += `<div style="margin-bottom:10px;font-size:12px">Feuille : <select class="form-control" id="dpImpFeuille" style="width:auto;display:inline-block">${st.feuilles.map((f, i) => `<option value="${i}" ${i === st.feuille ? 'selected' : ''}>${esc(f.nom)}</option>`).join('')}</select></div>`;
+        }
+        if (st.entete.length) {
+          const m = manquants();
+          h += `<div style="font-size:13px;font-weight:600;margin:6px 0">${st.lignes.length} ligne(s) — correspondance des colonnes</div>`
+            + (m.length ? `<div style="padding:8px 12px;background:#fef9c3;border:1px solid #eab308;border-radius:8px;font-size:12px;margin-bottom:8px">Obligatoire(s) sans colonne : ${m.map(c => esc(c.libelle)).join(', ')}</div>` : '')
+            + `<div style="max-height:240px;overflow:auto;border:1px solid var(--gray-border);border-radius:8px"><table style="width:100%;font-size:12px;border-collapse:collapse">`
+            + st.entete.map((t, col) => {
+                const ex = (st.lignes[0] && st.lignes[0].l[col]) || '';
+                return `<tr style="border-bottom:1px solid var(--gray-bg)"><td style="padding:6px 8px;font-weight:600">${esc(t || '(colonne ' + (col + 1) + ')')}</td>
+                  <td style="padding:6px 8px;color:var(--gray-text);font-style:italic;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ex)}</td>
+                  <td style="padding:4px 8px"><select class="form-control" data-col="${col}" style="font-size:12px;padding:3px 6px"><option value="">— Ne pas importer —</option>
+                  ${st.champs.map(c => `<option value="${esc(c.cle)}" ${st.mapping[col] === c.cle ? 'selected' : ''}>${esc(c.libelle)}${c.obligatoire ? ' *' : ''}</option>`).join('')}</select></td></tr>`;
+              }).join('') + `</table></div>`;
+          if (resultat) {
+            h += `<div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:${st.erreurs.length ? '#fff5f5' : '#f0fdf4'};font-size:13px">${resultat}</div>`;
+            if (st.erreurs.length) {
+              h += `<details style="margin-top:6px" ${st.erreurs.length < 15 ? 'open' : ''}><summary style="cursor:pointer;font-size:12px">${st.erreurs.length} ligne(s) refusée(s)</summary><div style="max-height:160px;overflow:auto;font-size:11px;font-family:monospace;margin-top:4px">`
+                + st.erreurs.slice(0, 300).map(e => `<div>Ligne ${Number(e.ligne)} : ${esc(e.message)}</div>`).join('') + `</div></details>`;
+            }
+          }
+          h += `<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+            <button class="btn btn-secondary" id="dpImpVerifier" ${m.length || !st.lignes.length ? 'disabled' : ''}>Vérifier</button>
+            <button class="btn btn-primary" id="dpImpGo" ${st.valides ? '' : 'disabled'}>Importer ${st.valides ? st.valides + ' ligne(s) valide(s)' : ''}</button></div>`;
+        }
+        z.innerHTML = h;
+        z.querySelector('#dpImpModele').onclick = modele;
+        z.querySelector('#dpImpFichier').onchange = async (ev) => {
+          const f = ev.target.files[0]; if (!f) return;
+          try { st.feuilles = await lireClasseur(f); if (!st.feuilles.length) throw new Error('fichier vide'); choisirFeuille(0); }
+          catch (e) { toast('Lecture du fichier : ' + e.message, 'error'); }
+        };
+        const fs = z.querySelector('#dpImpFeuille'); if (fs) fs.onchange = () => choisirFeuille(parseInt(fs.value, 10) || 0);
+        z.querySelectorAll('select[data-col]').forEach(s => s.onchange = () => {
+          const col = s.dataset.col;
+          Object.keys(st.mapping).forEach(k => { if (st.mapping[k] === s.value && k !== col) delete st.mapping[k]; });
+          if (s.value) st.mapping[col] = s.value; else delete st.mapping[col];
+          st.valides = 0; st.erreurs = []; dessiner();
+        });
+        const bv = z.querySelector('#dpImpVerifier');
+        if (bv) bv.onclick = async () => {
+          bv.disabled = true; bv.textContent = 'Vérification…';
+          try {
+            const t = await envoyer(true, lignesAEnvoyer());
+            st.valides = t.valides; st.erreurs = t.erreurs;
+            dessiner(`<strong>${t.valides}</strong> ligne(s) prête(s) à importer` + (t.erreurs.length ? `, <strong>${t.erreurs.length}</strong> refusée(s) (elles ne seront pas importées)` : '') + '. Rien n\'est encore enregistré.');
+          } catch (e) { toast(e.message, 'error'); dessiner(); }
+        };
+        const bg = z.querySelector('#dpImpGo');
+        if (bg) bg.onclick = async () => {
+          bg.disabled = true;
+          const refusees = new Set(st.erreurs.map(e => Number(e.ligne)));
+          try {
+            const t = await envoyer(false, lignesAEnvoyer(refusees), (i, n) => { bg.textContent = 'Import… ' + Math.round(i / n * 100) + ' %'; });
+            st.erreurs = t.erreurs; st.valides = 0;
+            dessiner(`${lk('circle-check', 'ok')} <strong>${t.crees}</strong> ${esc(jeu.libelle_pluriel.toLowerCase())} créé(e)s` + (t.erreurs.length ? `, ${t.erreurs.length} refusée(s)` : '') + '.');
+            toast(t.crees + ' fiche(s) importée(s)', t.erreurs.length ? 'warning' : 'success');
+            await charger();
+          } catch (e) { toast(e.message, 'error'); dessiner(); }
+        };
+      }
+      dessiner();
+    }
+
     await charger();
   }
 
@@ -2551,6 +2767,7 @@ const LarkaDeclaratif = (() => {
     if (contexte.etageId !== undefined)     charge.etage = contexte.etageId;
     if (contexte.equipementId !== undefined) charge.valeur_lien = contexte.equipementId;
     if (contexte.bienId !== undefined)       charge.valeur_lien = contexte.bienId;
+    if (contexte.pointId !== undefined)      charge.valeur_lien = contexte.pointId;
 
     let d;
     try {
@@ -2562,12 +2779,32 @@ const LarkaDeclaratif = (() => {
       return;
     }
 
-    if (decl.type === 'compteur') {
+    // La jauge était validée, servie par le moteur… et jamais dessinée : sa
+    // tuile restait un cadre vide. Elle partage le rendu du compteur, avec
+    // l'unité déclarée et un nombre lisible.
+    if (decl.type === 'compteur' || decl.type === 'jauge') {
+      const n = Number(d.nombre ?? 0);
+      const valeur = (isFinite(n) ? n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+                                  : String(d.nombre ?? 0))
+                   + (decl.type === 'jauge' && decl.unite ? ' ' + decl.unite : '');
+      // Même tuile que celles de Larka (icône teintée, chiffre, libellé) : les tuiles
+      // des modules n'avaient pas d'icône et détonnaient à côté des autres.
+      // Icône déclarée par l'ancrage, sinon le pictogramme de la page du module,
+      // sinon un pictogramme selon le type. Jamais le logo image du module : un
+      // PNG réduit à 18 px dans la pastille teintée se lisait comme une image
+      // cassée — et un module installé avant cette version n'a pas d'« icone ».
+      const coul = teinte(decl.couleur || '#1b3a5c');
+      const defaut = decl.type === 'jauge' ? 'gauge' : 'hash';
+      const icone = decl.icone ? lkValeur(decl.icone, defaut)
+        : (typeof LarkaExtensions !== 'undefined' && LarkaExtensions.iconeLucide
+            ? LarkaExtensions.iconeLucide(ext, defaut) : lk(defaut));
+      hote.classList.add('ext-tuile-hote');
       hote.innerHTML = `
-        <div class="card" style="border-left:4px solid ${esc(decl.couleur || '#1b3a5c')}">
-          <div class="card-body">
-            <div style="font-size:13px;color:var(--gray-text)">${esc(d.libelle)}</div>
-            <div style="font-size:24px;font-weight:700">${esc(String(d.nombre ?? 0))}</div>
+        <div class="stat-card ext-tuile">
+          <div class="stat-icon" style="background:color-mix(in srgb, ${esc(coul)} 14%, transparent);color:${esc(coul)}">${icone}</div>
+          <div class="stat-info">
+            <div class="stat-value">${esc(valeur)}</div>
+            <div class="stat-label">${esc(d.libelle)}</div>
           </div>
         </div>`;
       return;
@@ -2577,12 +2814,16 @@ const LarkaDeclaratif = (() => {
       const lignes = d.lignes || [];
       if (lignes.length === 0) { hote.remove(); return; }
       const cols = decl.colonnes || Object.keys(lignes[0]);
+      // Les colonnes se lisent comme dans la page du module : un lien par son
+      // libellé, une mesure avec son unité et son état.
+      const champsJeu = (((ext.declaration || {}).donnees || {})[decl.source] || {}).champs || {};
       hote.innerHTML = `
         <div class="card"><div class="card-body">
           <div class="section-label">${esc(d.libelle)}</div>
           <table class="table"><tbody>
             ${lignes.map(l => `<tr>${cols.map(c =>
-              `<td>${esc(String(l[c + '_libelle'] ?? l[c] ?? ''))}</td>`).join('')}</tr>`).join('')}
+              `<td>${champsJeu[c] ? cellule(l, c, champsJeu[c])
+                                  : esc(String(l[c + '_libelle'] ?? l[c] ?? ''))}</td>`).join('')}</tr>`).join('')}
           </tbody></table>
         </div></div>`;
       return;
@@ -2604,7 +2845,7 @@ const LarkaDeclaratif = (() => {
         if (!isFinite(lat) || !isFinite(lng)) return;
         const m = L.marker([lat, lng], {
           icon: L.divIcon({ className: 'ext-marqueur', html:
-            `<div style="font-size:18px;line-height:1">${esc(decl.icone || '📍')}</div>`,
+            `<div style="font-size:18px;line-height:1">${lkValeur(decl.icone, 'map-pin')}</div>`,
             iconSize: [22, 22], iconAnchor: [11, 11] }),
         }).addTo(map);
         m.bindTooltip(esc(String(l[decl.etiquette] ?? '')));
@@ -2615,7 +2856,8 @@ const LarkaDeclaratif = (() => {
         const b = document.createElement('button');
         b.className = 'plan-tbtn';
         b.title = decl.libelle || 'Poser un repère';
-        b.textContent = decl.icone || '📍';
+        // Icône déclarée par le module : un nom Lucide (« map-pin »), ou un symbole.
+        b.innerHTML = lkValeur(decl.icone, 'map-pin');
         b.addEventListener('click', () => {
           toast('Cliquez l\'emplacement sur le plan.', 'info');
           contexte.surProchainClic(async ({ lat, lng }) => {
