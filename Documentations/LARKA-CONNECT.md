@@ -26,7 +26,8 @@ Trois principes ne souffrent aucune exception :
 | **Modbus TCP** | compteurs, centrales de mesure, automates, passerelles Modbus | lecture des registres (fonctions 01 à 04), par plages groupées | non (le protocole ne liste rien) ; un **explorateur** lit une plage brute sous plusieurs interprétations | registres de maintien et bobines (06, 16, 05) |
 | **BACnet/IP** | automates de GTB : chauffage, ventilation, climatisation, éclairage | ReadPropertyMultiple (ou lecture point par point) | oui (liste d'objets de l'automate, Who-Is pour trouver son n°) | WriteProperty avec priorité (8 par défaut), relâchement possible |
 | **MQTT** (3.1.1, TLS possible) | capteurs radio LoRaWAN via un serveur réseau extérieur (sinon : serveur intégré, ci-dessous), passerelles IoT, compteurs communicants | abonnement aux sujets, session persistante (aucun message perdu entre deux passages) | oui (sujets publiés pendant l'écoute) | publication sur un sujet d'écriture, gabarit de message |
-| **API REST (JSON)** | superviseurs de GTB récents, plateformes de télérelève, supervision de bornes | une requête pour tous les points, ou une par point | oui (liste des points de l'API) | PUT/POST/PATCH, corps paramétrable (`{valeur}`) |
+| **API REST / page web** (JSON, XML, HTML) | superviseurs de GTB récents, plateformes de télérelève, interfaces web d'équipements (CTA, régulateurs), pages CGI interrogées en POST | une requête pour tous les points, ou une par point ; GET ou POST (corps avec `{id}` ou `{ids}`) ; HTTPS ancien (TLS 1.0/1.1) en option | oui (liste des points, libellés d'une page, **capture du navigateur .har**) | PUT/POST/PATCH, corps paramétrable (`{valeur}`) |
+| **SNMP** (v1, v2c, **v3**) | onduleurs (UPS-MIB, APC, Socomec), PDU, climatisation de salle informatique | GET groupés, lecture seule ; v3 : utilisateur, authentification SHA / SHA-256 / MD5, chiffrement AES (DES si le serveur le permet) | oui (modèle reconnu d'après l'identité de l'équipement) | — |
 | **Fichiers CSV** | anciennes GTB qui exportent dans un dossier (partage réseau, FTP synchronisé) | lecture des fichiers nouveaux, stables depuis quelques secondes | oui (colonnes et repères du dernier fichier) | — |
 | **LoRaWAN (serveur intégré)** | capteurs radio : CO₂, température, humidité, présence, fuite, compteurs à impulsions (Elsys, Milesight, Dragino, Adeunis…) | les **passerelles** du bâtiment envoient leurs trames au service de Larka (Semtech UDP, port 1700) : ni serveur réseau, ni broker (§ 9 bis) | oui (champs de la dernière trame décodée) | — |
 | **wM-Bus (clé USB)** | compteurs radio d'eau, de chaleur, de gaz (OMS, 868 MHz) | une **clé USB réceptrice** sur le serveur ou sur un PC releveur, écoutée quelques secondes à chaque relevé (§ 9 ter) | oui (compteurs entendus et leurs données) | — |
@@ -174,11 +175,17 @@ en une passe et tous protocoles confondus, ce que Larka sait raccorder :
 | BACnet/IP | Who-Is adressé à chaque machine et diffusé sur chaque sous-réseau ; nom, fabricant et modèle de chaque automate qui répond I-Am |
 | MQTT | CONNECT / CONNACK sur 1883 et 8883 (TLS) : broker ouvert, ou protégé par un mot de passe |
 | API REST | page d'accueil sur 80, 443, 8080, 8443 : titre, serveur, réponse JSON — un superviseur de GTB ressort comme *probable*, une simple interface web *à vérifier* (non cochée) |
+| SNMP | identité de l'équipement (v2c puis v1) avec la communauté « public », puis celles des connexions SNMP existantes ; un appareil qui ne parle que SNMPv3 est repéré par la découverte v3 (sans identifiants) |
+| BACnet sur un site distant | *Site distant (BACnet)* : adresse du **BBMD** du site ; Larka s'y inscrit comme « foreign device » et lui fait diffuser la recherche |
 | CSV | dossiers des racines autorisées qui contiennent des exports |
 | OCPP | bornes inconnues qui ont tenté de se connecter |
 
 - **Adresses** : une plage (`192.168.20.0/24`), un intervalle (`10.0.5.10-60`), des adresses ou des noms.
   Les réseaux du serveur sont proposés. Ports particuliers possibles (passerelle Modbus sur 503…) : jusqu'à 8 par protocole sur une grande plage, jusqu'à 64 sur quelques adresses (plusieurs équipements derrière une même adresse).
+- **Ouverture** : la détection est **fermée par défaut**. Le Super Admin la coche et liste les plages à
+  parcourir pour chaque organisation (Super Admin → API & intégrations → Larka Connect).
+- **Diagnostic** : adresse par adresse (32 au plus), *service trouvé*, *répond* (au moins par un refus)
+  ou *silence* (pare-feu ou machine éteinte), et l'état de l'inscription au BBMD.
 - **Garde-fous** : adresses **internes seulement** (privées, locales, bouclage — jamais Internet),
   1 024 au plus (un /22), réservé aux gestionnaires, 10 détections par quart d'heure et par compte.
   Les sondes ne font que lire : aucune écriture, aucun mot de passe essayé. Un /24 complet se parcourt
@@ -202,6 +209,40 @@ en une passe et tous protocoles confondus, ce que Larka sait raccorder :
   ce protocole à cette adresse ; ou toute la machine) et *Adresses à ne jamais parcourir* (plage des
   postes utilisateurs, téléphonie, Wi-Fi invités). Les deux se retrouvent dans le panneau *Exclusions*
   de la détection, et se retirent d'un clic.
+
+### Explorer un appareil et choisir la bonne piste
+
+Pour un équipement déjà créé, le bouton **Explorer / capture (.har)** (onglet Points) ou 🔎 (hors réseau)
+regarde ce qu'il expose, **tous protocoles à la fois**, sans rien y écrire :
+
+- **pages web** et ce que leurs scripts interrogent (identifié si l'appareil le demande, en Basic ou
+  Digest, avec l'identifiant de la connexion) ; réponses JSON, XML, et pages qui affichent leurs valeurs ;
+- **Modbus TCP** (registres 0 à 1999, plusieurs unit id), **automate BACnet/IP** et ses points ;
+- **SNMP** (communauté de la connexion, puis « public ») : identité et points du modèle reconnu.
+
+Appareil **du réseau** : l'exploration part **du serveur**, dans les limites de la liste blanche réseau de
+l'organisation (un port non autorisé n'est pas sondé, et le détail le dit). Appareil **hors réseau** :
+c'est le **PC releveur** qui l'explore à son prochain passage sur le hotspot.
+
+Le résultat présente **toutes les pistes trouvées**, la plus sûre en premier : modèle d'équipement
+reconnu (points connus, échelle, règles d'alarme), automate BACnet, requête qui rend une table de
+valeurs, document JSON/XML, page web, registres Modbus bruts. On choisit une piste, on coche ses
+points, **Appliquer** règle la connexion et ajoute les points (règles d'alarme du modèle comprises).
+
+**Capture du navigateur (.har).** Quand un appareil ne publie ses valeurs que pour sa propre page
+(CGI interrogée en POST, API non documentée), la page elle-même montre comment faire : ouvrir la page
+de l'appareil (identifié), F12 → **Réseau**, recharger, laisser les mesures s'afficher quelques
+secondes, clic droit → **Enregistrer tout au format HAR**, puis déposer le fichier dans la fenêtre de
+détection. Larka y retrouve les requêtes qui ramènent des valeurs, **généralise** le corps d'une requête
+qui énumère ce qu'elle demande (`{"Parameters":[…]}` devient `{"Parameters":{ids}}`, remplacé à chaque
+relevé par les points suivis) et propose la lecture et les points. Les **cookies, en-têtes
+d'identification et mots de passe** sont retirés **dans le navigateur** avant l'envoi ; une requête dont
+le corps contient un mot de passe ou un jeton (formulaire de connexion) est écartée ; seules les
+méthodes GET et POST sont reprises (jamais PUT ni DELETE).
+
+**Modèles d'équipements** (`api/connect/Modeles.php`) : Swegon GOLD (Modbus, et interface web),
+onduleurs UPS-MIB (RFC 1628 : Eaton, Socomec, Riello, Legrand…), APC PowerNet, Socomec NET VISION 7.
+Un modèle est reconnu au titre de la page web, à l'identité SNMP, ou à une requête typique de sa page.
 
 ### Bâtiments et réseaux
 
@@ -540,6 +581,8 @@ Linux : l'utilisateur du service doit appartenir au groupe `dialout` (`sudo user
 | serveur Larka → automate | 47808/UDP | BACnet/IP (Larka émet depuis un port éphémère) |
 | serveur Larka → broker | 1883/TCP, 8883/TCP en TLS | MQTT |
 | serveur Larka → superviseur | 80/443 ou celui de l'API | API REST |
+| serveur Larka → équipement | 161/UDP | SNMP (onduleurs, PDU) |
+| serveur Larka ↔ BBMD du site distant | 47808/UDP | détection BACnet hors du sous-réseau |
 | serveur Larka → partage | selon le partage monté | CSV (le dossier doit être sous une racine autorisée) |
 | **bornes → serveur Larka** | 9000/TCP (ou 443 via Nginx) | OCPP |
 | **passerelles LoRaWAN → serveur Larka** (et retour) | 1700/UDP | LoRaWAN (serveur intégré) |
@@ -548,6 +591,16 @@ Linux : l'utilisateur du service doit appartenir au groupe `dialout` (`sudo user
 
 Le client REST ignore tout proxy HTTP du système (les équipements sont internes) et
 vérifie le certificat HTTPS par défaut.
+
+**Politique réseau (anti-SSRF).** Toutes les connexions partent du serveur : elles sont
+filtrées après résolution DNS. Les plages privées (10/8, 172.16/12, 192.168/16, 100.64/10,
+fc00::/7) ne sont joignables que si la liste blanche **de l'organisation** les couvre (Super
+Admin → API & intégrations → Larka Connect) ; un nom d'hôte n'ouvre jamais une adresse
+privée. La boucle locale du serveur demande `connect.autoriser_boucle_locale` dans
+`config.json`. Les services de métadonnées d'hébergeur sont toujours refusés. L'écran
+indique quelles connexions existantes la politique refuserait, et
+`php api/outils/controle-securite.php` les liste. Le PC releveur, lui, lit le réseau
+local du site ; sa propre boucle locale s'ouvre par `LARKA_RELEVEUR_BOUCLE_LOCALE=1`.
 
 Les dossiers CSV lisibles sont bornés par `connect.csv_racines` dans `config.json`
 (`data/connect/imports` par défaut). Ce réglage ne se change pas depuis l'application :
@@ -673,7 +726,7 @@ adresse IP ni navigateur : ce n'est pas le journal d'audit). La collecte en lign
 | Relevé en anomalie | index qui baisse (compteur remplacé ?) ou consommation hors norme : valider ou rejeter |
 | Le PC ne revient pas sur son réseau après un relevé | `releveur.cmd etat` : « Réseau repris après un relevé » doit nommer un profil du PC ; sinon le détail est dans `releveur.log` (lignes « retour : … »). Une seconde carte Wi-Fi (clé USB) évite de couper le réseau habituel |
 | PC releveur : « jamais » | collecteur pas encore installé, ou jeton remplacé par un nouveau téléchargement : `releveur.cmd etat` sur le PC |
-| PC releveur : « hotspot introuvable » | PC hors de portée, ou nom du Wi-Fi différent (majuscules comprises) : `netsh wlan show networks` |
+| PC releveur : « hotspot non rejoint » | le message dit ce que la carte Wi-Fi voit : Wi-Fi **pas visible** (appareil éteint, hors de portée, nom différent — majuscules comprises), **signal faible**, sécurité **WPA2/WPA3** différente de celle réglée dans Larka, ou visible mais refusé (**clé**). Juste après avoir quitté un hotspot, Windows peut ne pas l'avoir encore revu : le collecteur réessaie 3 fois. Deux appareils au même nom : le PC rejoint le plus fort (le journal l'indique) |
 | LoRaWAN : « aucune passerelle n'a parlé » | la passerelle n'est pas en *Semtech UDP*, vise une autre adresse ou un autre port, ou l'UDP 1700 est filtré ; une passerelle sur Internet doit être nommée dans `connect.lorawan.passerelles` |
 | LoRaWAN : le capteur ne s'active pas | DevEUI ou AppKey différents de ceux du capteur (*Tester* : « l'AppKey ne correspond pas ») ; passerelle qui ne peut pas émettre (pas de PULL_DATA) |
 | LoRaWAN : « compteur déjà vu » | capteur ABP redémarré, avec *Accepter un compteur remis à zéro* décoché |
@@ -726,7 +779,7 @@ adresse IP ni navigateur : ce n'est pas le journal d'audit). La collecte en lign
 ## 14. Modules déclaratifs : lire le bâtiment, recevoir ses alarmes
 
 Un module déclaratif (un `.larka`, sans code) peut s'appuyer sur Larka Connect — API d'extensions 1.4,
-détail dans `FORMAT-DECLARATIF-REFERENCE.md`, § 9 :
+détail dans `FORMAT-DECLARATIF-REFERENCE.docx`, § 9 :
 
 | Le module déclare | Larka fait |
 | --- | --- |

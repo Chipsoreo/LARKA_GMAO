@@ -1037,9 +1037,26 @@ cmd_maj() {
             *)                              [[ -z "$zip" ]] && zip="$a" ;;
         esac
     done
-    [[ -n "$cible" ]] || cible="$(larka_racine_config)"
+    if [[ -z "$cible" ]]; then
+        # Lancé depuis la nouvelle version décompressée, sur un serveur de production :
+        # c'est la production qu'on met à jour.
+        if prod_installed 2>/dev/null && ! [[ "$SCRIPT_DIR" -ef "$(prod_dir)" ]]; then cible="$(prod_dir)"
+        else cible="$(larka_racine_config)"; fi
+    fi
     [[ -d "$cible" ]] && cible="$(cd "$cible" && pwd)"
     [[ -f "$cible/api/index.php" && -f "$cible/version.json" ]] || die 2 "Installation de Larka introuvable : ${cible}\n   → ./start.sh maj --cible /chemin/de/larka LARKA_GMAO-x.y.z.zip"
+    local est_prod=false
+    if [[ "$cible" == /var/www/* ]] || { prod_installed 2>/dev/null && [[ "$cible" -ef "$(prod_dir)" ]]; }; then est_prod=true; fi
+    # Pas d'archive, et ce dossier n'est pas l'installation : on applique CE dossier.
+    if [[ -z "$zip" ]] && ! [[ "$cible" -ef "$SCRIPT_DIR" ]]; then
+        title "Larka — Mise à jour depuis ce dossier"
+        maj_depuis_dossier "$cible" || die 31 "Mise à jour non appliquée (détail ci-dessus) — rien n'a été modifié, ou la version précédente a été restaurée."
+        if [[ "$est_prod" == "true" && -d /run/systemd/system ]]; then
+            echo; SANS_MAJ=true cmd_prod_restart
+        fi
+        ok "Mise à jour terminée. config.json, .env, data/ et les réglages des modules n'ont pas été modifiés."
+        return 0
+    fi
     [[ -n "$zip" ]] || zip="$(maj_archive_trouver)" || true
     [[ -n "$zip" && -f "$zip" ]] || die 2 "Archive introuvable.\n   Usage : ./start.sh maj [--cible <dossier>] LARKA_GMAO-x.y.z.zip [--sans-signature] [--reinstaller]\n   (sans archive : la plus récente LARKA_GMAO-*.zip posée ici, dans le dossier parent ou Téléchargements)"
     zip="$(cd "$(dirname "$zip")" && pwd)/$(basename "$zip")"
@@ -1064,8 +1081,8 @@ cmd_maj() {
     if [[ "$cible" == "$SCRIPT_DIR" ]] && is_running; then etait=true; fi
     "${run[@]}" "$outil" --archive "$zip" "${opts[@]}" || die 31 "Mise à jour non appliquée (détail ci-dessus) — rien n'a été modifié, ou la version précédente a été restaurée."
     if [[ "$etait" == "true" ]]; then info "Redémarrage du serveur de développement…"; cmd_stop; DAEMON=true; cmd_start; fi
-    if [[ "$cible" == /var/www/* ]] || { prod_installed 2>/dev/null && [[ "$cible" == "$(prod_dir)" ]]; }; then
-        info "Production : pour recharger PHP-FPM → ${BOLD}sudo ./start.sh prod-restart${NC}"
+    if [[ "$est_prod" == "true" && -d /run/systemd/system ]]; then
+        echo; SANS_MAJ=true cmd_prod_restart
     fi
     ok "Mise à jour terminée. config.json, .env, data/ et les réglages des modules n'ont pas été modifiés."
 }
@@ -1953,11 +1970,19 @@ cmd_epreuves() {
     for nom in invariants expressions conditions layout reference acces-coeur mise-a-jour csp securite-correctifs; do
         local f="outils/epreuves/test-${nom}.php"
         [[ -f "$f" ]] || continue
-        local sortie
-        if sortie=$(php "$f" 2>&1); then
+        local sortie args=()
+        # securite-correctifs : sa partie « bout en bout » lance des serveurs, openssl,
+        # python3 et copie l'installation — c'est l'affaire de toutes.sh. Avant une mise
+        # en production, sa partie unitaire (sans serveur, moins d'une seconde) suffit.
+        [[ "$nom" == securite-correctifs ]] && args=(--unitaire)
+        if sortie=$(php "$f" "${args[@]}" 2>&1); then
             # Une épreuve qui ne peut pas tourner (extension absente…) sort
             # avec 0 et « ⏭️ » : ce n'est pas un succès, on le dit.
-            if grep -q '⏭️' <<<"$sortie"; then
+            if grep -q '⏭️' <<<"$sortie" && grep -q '✅' <<<"$sortie"; then
+                # Un volet optionnel sauté (PostgreSQL non fourni…), le reste vérifié.
+                printf "   \033[32m✓\033[0m %s (un volet sauté : %s)\n" "$nom" \
+                    "$(grep -m1 '⏭️' <<<"$sortie" | sed 's/^[[:space:]]*⏭️[[:space:]]*//')"
+            elif grep -q '⏭️' <<<"$sortie"; then
                 printf "   \033[33m–\033[0m %s (sautée : %s)\n" "$nom" \
                     "$(grep -m1 '⏭️' <<<"$sortie" | sed 's/^[[:space:]]*⏭️[[:space:]]*//')"
             else
@@ -1965,6 +1990,8 @@ cmd_epreuves() {
             fi
         else
             printf "   \033[31m✗\033[0m %s\n" "$nom"
+            # Ce qui a échoué, tout de suite : pas besoin d'un autre outil pour le savoir.
+            { grep -E '✗|Fatal|Parse error|Uncaught' <<<"$sortie" || tail -n 5 <<<"$sortie"; } | head -n 10 | sed 's/^/       /'
             echec=1
         fi
     done
@@ -2016,7 +2043,7 @@ cmd_prod() {
         title "Vérification des protections"
         if ! cmd_epreuves; then
             echo
-            die 60 "Une protection du moteur ne répond plus.\n   → Lancez « bash outils/epreuves/toutes.sh » pour le détail.\n   → Pour passer outre malgré tout : ./start.sh prod --sans-epreuves"
+            die 60 "Une protection du moteur ne répond plus (détail ci-dessus).\n   → Suite complète : bash outils/epreuves/toutes.sh\n   → Pour passer outre malgré tout : ./start.sh prod --sans-epreuves"
         fi
         echo
     fi
@@ -2029,6 +2056,18 @@ cmd_help() {
     local help_host="$HOST"; [[ "$help_host" == "0.0.0.0" ]] && help_host="localhost"
     cat <<EOHELP
 ${BOLD}Larka — Lanceur unifié${NC}
+
+${BOLD}L'essentiel${NC}
+  ./start.sh                Menu : tout se fait de là (↑↓ ou 1-9, Entrée, q pour quitter)
+  ./start.sh restart        Redémarre (le serveur de dév s'il tourne, sinon la production)
+  ./start.sh maj            Nouvelle version : décompressez-la dans un dossier à part,
+                            puis lancez cette commande DEPUIS ce dossier. La production
+                            est mise à jour (réglages, données et URL conservés), puis
+                            redémarrée. Plus besoin de réinstaller.
+  ./start.sh maj fichier.zip   Même chose directement depuis l'archive
+  ./start.sh doctor         Diagnostic (et doctor --fix pour réparer)
+  ${CYAN}Même numéro de version (correctifs) : la mise à jour le réapplique.${NC}
+  ${CYAN}« restart » lancé depuis le dossier d'une nouvelle version propose de l'appliquer.${NC}
 
 ${BOLD}Console interactive${NC}
   ./start.sh                Menu : démarrer, arrêter, redémarrer, changer l'URL…
@@ -2064,6 +2103,8 @@ ${BOLD}Démarrage automatique au boot (systemd)${NC}
 
 ${BOLD}Maintenance${NC}
   setup        Prépare base + .env + config.json (sans installer de paquet système)
+  maj          Lancé depuis le dossier d'une nouvelle version : l'applique à l'installation
+               (la production si elle est installée), puis la redémarre.
   maj [zip]    Met Larka à jour depuis l'archive d'une nouvelle version (LARKA_GMAO-x.y.z.zip),
                SANS toucher à config.json, .env, data/ ni aux réglages des modules ;
                fichiers et bases sauvegardés avant. --sans-signature : archive non signée.
@@ -2281,12 +2322,75 @@ prod_require_services() {
 # main : autant dire jamais. On le fait ici, à chaque déploiement.
 # js/page-loader.js relit ce ?v= sur sa propre balise : index.html suffit.
 bump_assets() {
-    [[ -f index.html ]] || return 0
-    local v; v="$(date +%Y%m%d%H%M)"
-    if grep -q '?v=' index.html; then
-        sed -i -E "s/\?v=[0-9a-zA-Z.]+/?v=${v}/g" index.html
-        ok "Assets versionnés en ?v=${v} (cache navigateur contourné)"
+    # Dossier visé : celui de la production quand on la redémarre. Avant, c'était
+    # toujours le dossier courant — lancé depuis la nouvelle version décompressée,
+    # on « rafraîchissait » ce dossier-là et les navigateurs gardaient l'ancien code.
+    local d="${1:-.}" f v
+    f="$d/index.html"
+    [[ -f "$f" ]] || return 0
+    v="$(date +%Y%m%d%H%M)"
+    if grep -q '?v=' "$f"; then
+        local proprio; proprio="$(stat -c %U:%G "$f" 2>/dev/null || echo "")"
+        if [[ -w "$f" ]]; then sed -i -E "s/\?v=[0-9a-zA-Z.]+/?v=${v}/g" "$f"
+        else as_root sed -i -E "s/\?v=[0-9a-zA-Z.]+/?v=${v}/g" "$f"; fi
+        # sed -i recrée le fichier : on lui rend son propriétaire (www-data en production).
+        [[ -n "$proprio" && $EUID -eq 0 ]] && chown "$proprio" "$f" 2>/dev/null
+        ok "Navigateurs forcés à reprendre JS et CSS (?v=${v})"
     fi
+}
+
+# ── Ce dossier contient-il une autre version que l'installation visée ? ─────
+# Compare les fichiers de l'application (api, js, css, lang, version.json) de ce
+# dossier à leurs homologues installés. index.html est laissé de côté : son
+# « ?v= » change à chaque redémarrage.
+dossier_differe() {
+    local src="$1" dst="$2" liste a b
+    [[ "$src" -ef "$dst" ]] && return 1
+    [[ -f "$src/api/index.php" && -f "$src/version.json" ]] || return 1
+    liste="$(cd "$src" && find api js css lang version.json sw.js -type f 2>/dev/null | LC_ALL=C sort)"
+    [[ -n "$liste" ]] || return 1
+    a="$(cd "$src" && xargs -d '\n' md5sum <<<"$liste" 2>/dev/null | md5sum)"
+    # Sans root, jamais de mot de passe demandé ici (le menu se redessine souvent) :
+    # installation illisible → on ne sait pas, on ne propose rien.
+    if [[ $EUID -eq 0 || -r "$dst/api/index.php" ]]; then
+        b="$(cd "$dst" && xargs -d '\n' md5sum <<<"$liste" 2>/dev/null | md5sum)"
+    elif sudo -n true 2>/dev/null; then
+        b="$(cd "$dst" 2>/dev/null && sudo -n xargs -d '\n' md5sum <<<"$liste" 2>/dev/null | md5sum)"
+    else
+        return 1
+    fi
+    [[ "$a" != "$b" ]]
+}
+
+version_de() { sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1/version.json" 2>/dev/null | head -1; }
+
+# Applique le code de CE dossier (nouvelle version décompressée) à l'installation
+# visée, par l'outil de mise à jour de Larka : config.json, .env, data/ et réglages
+# des modules intacts, fichiers et bases sauvegardés avant, retour arrière si échec.
+# Même numéro de version : les fichiers sont réappliqués (correctifs).
+maj_depuis_dossier() {
+    local cible="$1"
+    command -v php >/dev/null 2>&1 || die 10 "PHP introuvable."
+    local -a opts=(--dossier "$SCRIPT_DIR" --racine "$cible")
+    [[ "$ASSUME_YES" == "true" ]] && opts+=(--oui)
+    info "Nouvelle version : ${BOLD}${SCRIPT_DIR}${NC} ($(version_de "$SCRIPT_DIR"))"
+    info "Installation     : ${BOLD}${cible}${NC} ($(version_de "$cible"))"
+    local proprio groupe rc=0
+    proprio="$(stat -c %U "$cible/api/index.php" 2>/dev/null || echo "")"
+    groupe="$(stat -c %G "$cible/api/index.php" 2>/dev/null || echo "")"
+    if [[ $EUID -eq 0 || ! -w "$cible/api/index.php" ]]; then
+        # Root lit ce dossier (souvent sous /root, fermé à www-data) ; les fichiers
+        # écrits sont ensuite rendus au propriétaire de l'installation.
+        as_root php "$SCRIPT_DIR/api/outils/mise-a-jour.php" "${opts[@]}" || rc=$?
+        if [[ -n "$proprio" && "$proprio" != "root" ]]; then
+            # Comme l'installation de production : tout au service, rien pour les autres comptes.
+            as_root chown -R "$proprio:${groupe:-$proprio}" "$cible" 2>/dev/null || true
+            as_root chmod -R o-rwx "$cible" 2>/dev/null || true
+        fi
+    else
+        php "$SCRIPT_DIR/api/outils/mise-a-jour.php" "${opts[@]}" || rc=$?
+    fi
+    return $rc
 }
 
 cmd_prod_start() {
@@ -2358,6 +2462,21 @@ cmd_prod_restart() {
     info "Application : ${BOLD}${dir}${NC}"
     info "Service PHP : ${BOLD}${fpm}${NC}"
 
+    # ── 0. Une nouvelle version décompressée ici ? ─────────────────────────
+    # Redémarrer ne fait que relancer les services : le code servi est celui de
+    # ${dir}. Lancé depuis un autre dossier qui contient une autre version, on
+    # propose de l'appliquer d'abord — sinon le redémarrage ne change rien.
+    if [[ "${SANS_MAJ:-false}" != "true" ]] && dossier_differe "$SCRIPT_DIR" "$dir"; then
+        echo
+        warn "Ce dossier (${SCRIPT_DIR}) contient une autre version que celle en service (${dir})."
+        if confirm "  L'appliquer avant de redémarrer (réglages et données conservés) ?" y; then
+            maj_depuis_dossier "$dir" || die 31 "Mise à jour non appliquée — la production n'a pas été redémarrée."
+        else
+            info "Redémarrage sans mise à jour du code."
+        fi
+        echo
+    fi
+
     svc_exists "${fpm}.service" \
         || die 30 "Service ${fpm} introuvable — l'installation production a-t-elle été faite ? (./start.sh prod)"
     svc_exists "nginx.service" \
@@ -2389,7 +2508,7 @@ cmd_prod_restart() {
     # veut après un déploiement de code (un reload ne garantit pas la purge).
     # Le code vient probablement d'être déployé : forcer les navigateurs à
     # reprendre les JS/CSS, sinon ils garderont les anciens jusqu'à 7 jours.
-    bump_assets
+    bump_assets "$dir"
 
     info "Redémarrage de ${fpm}…"
     as_root systemctl restart "$fpm" || { prod_journal "$fpm"; die 33 "Échec du redémarrage de ${fpm}."; }
@@ -2800,6 +2919,11 @@ menu_prod() {
             else
                 labels+=("Démarrer les services");                 actions+=(start)
             fi
+            if dossier_differe "$SCRIPT_DIR" "$(prod_dir)"; then
+                labels+=("${GREEN}Mettre à jour avec ce dossier${NC} ($(version_de "$SCRIPT_DIR"), réglages conservés)"); actions+=(maj)
+            else
+                labels+=("Mettre à jour depuis une archive (.zip)");   actions+=(maj)
+            fi
             labels+=("Changer l'URL / le domaine…");               actions+=(newurl)
             labels+=("État et journaux");                          actions+=(status)
             [[ -n "$u" ]] && { labels+=("Ouvrir dans le navigateur"); actions+=(open); }
@@ -2817,6 +2941,7 @@ menu_prod() {
             start)   ( cmd_prod_start ) || true ;;
             stop)    ( cmd_prod_stop ) || true ;;
             restart) ( cmd_prod_restart ) || true ;;
+            maj)     ( cmd_maj ) || true ;;
             newurl)  menu_prod_newurl || true ;;
             status)  menu_prod_status || true ;;
             open)    menu_open_url "$(prod_url "$(prod_dir)")" ;;
@@ -2913,6 +3038,10 @@ cmd_menu() {
         echo
 
         labels=(); actions=()
+        # Nouvelle version décompressée ici, production installée ailleurs : en tête.
+        if prod_installed 2>/dev/null && dossier_differe "$SCRIPT_DIR" "$(prod_dir)"; then
+            labels+=("${GREEN}${BOLD}Mettre à jour la production avec ce dossier${NC} ($(version_de "$(prod_dir)") → $(version_de "$SCRIPT_DIR"), réglages et URL conservés)"); actions+=(maj)
+        fi
         labels+=("Développement  — démarrer, arrêter, journaux");  actions+=(dev)
         labels+=("Production     — démarrer, arrêter, URL");       actions+=(prod)
         labels+=("Maintenance    — diagnostic, base, dépendances"); actions+=(maint)
@@ -2920,12 +3049,13 @@ cmd_menu() {
         labels+=("Aide");                                          actions+=(help)
         labels+=("Quitter");                                       actions+=(quit)
 
-        echo -e "  ${BOLD}Que voulez-vous faire ?${NC}   ${YELLOW}↑↓ ou 1-5 · Entrée : valider · q : quitter${NC}"
+        echo -e "  ${BOLD}Que voulez-vous faire ?${NC}   ${YELLOW}↑↓ ou 1-${#labels[@]} · Entrée : valider · q : quitter${NC}"
         echo
         menu_select "${labels[@]}"
         if (( MENU_CHOICE < 0 )); then echo; ok "À bientôt."; return 0; fi
 
         case "${actions[$MENU_CHOICE]}" in
+            maj)   ( cmd_maj ) || true; menu_pause ;;
             dev)   menu_dev ;;
             prod)  menu_prod ;;
             maint) menu_maint ;;
@@ -2946,7 +3076,7 @@ cmd_menu() {
 # redémarrage ne doit jamais rester bloqué sur une question interactive — ni à
 # 3 h du matin, ni depuis une tâche cron.
 case "$COMMAND" in
-    help|-h|--help|status|logs|journal|stop|doctor|autostart|prod-restart|prod-start|prod-stop|bump-assets) : ;;
+    help|-h|--help|aide|status|etat|logs|journal|stop|arreter|doctor|autostart|prod-restart|prod-start|prod-stop|bump-assets) : ;;
     *)                                                   require_license_acceptance ;;
 esac
 
@@ -2954,13 +3084,16 @@ case "$COMMAND" in
     menu|-i|--interactive) cmd_menu ;;
     install)            cmd_install ;;
     setup)              cmd_setup ;;
-    start)              cmd_start ;;
-    stop)               cmd_stop ;;
+    start|demarrer)     cmd_start ;;
+    stop|arreter)       cmd_stop ;;
     # « restart » redémarrait la production dès qu'elle était installée. Comme
     # « start » et « stop », il porte maintenant sur le serveur de
     # développement : « prod-restart » existe pour l'autre.
-    restart)            cmd_stop; DAEMON=true; cmd_start ;;
-    status)             cmd_status ;;
+    restart|redemarrer) if ! is_running && prod_installed 2>/dev/null; then
+                            info "Pas de serveur de développement en marche : c'est la production qu'on redémarre."
+                            cmd_prod_restart
+                        else cmd_stop; DAEMON=true; cmd_start; fi ;;
+    status|etat)        cmd_status ;;
     logs)               cmd_logs ;;
     journal)            SUBCOMMAND="${SUBCOMMAND:-suivre}"; cmd_journal ;;
     reset)              cmd_reset ;;
@@ -2976,6 +3109,6 @@ case "$COMMAND" in
     prod-start)         cmd_prod_start ;;
     prod-stop)          cmd_prod_stop ;;
     prod-restart)       cmd_prod_restart ;;
-    help|-h|--help)     cmd_help ;;
+    help|-h|--help|aide) cmd_help ;;
     *)                  die 2 "Commande inconnue : ${COMMAND}\n   → ./start.sh help" ;;
 esac

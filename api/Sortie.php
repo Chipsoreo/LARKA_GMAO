@@ -11,7 +11,8 @@
  * SMTP, facteurs carbone, lien de supervision) — garde-fou réseau commun.
  *
  * Ces adresses sont des réglages du serveur (Super Admin en multi-organisation),
- * pas des réglages d'organisation. Mais une adresse mal saisie — ou un réglage modifié par un
+ * pas des réglages d'organisation : elles ne passent pas par la liste blanche de
+ * Larka Connect. Mais une adresse mal saisie — ou un réglage modifié par un
  * compte compromis — ne doit jamais atteindre :
  *   - les services de métadonnées d'hébergeur (identifiants de la machine) ;
  *   - le lien local, la multidiffusion, les plages réservées ;

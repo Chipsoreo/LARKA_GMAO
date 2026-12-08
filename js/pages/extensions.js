@@ -162,7 +162,7 @@ function _extZoneDepot() {
   const liste = dispo.length ? `
     <div style="margin-top:14px">
       <div style="font-size:13px;font-weight:600;margin-bottom:6px">
-        Paquets présents sur le serveur</div>
+        ${document.documentElement.classList.contains('larka-mobile') ? 'Paquets fournis avec l\'application' : 'Paquets présents sur le serveur'}</div>
       ${dispo.map(p => p.valide ? `
         <div style="display:flex;align-items:center;gap:12px;padding:9px 12px;
           border:1px solid var(--gray-border);border-radius:6px;margin-bottom:6px">
@@ -385,6 +385,10 @@ function _extTableau() {
           <button class="btn btn-sm ${e.active ? 'btn-secondary' : 'btn-primary'}"
             data-lk-click="${_lkN}extBasculer(${jsArg(e.identifiant)}, ${!e.active})">
             ${e.active ? 'Désactiver' : 'Activer'}</button>` : ''}
+        ${e.installee ? `
+          <button class="btn btn-sm btn-secondary" style="color:#b91c1c"
+            data-lk-click="${_lkN}extRetirer(${jsArg(e.identifiant)}, ${jsArg(e.nom || e.identifiant)})"
+            title="Retirer le module (ses données restent sur le disque)">${lk('trash')} Retirer</button>` : ''}
       </td>
     </tr>`;
   }).join('');
@@ -882,6 +886,22 @@ async function extReglages(id) {
       if (typeof LarkaExtensions !== 'undefined' && LarkaExtensions.recharger) await LarkaExtensions.recharger();
     } catch (err) { toast(err.message, 'error'); }
   }, 'Enregistrer');
+}
+
+/**
+ * Retire un module (ext_desinstaller). Ses écrans disparaissent ; ses tables et ses
+ * fichiers restent en place : le réinstaller retrouve les données.
+ */
+function extRetirer(id, nom) {
+  showConfirm(`Retirer le module « ${nom} » ? Ses écrans disparaissent du menu. Ses données ne sont pas effacées : `
+    + 'le réinstaller plus tard les retrouve.', async () => {
+    try {
+      await apiRequest('ext_desinstaller&extension=' + encodeURIComponent(id), 'DELETE');
+      toast('Module retiré.', 'success');
+      if (typeof LarkaExtensions !== 'undefined' && LarkaExtensions.recharger) { try { await LarkaExtensions.recharger(); } catch (_) { /* menu rechargé au prochain affichage */ } }
+      await renderExtensions();
+    } catch (e) { toast(e.message, 'error'); }
+  }, 'Retirer');
 }
 
 async function extBasculer(id, actif) {

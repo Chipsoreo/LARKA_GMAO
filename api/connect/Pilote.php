@@ -352,6 +352,152 @@ abstract class ConnectPiloteBase implements ConnectPilote
         foreach ($v as $x) { $n = self::nombre(is_scalar($x) ? $x : null); if ($n === null) return $v; $s += $n; }
         return $s;
     }
+
+    // ── Documents qui ne sont pas du JSON ─────────────────────────────────
+    // Beaucoup d'équipements (CTA, régulateurs, centrales) servent leurs mesures
+    // en XML, ou seulement dans une page HTML. Les trois se lisent ici, pour le
+    // pilote REST (serveur et collecteur) et pour la détection.
+
+    /**
+     * Corps HTTP → ['format' => json|xml|texte, 'doc' => tableau|null, 'texte' => string|null, 'erreur' => string|null].
+     * format : « auto » (devine), « json », « xml » ou « texte ».
+     */
+    public static function decoderDocument(string $corps, string $format = 'auto'): array
+    {
+        $t = ltrim($corps, "\xEF\xBB\xBF \t\r\n");
+        if ($format === 'auto') {
+            $format = ($t !== '' && ($t[0] === '{' || $t[0] === '[')) ? 'json'
+                : (preg_match('/^<\?xml|^<(?!!doctype|html)[\w:\-]+[\s>\/]/i', $t) ? 'xml' : 'texte');
+        }
+        if ($format === 'json') {
+            $doc = json_decode($t, true);
+            return ($doc === null && trim($t) !== 'null')
+                ? ['format' => 'json', 'doc' => null, 'texte' => null, 'erreur' => 'réponse qui n\'est pas du JSON']
+                : ['format' => 'json', 'doc' => $doc, 'texte' => null, 'erreur' => null];
+        }
+        if ($format === 'xml') {
+            $doc = self::xmlVersTableau($t);
+            return $doc === null
+                ? ['format' => 'xml', 'doc' => null, 'texte' => null, 'erreur' => 'réponse qui n\'est pas du XML lisible']
+                : ['format' => 'xml', 'doc' => $doc, 'texte' => null, 'erreur' => null];
+        }
+        return ['format' => 'texte', 'doc' => null, 'texte' => self::texteDePage($corps), 'erreur' => null];
+    }
+
+    /**
+     * XML → tableau : un élément devient ses attributs (clés simples) et ses enfants
+     * (un nom répété devient une liste) ; son texte est la valeur s'il n'a rien d'autre,
+     * sinon la clé « #text ». Jamais d'entité externe ni d'accès réseau.
+     */
+    public static function xmlVersTableau(string $xml): ?array
+    {
+        if (!function_exists('simplexml_load_string') || strlen($xml) > 4000000 || preg_match('/<!DOCTYPE|<!ENTITY/i', $xml)) return null;
+        $avant = libxml_use_internal_errors(true);
+        $x = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA | LIBXML_COMPACT);
+        libxml_clear_errors();
+        libxml_use_internal_errors($avant);
+        if ($x === false) return null;
+        $conv = function (\SimpleXMLElement $e, int $prof) use (&$conv) {
+            $out = [];
+            foreach ($e->attributes() as $k => $v) $out[(string)$k] = (string)$v;
+            $enfants = [];
+            if ($prof < 30) foreach ($e->children() as $nom => $c) $enfants[(string)$nom][] = $conv($c, $prof + 1);
+            foreach ($enfants as $nom => $liste) {
+                if (array_key_exists($nom, $out)) $nom = '_' . $nom;
+                $out[$nom] = count($liste) === 1 ? $liste[0] : $liste;
+            }
+            $texte = trim((string)$e);
+            if (!$out) return $texte;
+            if ($texte !== '') $out['#text'] = $texte;
+            return $out;
+        };
+        $r = $conv($x, 0);
+        return [$x->getName() => $r];
+    }
+
+    /**
+     * Réponse qui n'est qu'un message d'erreur de l'équipement (« {"Error":"Not a POST request"} »,
+     * « {"UnknownOperation":{"errorCode":1}} ») : le message, sinon null.
+     */
+    public static function erreurDansReponse(string $corps): ?string
+    {
+        $doc = json_decode(trim($corps), true);
+        if (!is_array($doc) || $doc === [] || count($doc) > 3 || array_is_list($doc)) return null;
+        $plat = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (strlen((string)$plat) > 400) return null;
+        foreach ($doc as $k => $v) {
+            $k = (string)$k;
+            if (in_array($v, [null, '', 0, '0', false, []], true)) continue;           // « "error": 0 » = pas d'erreur
+            if (preg_match('/^(error|erreur|errormessage|unknownoperation|exception|fault)$/i', $k)) return mb_substr(is_scalar($v) ? (string)$v : (string)$plat, 0, 160);
+            if (is_array($v) && count($v) <= 2 && (isset($v['errorCode']) || isset($v['error']))) return mb_substr((string)$plat, 0, 160);
+        }
+        return null;
+    }
+
+    /** Page HTML → texte lisible, une ligne par bloc (cellule, paragraphe, libellé). */
+    public static function texteDePage(string $html): string
+    {
+        $h = preg_replace('#<(script|style|noscript)\b[^>]*>.*?</\1>#is', ' ', $html) ?? $html;
+        $h = preg_replace('#<\s*(br|/p|/div|/tr|/li|/h\d|/td|/th|/label|/option|/span|/dt|/dd|/title)\b[^>]*>#i', "\n", $h) ?? $h;
+        $h = html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $lignes = [];
+        foreach (preg_split('/\R/u', $h) ?: [] as $l) {
+            $l = trim(preg_replace('/[ \t\x{00A0}\x{202F}]+/u', ' ', $l) ?? $l);
+            if ($l !== '') $lignes[] = $l;
+        }
+        return mb_substr(implode("\n", $lignes), 0, 400000);
+    }
+
+    /**
+     * Valeur trouvée dans un texte :
+     *   « /motif/ » ou « #motif# » : expression régulière, premier groupe capturé (sinon le tout) ;
+     *   tout autre texte : un libellé, et le premier nombre qui le suit (« Soufflage 19,8 °C »).
+     * Rend la chaîne trouvée ou null.
+     */
+    public static function valeurDansTexte(string $texte, string $cle): ?string
+    {
+        $cle = trim($cle);
+        if ($cle === '') return preg_match('/-?\d+(?:[.,]\d+)?/', $texte, $m) ? $m[0] : null;
+        if (strlen($cle) >= 3 && ($cle[0] === '/' || $cle[0] === '#') && strrpos($cle, $cle[0]) > 0) {
+            $fin = strrpos($cle, $cle[0]);
+            $drapeaux = substr($cle, $fin + 1);
+            if (!preg_match('/^[imsux]*$/', $drapeaux)) return null;
+            $r = @preg_match(substr($cle, 0, $fin + 1) . $drapeaux, $texte, $m);
+            if ($r !== 1) return null;
+            return trim($m[1] ?? $m[0]);
+        }
+        $pos = mb_stripos($texte, $cle);
+        if ($pos === false) return null;
+        $suite = mb_substr($texte, $pos + mb_strlen($cle), 120);
+        return preg_match('/(?:-?\d{1,3}(?:[ \x{00A0}\x{202F}]\d{3})+(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?)/u', $suite, $m) ? $m[0] : null;
+    }
+
+    /**
+     * Paires « libellé → valeur [unité] » d'un texte de page, pour proposer des points.
+     * Rend [['libelle', 'valeur', 'unite'], …] (200 au plus).
+     */
+    public static function pairesTexte(string $texte): array
+    {
+        $unites = '°C|°F|K|%|Pa|kPa|hPa|bar|l\/s|L\/s|m3\/h|m³\/h|m\/s|kW|W|kWh|MWh|V|A|Hz|ppm|rpm|tr\/min|h|min|s';
+        $out = []; $vus = [];
+        $lignes = preg_split('/\n/', $texte) ?: [];
+        foreach ($lignes as $i => $l) {
+            if (mb_strlen($l) > 160) continue;
+            // « Libellé : 19,8 °C » sur une ligne, ou libellé seul suivi de « 19,8 °C » à la ligne suivante.
+            if (preg_match('/^(\p{L}[\p{L}\p{N} .\'’\/()\-]{1,70}?)\s*[:=]?\s+((?:-?\d{1,3}(?:[ \x{00A0}\x{202F}]\d{3})+(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?))\s*(' . $unites . ')?$/u', $l, $m)) {
+                $lib = rtrim($m[1], ' :='); $val = $m[2]; $un = $m[3] ?? '';
+            } elseif (preg_match('/^\p{L}[\p{L}\p{N} .\'’\/()\-]{1,70}$/u', $l) && isset($lignes[$i + 1])
+                      && preg_match('/^((?:-?\d{1,3}(?:[ \x{00A0}\x{202F}]\d{3})+(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?))\s*(' . $unites . ')?$/u', $lignes[$i + 1], $m)) {
+                $lib = rtrim($l, ' :='); $val = $m[1]; $un = $m[2] ?? '';
+            } else continue;
+            $k = mb_strtolower($lib);
+            if (isset($vus[$k])) continue;
+            $vus[$k] = true;
+            $out[] = [$lib, $val, str_replace(['m3/h', 'L/s'], ['m³/h', 'l/s'], $un)];
+            if (count($out) >= 200) break;
+        }
+        return $out;
+    }
 }
 
 /** Registre des pilotes. */
@@ -363,6 +509,8 @@ final class ConnectPilotes
         'bacnet' => 'ConnectPiloteBacnet',
         'mqtt'   => 'ConnectPiloteMqtt',
         'rest'   => 'ConnectPiloteRest',
+        // Onduleurs, PDU, équipements réseau (lecture seule).
+        'snmp'   => 'ConnectPiloteSnmp',
         'csv'    => 'ConnectPiloteCsv',
         'ocpp'   => 'ConnectPiloteOcpp',
         // Capteurs radio reçus par les passerelles du bâtiment (serveur intégré, LorawanServeur.php).

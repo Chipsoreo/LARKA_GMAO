@@ -36,12 +36,13 @@
 
 require_once __DIR__ . '/AssistantLangue.php';
 require_once __DIR__ . '/AssistantSupervision.php';
+require_once __DIR__ . '/AssistantEnergie.php';
 
 final class AssistantComprehension
 {
     /** Intentions exprimées par un mot de la question (et non déduites). */
-    private const EXPLICITES = ['localiser', 'compter', 'fiche', 'quand', 'alertes', 'personne', 'stock',
-                                'somme', 'contexte', 'modules', 'aide', 'politesse', 'hors_sujet', 'lister', 'supervision'];
+    private const EXPLICITES = ['localiser', 'compter', 'fiche', 'quand', 'alertes', 'personne', 'stock', 'stat',
+                                'somme', 'contexte', 'modules', 'aide', 'politesse', 'hors_sujet', 'lister', 'supervision', 'energie'];
 
     /** Mots-outils que l'on corrige s'ils sont mal orthographiés (« cobien », « intervantions »). */
     private const LEXIQUE_CORRIGEABLE = [
@@ -54,7 +55,17 @@ final class AssistantComprehension
         'familles', 'reglementaire', 'maintenance', 'echeance', 'rez', 'chaussee', 'sous', 'niveau', 'bureau', 'salle',
         'combiens', 'quelles', 'quels', 'lesquels', 'aujourd', 'semaine', 'annee', 'mois', 'prochaine', 'derniere',
         'janvier', 'fevrier', 'juillet', 'septembre', 'octobre', 'novembre', 'decembre', 'mercredi', 'vendredi',
-        'samedi', 'dimanche',
+        'samedi', 'dimanche', 'ouvert', 'ouverts', 'ouverte', 'ouvertes', 'debut', 'cher', 'chere', 'cheres', 'chers',
+        'ancien', 'ancienne', 'anciens', 'anciennes', 'resolution', 'temps', 'moyen', 'moyenne', 'taux', 'planning',
+        'exemple', 'exemples', 'parfait', 'commander', 'inventaire', 'assigne', 'assignee', 'assignees', 'assignes',
+        'affectee', 'affectees', 'statistiques', 'repartition', 'pourcentage', 'resume', 'synthese', 'bilan',
+        'capteur', 'capteurs', 'sonde', 'sondes', 'automate', 'automates', 'prestataire', 'prestataires', 'signe', 'signee',
+        // Jamais « corrigés » (« moins » n'est pas « mois » : « moins de 200 € »)
+        'moins', 'plus', 'euro', 'euros', 'mille', 'superieur', 'inferieur', 'dessus', 'dessous', 'depuis', 'semestre', 'trimestre',
+        'planning', 'agenda', 'calendrier', 'factures', 'fournisseur', 'fournisseurs', 'demain', 'prochain', 'prochains', 'prochaines',
+        // Module Énergie (« derneir releve », « consomation », « electricter »)
+        'releve', 'releves', 'consommation', 'consomme', 'electricite', 'electrique', 'compteur', 'compteurs', 'facture',
+        'factures', 'chauffage', 'energie', 'evolution', 'trimestre', 'relever', 'consommes', 'consommee', 'consommees', 'consommer', 'facturation',
     ];
 
     /** Mois cités en toutes lettres (texte préparé : sans accents). */
@@ -90,6 +101,7 @@ final class AssistantComprehension
             [$precQ, $precR] = $this->echangePrecedent($historique);
             // « le 2e », « celui-ci », « où est-il ? » : sans objet nommé, on désigne un élément déjà cité.
             $designe = ($c['rang'] !== null || $c['pronom']) && !$c['mots'] && !$c['codes'] && !$c['id'];
+            $propres = $c['mots'] || $c['codes'] || $c['id'] || $c['type'];
             if ($precQ !== null) {
                 // Les questions précédentes étaient elles-mêmes des suites (« et pour le gaz ? »,
                 // « et en septembre ? ») : on remonte jusqu'à la question complète (4 crans au plus),
@@ -106,6 +118,10 @@ final class AssistantComprehension
                 if ($designe) {
                     $ref = self::entiteCitee((string)$precR, $c['rang']);
                     if ($ref) { $c['reference'] = $ref; $c['mots'] = []; $c['numeros'] = []; $c['codes'] = []; $c['id'] = null; }
+                } elseif ($c['suite_explicite'] && !$propres && in_array($c['intention'], ['quand', 'fiche', 'localiser', 'personne'], true)) {
+                    // « et livrée ? » après « installée le 04/10/2021 » : la réponse ne portait que sur un élément.
+                    $ref = self::entiteCitee((string)$precR, 1);
+                    if ($ref && self::entiteCitee((string)$precR, 2) === null) { $c['reference'] = $ref; $c['mots'] = []; $c['numeros'] = []; $c['codes'] = []; $c['id'] = null; }
                 }
             }
         }
@@ -136,7 +152,7 @@ final class AssistantComprehension
             'personne' => [], 'role' => null, 'auteur' => false, 'pronom' => false, 'rang' => null,
             'reference' => null, 'tri' => null, 'limite' => null, 'suite_explicite' => false,
             'corrections' => [], 'confiance' => 'basse', '_mots_bruts' => [], 'affichage' => [], 'date_invalide' => null,
-            'sup' => null, 'sup_param' => null,
+            'sup' => null, 'sup_param' => null, 'en' => null, 'en_param' => null,
         ];
         $t0 = AssistantLangue::preparer($question);
         if ($t0 === '') { $c['intention'] = 'aide'; return $c; }
@@ -159,7 +175,15 @@ final class AssistantComprehension
             $c['intention'] = 'politesse'; $c['confiance'] = 'haute';
             return $c;
         }
+        // « merci c'est parfait », « ça va ? », « comment allez-vous ? »
+        if (preg_match('/^ (?:(?:merci|ok|okay|super|parfait|top|genial|nickel|tres bien|cool|d accord|entendu|bien recu|compris|note|impeccable)\s*)+(?:(?:beaucoup|bien|encore|infiniment|c est (?:parfait|top|super|bon|genial|nickel|gentil|clair|note|compris)|pour (?:ta|votre|l|cette) (?:reponse|aide|info\w*)|a toi|a vous)\s*)* $/', $t)
+            || preg_match('/^ (?:(?:bonjour|salut|hello|coucou|bonsoir|hey|yo) )?(?:(?:et )?(?:ca|comment ca|tu|vous) va\w*(?: bien)?(?: toi| vous)?|comment (?:vas tu|allez vous|tu vas)|tu vas bien|la forme) $/', $t)) {
+            $c['intention'] = 'politesse'; $c['confiance'] = 'haute';
+            return $c;
+        }
         if (preg_match('/^ (?:aide|help|\?+|menu|exemples?|quoi|hein) $/', $t)
+            || preg_match('/^ (?:donne|donnez|montre|montrez) (?:moi )?(?:des |quelques )?(?:exemples?|idees?)(?: de questions?)? $/', $t)
+            || preg_match('/^ (?:(?:bonjour|salut) )?(?:tu peux|pouvez vous|peux tu|tu pourrais|pourrais tu) m aider $|^ (?:aide moi|aidez moi|j ai besoin d aide|besoin d aide|je suis perdue?|je ne sais pas quoi (?:demander|faire)) $/', $t)
             || preg_match('/\b(?:que (?:sais|peux) tu|tu (?:sais|peux) faire quoi|que peux tu faire|que sais tu faire|comment (?:ca marche|t utiliser|te servir|utiliser l assistant|tu marches|tu fonctionnes)|a quoi (?:tu sers|sers tu)|tu sers a quoi|qu est ce que tu (?:sais|peux) faire|exemples? de questions?|quelles questions|tu es qui|qui es tu|t es qui|c est qui toi|tu t appelles comment|comment tu t appelles|presente toi|tu es quoi)\b/', $t)) {
             $c['intention'] = 'aide'; $c['confiance'] = 'haute';
             return $c;
@@ -205,6 +229,19 @@ final class AssistantComprehension
             $c['sup'] = ['quoi' => $quoiSup];
         }
 
+        // ── Module Énergie : relevés, factures, consommations, coûts ──────
+        // « dernier relevé électrique » n'est pas une recherche de fiches. La supervision
+        // garde ce qu'elle seule mesure : alarmes, état des équipements, valeurs en direct.
+        $quoiEn = AssistantEnergie::detecter($t0);
+        // « quel bâtiment consomme le plus ? » n'est pas une localisation : seul un « où » en est une.
+        $ouEst = (bool)preg_match('/^(?:et )?ou\b|\bou (?:est|sont|se trouve\w*)\b/', $t0);
+        if ($quoiEn !== null && !in_array($intention, ['personne', 'hors_sujet', 'modules'], true) && !($intention === 'localiser' && $ouEst)
+            && !in_array($quoiSup, ['alarmes', 'etat'], true) && !($quoiSup === 'valeur' && $quoiEn !== 'dernier')) {
+            $intention = 'energie';
+            $c['en'] = ['quoi' => $quoiEn];
+            $c['sup'] = null;
+        }
+
         // ── Type ──────────────────────────────────────────────────────────
         $this->extraireType($t, $c);
 
@@ -215,10 +252,58 @@ final class AssistantComprehension
         if (preg_match('/\b(\d{1,2})\s+(?:dernier|derniere|derniers|dernieres|premiers|premieres|prochain|prochaine|prochains|prochaines|plus recent\w*)\b/', $t, $m)) {
             $c['limite'] = (int)$m[1]; $t = str_replace($m[1] . ' ', ' ', $t);
         }
-        if (preg_match('/\b(?:dernier|derniere|derniers|dernieres|plus recent\w*|recemment|recent\w*)\b/', $t)) $c['tri'] = 'recent';
-        elseif (preg_match('/\b(?:prochain|prochaine|prochains|prochaines|a venir|futur\w*|prevu\w*)\b/', $t)) $c['tri'] = 'avenir';
-        // « la prochaine intervention », « le dernier contrat » : un seul élément.
-        if ($c['limite'] === null && preg_match('/\b(?:la|le|l) (?:prochaine?|derniere?|plus recente?)\b/', $t)) $c['limite'] = 1;
+        // « les 3 interventions les plus chères » : le nombre devant le type est une limite, pas un numéro.
+        if ($c['limite'] === null && preg_match('/\b(?:les|des|ces|mes) (\d{1,2}) (?:premier\w* |dernier\w* |prochain\w* )?(?:interventions|demandes|contrats|equipements|biens|articles|documents|factures|ots|tickets)\b/', $t0, $m)) {
+            $c['limite'] = (int)$m[1];
+            $t = preg_replace('/(?<=\s)' . $m[1] . '(?=\s)/', ' ', $t, 1);
+        }
+        // « l'intervention la plus chère », « les contrats les moins chers », « la demande la plus ancienne »
+        $triSpecial = null;
+        if (preg_match('/\b(?:(?:la|le|les) )?(?:plus (?:chere?s?|couteu\w+|onereu\w+)|(?:montant|cout|prix) (?:le )?plus (?:eleve|important|gros)|plus gros (?:montants?|couts?))\b/', $t, $m)) $triSpecial = ['cher', $m[0]];
+        elseif (preg_match('/\b(?:(?:la|le|les) )?(?:moins (?:chere?s?|couteu\w+|onereu\w+)|(?:montant|cout|prix) (?:le )?plus (?:bas|faible|petit))\b/', $t, $m)) $triSpecial = ['pas_cher', $m[0]];
+        elseif (preg_match('/\b(?:(?:la|le|les) )?plus (?:ancien\w*|vieu\w*|vieille\w*)\b|\b(?:la|le|les) (?:plus )?(?:ancien\w*) (?=en cours|ouverte?s?|non |en attente)/', $t, $m)) $triSpecial = ['ancien', $m[0]];
+        if ($triSpecial) {
+            $c['tri'] = $triSpecial[0];
+            $t = str_replace($triSpecial[1], ' ', $t);
+            // « l'intervention la plus chère » (singulier) : une seule ; « les 3 plus chères » : la limite dite.
+            if ($c['limite'] === null && (preg_match('/^\s*(?:la|le)\b/', $triSpecial[1])
+                || (!preg_match('/\bles\b/', $triSpecial[1]) && !preg_match('/\b(?:interventions|demandes|contrats|equipements|biens|articles|documents|factures)\b/', $t0)))) $c['limite'] = 1;
+        } elseif (preg_match('/\b(?:dernier|derniere|derniers|dernieres|plus recent\w*|recemment|recent\w*)\b/', $t)) $c['tri'] = 'recent';
+        elseif (!$triSpecial && preg_match('/\b(?:prochain|prochaine|prochains|prochaines|a venir|futur\w*|prevu\w*)\b/', $t)) $c['tri'] = 'avenir';
+        // « la prochaine intervention », « le dernier contrat », « dernière demande » : un seul élément.
+        if ($c['limite'] === null && !$triSpecial && (preg_match('/\b(?:la|le|l) (?:prochaine?|derniere?|plus recente?)\b/', $t)
+            || preg_match('/^(?:(?:quelle est|quel est|c est quoi|donne moi|montre moi|affiche|quand est|quand a lieu|quand a eu lieu) )?(?:la |le |l )?(?:derniere?|prochaine?) (?:intervention|demande|contrat|document|equipement|archive|facture|ot|ticket|di|maintenance|controle|visite|verification|entretien|revision|inspection|ramonage|passage)\b(?!s)/', $t0))) $c['limite'] = 1;
+        // « dernières interventions » sans nombre : les dix plus récentes, pas toute la liste.
+        if ($c['limite'] === null && preg_match('/^(?:(?:les|mes|nos) )?(?:dernieres|derniers|prochaines|prochains) (?:interventions|demandes|contrats|documents|equipements|biens)\b/', $t0)) $c['limite'] = 10;
+        // « plus de 1 000 € », « moins de 500 euros », « supérieur à 2000 € »
+        if (preg_match('/\b(plus de|au dessus de|superieure? a|au dela de|moins de|en dessous de|inferieure? a|sous les?) (\d{1,3}(?: \d{3})*|\d+)(?: ?(k|000|mille))? ?(?:euros?|eur|e|ht|ttc)\b/', $t, $m)
+            || (str_contains($c['question'], '€') && preg_match('/\b(plus de|au dessus de|superieure? a|au dela de|moins de|en dessous de|inferieure? a) (\d{1,3}(?: \d{3})*|\d+)(?: ?(k|000|mille))?\b/', $t, $m))) {
+            $v = (float)str_replace(' ', '', $m[2]) * (!empty($m[3]) ? 1000 : 1);
+            $c['filtres']['montant'] = preg_match('/^(?:plus|au dessus|superieur|au dela)/', $m[1]) ? ['min' => $v] : ['max' => $v];
+            $t = str_replace($m[0], ' ', $t);
+        }
+        // « prochaine maintenance de l'ascenseur », « dernier contrôle des extincteurs » : ce sont des interventions.
+        if ($c['type'] === null && !$c['codes'] && in_array($intention, ['lister', 'inconnue', 'quand', 'fiche', 'compter'], true)
+            && preg_match('/\b(?:maintenances?|controles?|visites?|verifications?|entretiens?|revisions?|inspections?|ramonages?|passages?)\b/', $t)
+            && ($c['tri'] !== null || $intention === 'quand' || $intention === 'compter')) {
+            $c['type'] = 'interventions';
+            $t = preg_replace('/\b(?:maintenances?|controles?|visites?|verifications?|entretiens?|revisions?|inspections?|passages?)\b/', ' ', $t);
+        }
+        // « planning de la semaine », « agenda de demain » : les interventions de la période.
+        if ($c['type'] === null && !$c['codes'] && preg_match('/\b(?:planning|plannings|agenda|calendrier|programme des (?:travaux|interventions))\b/', $t, $m)) {
+            $c['type'] = 'interventions';
+            $t = str_replace($m[0], ' ', $t);
+            if ($intention === 'inconnue') $intention = 'lister';
+        }
+        // « mes interventions », « mes demandes » : celles de l'utilisateur connecté.
+        if (preg_match('/\b(?:mes|mon|ma) (?:\w+ )?(?:interventions?|demandes?|tickets?|signalements?|di)\b|\b(?:interventions?|demandes?) (?:que j ai|qu j ai|creee?s? par moi|de moi|a moi)\b/', $t0)) {
+            $c['filtres']['moi'] = true;
+        }
+        // « non assignées », « sans technicien », « sans prestataire » : aucune société ni agent.
+        if (preg_match('/\b(?:non (?:assignee?s?|affectee?s?|attribuee?s?)|pas (?:encore )?(?:assignee?s?|affectee?s?|attribuee?s?)|sans (?:technicien|prestataire|societe|intervenant|agent|entreprise|affectation|attribution))\b/', $t0, $m)) {
+            $c['filtres']['assigne'] = false;
+            $t = str_replace($m[0], ' ', $t);
+        }
 
         // « qu'est-ce qui est prévu demain ? » : un statut propre à un seul type désigne ce type.
         if ($c['type'] === null && !$c['codes'] && $c['id'] === null && in_array($intention, ['lister', 'inconnue', 'fiche', 'compter'], true)) {
@@ -228,6 +313,8 @@ final class AssistantComprehension
         // Paramètres de supervision : après les dates (« en octobre » vient d'être daté).
         $c['sup_param'] = AssistantSupervision::parametres($t0, $c['filtres']);
         if ($c['sup'] !== null) $c['sup'] += $c['sup_param'];
+        $c['en_param'] = AssistantEnergie::parametres($t0, $c['filtres']);
+        if ($c['en'] !== null) $c['en'] += $c['en_param'];
 
         // ── Rang et pronoms (suites de conversation) ──────────────────────
         $this->extraireReference($t0, $c);
@@ -242,7 +329,10 @@ final class AssistantComprehension
                               'admin' => 'Admin', 'demandeur' => 'Demandeur', 'visionneur' => 'Visionneur'][$m[1]];
                 $t = preg_replace('/\b' . $m[1] . 's?\b/', ' ', $t);
             }
-            if (preg_match('/\bqui a (?:fait|cree|demande|declare|saisi|signale|ouvert|emis|depose|envoye)\b/', $t0)) $c['auteur'] = true;
+            if (preg_match('/\bqui a (?:fait|cree|demande|declare|saisi|signale|ouvert|emis|depose|envoye|enregistre|ajoute|redige)\b/', $t0)) {
+                $c['auteur'] = true;
+                $t = preg_replace('/\b(?:fait|cree|creee|declare|declaree|saisi|saisie|signale|signalee|ouvert|ouverte|emis|emise|depose|deposee|envoye|envoyee|enregistre|enregistree|ajoute|ajoutee|redige|redigee)\b/', ' ', $t);
+            }
         }
 
         // ── Mots-clés restants ────────────────────────────────────────────
@@ -254,6 +344,8 @@ final class AssistantComprehension
                 'portable', 'adresse'], true)));
         }
 
+        // « qui est le prestataire ? » : le mot désigne un rôle de l'élément précédent, pas un nom à chercher.
+        if (!empty($c['_role_seul'])) { $c['mots'] = []; $c['personne'] = []; }
         // ── Décision finale ───────────────────────────────────────────────
         $c['intention'] = $this->decider($intention, $c);
         $c['confiance'] = in_array($c['intention'], self::EXPLICITES, true) ? 'haute'
@@ -271,15 +363,19 @@ final class AssistantComprehension
         $t = ' ' . $t0 . ' ';
         $has = static fn(string $re): bool => (bool)preg_match($re, $t);
 
-        if ($has('/\b(?:meteo|il fait (?:beau|chaud|froid)|blague|recette|foot\w*|match de|politique|president|poeme|chanson|film|horoscope|tradui\w+|capitale de|bitcoin|bourse|actualites?|qui a gagne|raconte moi|ecris moi un|l heure qu il est|quelle heure)\b/')) {
+        if ($has('/\b(?:meteo|quel temps (?:fait|fera|va faire)|temps qu il (?:fait|fera)|il fait (?:beau|chaud|froid)|blague|recette|foot\w*|match de|politique|president|poeme|chanson|film|horoscope|tradui\w+|capitale de|bitcoin|bourse|actualites?|qui a gagne|raconte moi|ecris moi un|l heure qu il est|quelle heure)\b/')) {
             return 'hors_sujet';
         }
         if ($has('/\b(?:modules?|extensions?)\b/') && !$has('/\bmodule de\b/')) return 'modules';
 
         $qui = $has('/^ (?:et )?(?:qui|c est qui|qui c est)\b/')
             || $has('/\b(?:(?<!ce )qui (?:est|sont|s occupe|soccupe|gere|a (?:fait|cree|demande|declare|saisi|signale|ouvert|emis|depose|envoye)|peut|contacter|appeler|joindre|travaille|intervient)|annuaire|contacter|joindre|appeler|coordonnees|numero de (?:tel\w*|portable)|telephone de|tel de|mail de|email de|adresse mail)\b/');
+        // « numéro de Camille Martin » : un nom propre après « numéro de » est une personne.
+        if (!$qui && preg_match('/num[ée]ro (?:de |d\'|d’)\p{Lu}\p{Ll}+/u', (string)($c['question'] ?? ''))) $qui = true;
         if ($qui) return 'personne';
 
+        // « où en est-on ? » sans rien désigner : la vue d'ensemble.
+        if ($has('/^ (?:alors )?(?:ou en (?:est on|sommes nous)|on en est ou|ou on en est|on en est ou) $/')) return 'alertes';
         // « où en est » : c'est un statut, pas un lieu.
         if ($has('/\bou en (?:est|sont|sommes)\b/')) return 'fiche';
 
@@ -291,12 +387,27 @@ final class AssistantComprehension
             return 'localiser';
         }
 
+        // Statistiques : délais moyens, taux, répartitions (« temps moyen de résolution », « taux de retard »).
+        if ($has('/\b(?:temps|delai|duree|cout|montant|prix)s? moyen\w*\b|\bmoyenne (?:de|des|du)\b|\btaux\b|\bpourcentage\b|\bproportion\b|\brepartition\b|\bstatistiques?\b|\bstats?\b|\bkpi\b|\bindicateurs?\b|\bpar (?:type|nature|statut|batiment|site|lieu|urgence|priorite|mois|an|annee|categorie|famille|prestataire|societe|fournisseur|entreprise)\b/')
+            && !$has('/\b(?:conso\w*|kwh|releve\w*|compteurs?)\b/')) {
+            return 'stat';
+        }
         $combien = $has('/\b(?:combien|cb|kombien|combiens|nombre|nb|denombr\w+|compte[rz]?|quantites?|total)\b/');
-        $montant = $has('/\b(?:montant\w*|cout\w*|coute\w*|budget\w*|depense\w*|prix total|valeur totale|valeur du stock|combien (?:coute|coutent|ca coute))\b/');
+        $montant = $has('/\b(?:montant\w*|cout\w*|coute\w*|budget\w*|depense\w*|prix total|valeur totale|valeur du stock|combien (?:coute|coutent|ca coute|vaut|valent))\b/');
+        // « factures Calorie & Fils », « total des factures » : le suivi des factures (hors énergie, qui prime ensuite).
+        if ($has('/\bfactur\w*\b/') && !$has('/\b(?:documents?|pdf|fichiers?|scans?|copies?|pieces? jointes?|notices?|rapports?)\b/')) return 'somme';
         if ($montant && ($combien || $has('/\b(?:quel|quelle|total|totale|somme|annuel\w*)\b/'))) return 'somme';
+        // « montant des interventions du mois dernier », « combien on a dépensé », « total des factures 2025 »
+        if ($montant && $has('/\b(?:interventions?|contrats?|stocks?|factures?|maintenance|travaux|depannages?|reparations?)\b/') && !$has('/\b(?:plus|moins) (?:de|que) \d/')) return 'somme';
+        if ($has('/\bon a (?:depense|paye|facture)\b|\bavons (?:depense|paye)\b|\btotal des factures\b|\bfacture\w* (?:au )?total\b/')) return 'somme';
         if ($has('/\b(?:valeur (?:du |de |des )?stocks?|valeur totale|montant total|cout total|budget total|total des montants)\b/')) return 'somme';
 
-        $alerte = $has('/\b(?:alertes?|a traiter|en retard|retards?|expir\w+|echeances?|echu\w*|renouvel\w+|arriv\w+ a (?:echeance|terme)|fin de contrat|seuil|ruptures?|stock (?:bas|faible|critique|insuffisant)|sous le seuil|manqu\w+|a commander|reappro\w*|non trait\w+|quoi de neuf|point du jour|a surveiller)\b/');
+        $alerte = $has('/\b(?:alertes?|a traiter|en retard|retards?|expir\w+|echeances?|echu\w*|renouvel\w+|arriv\w+ a (?:echeance|terme)|fin de contrat|seuil|ruptures?|stock (?:bas|faible|critique|insuffisant)|sous le seuil|manqu\w+|a commander|faut (?:commander|racheter|recommander)|racheter|reappro\w*|non trait\w+|quoi de neuf|point du jour|a surveiller)\b/');
+        // « contrats qui finissent bientôt », « qui se terminent dans 3 mois »
+        if ($has('/\b(?:finissent|finit|se terminent|se termine|prennent fin|prend fin|s achevent|arrivent a terme)\b/') && $has('/\b(?:bientot|prochainement|d ici|dans (?:les )?\d|dans (?:un|une)|avant|cette annee|ce mois|cette semaine)\b/')) $alerte = true;
+        // « résumé de la situation », « état général », « tableau de bord » : la vue d'ensemble.
+        if (!$has(self::typesUnion()) && $has('/\b(?:resume|synthese|bilan|situation|etat general|vue d ensemble|tableau de bord|point general|recap\w*|ou en est on|quoi de beau)\b/')
+            && !$has('/\b(?:carbone|energ\w*|conso\w*)\b/')) $alerte = true;
         $urgentSeul = $has('/\b(?:urgent\w*|urgences?|critiques?|prioritaires?)\b/');
 
         $stockQte = $has('/\b(?:en stock|reste\w*|il reste|quantite\w*|dispo\w*|combien d? ?exemplaires)\b/') && ($combien || $has('/\b(?:reste|il reste|quantite|dispo\w*|en stock)\b/'));
@@ -313,6 +424,7 @@ final class AssistantComprehension
             return 'contexte';
         }
         if ($has('/\b(?:responsables?|gestionnaires|techniciens|interlocuteurs?)\b/')) return 'personne';
+        if ($has('/^ (?:(?:quel est|c est quoi|qui est) )?(?:le |les |la )?(?:prestataires?|societes?|entreprises?) (?:du|de la|des|de l|d|pour|qui (?:gere|s occupe|fait))\b/') && !$has(self::typesUnion())) return 'personne';
         if ($has('/\b(?:liste\w*|list|tous les|toutes les|tout les|affiche\w*|montre\w*|donne\w*|quels sont|quelles sont|quels|quelles|y a t il|il y a|existe\w*|cherche\w*|recherch\w+|trouve\w*|voir|consulter|retrouve\w*)\b/')) return 'lister';
         return 'inconnue';
     }
@@ -346,8 +458,19 @@ final class AssistantComprehension
     //  Extraction des éléments de la question
     // ═══════════════════════════════════════════════════════════════════════
 
+    /** Fautes trop éloignées pour la distance d'édition (lettres inversées). */
+    private const FAUTES = ['combein' => 'combien', 'conbien' => 'combien', 'combient' => 'combien', 'cobien' => 'combien',
+        'conbient' => 'combien', 'combin' => 'combien', 'interventon' => 'intervention', 'intervetnion' => 'intervention',
+        'interventnios' => 'interventions', 'equipemnt' => 'equipement', 'demnade' => 'demande', 'demnades' => 'demandes',
+        'contart' => 'contrat', 'contarts' => 'contrats', 'c koi' => 'c est quoi', 'c quoi' => 'c est quoi', 'koi' => 'quoi',
+        'kel' => 'quel', 'kelle' => 'quelle', 'kels' => 'quels', 'kelles' => 'quelles', 'qd' => 'quand', 'cmb' => 'combien',
+        'en cour' => 'en cours', 'jveux' => 'je veux', 'jvoudrais' => 'je voudrais', 'chui' => 'je suis', 'pr' => 'pour'];
+
     private function corrigerOutils(string $t, array &$corrections): string
     {
+        foreach (self::FAUTES as $f => $bon) {
+            if ($f !== $bon && preg_match('/\b' . preg_quote($f, '/') . '\b/', $t)) { $t = preg_replace('/\b' . preg_quote($f, '/') . '\b/', $bon, $t); $corrections[$f] = $bon; }
+        }
         $vides = array_flip(array_merge(AssistantLangue::VIDES, AssistantLangue::OUTILS, AssistantLangue::MOTS_TYPES));
         $lex = array_flip(self::LEXIQUE_CORRIGEABLE);
         $site = $this->site()['mots'] ?? [];
@@ -381,6 +504,36 @@ final class AssistantComprehension
             return null;
         };
         $moisRe = implode('|', array_keys(self::MOIS));
+        // ── Plages : « du 1er au 15 octobre », « entre mars et juin », « les 30 derniers jours »,
+        //    « depuis le début de l'année », « au 3e trimestre », « depuis plus d'un mois ».
+        // Lues avant les dates simples : « 15 octobre » seul serait pris pour un jour.
+        $tok = '(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|(?:1er|premier|\d{1,2}) (?:' . $moisRe . ')(?: 20\d{2})?|(?:' . $moisRe . ')(?: 20\d{2})?)';
+        $plage = static function (?string $d, ?string $e, string $lib) use (&$f): void {
+            $f['periode'] = ['du' => $d, 'au' => $e, 'libelle' => $lib];
+        };
+        $fr = static fn(string $d): string => date('d/m/Y', strtotime($d));
+        if ($m = $retire('/\b(?:du|entre le|entre)\s+(1er|premier|\d{1,2})\s+(?:au|et le|et)\s+(\d{1,2})\s+(' . $moisRe . ')(?:\s+(20\d{2}))?\b/')) {
+            $a = isset($m[4]) && $m[4] !== '' ? (int)$m[4] : $an;
+            $j1 = in_array($m[1], ['1er', 'premier'], true) ? 1 : (int)$m[1];
+            $d = $jourValide($j1, self::MOIS[$m[3]], $a); $e = $jourValide((int)$m[2], self::MOIS[$m[3]], $a);
+            if ($d && $e && $d <= $e) $plage($d, $e, 'du ' . $fr($d) . ' au ' . $fr($e));
+        } elseif (($m = $retire('/\b(?:du|de|depuis le|entre le|entre|a partir du)\s+' . $tok . '\s+(?:au|a|jusqu au|et le|et)\s+' . $tok . '\b/'))
+            || ($m = $retire('/\b(?:les |ces |sur les |pendant les |au cours des |durant les )?\d{1,3} (?:derniers|dernieres) (?:jours?|semaines?|mois|ans?|annees?)\b/'))
+            || ($m = $retire('/\bdepuis (?:le )?debut (?:de l |d |du )?(?:annee|mois)\b/'))
+            || ($m = $retire('/\b(?:depuis|a partir du|a partir de|apres le) (?:le )?' . $tok . '\b/'))) {
+            if ($r = AssistantSupervision::periode(' ' . trim($m[0]) . ' ', [])) $plage($r[0], $r[1], $r[2]);
+        } elseif ($m = $retire('/\b(?:au |du |le |pour le |sur le |pendant le |ce )?(?:(?:1er|premier|2e|2eme|deuxieme|second|3e|3eme|troisieme|4e|4eme|quatrieme|dernier) trimestre|trimestre (?:dernier|precedent|passe|en cours|actuel)|trimestre)(?: (20\d{2}))?\b|\b(?:au |du |le |pour le |sur le |pendant le )?(?:1er|premier|2e|2eme|deuxieme|second|dernier) semestre(?: (20\d{2}))?\b/')) {
+            $txt = ' ' . trim($m[0]) . ' ';
+            if (preg_match('/^ (?:au |du |le |pour le |sur le |pendant le )?trimestre(?: 20\d{2})? $/', $txt)) $txt = ' ce trimestre ';
+            if ($r = AssistantEnergie::periode($txt, [])) $plage($r[0], $r[1], 'au ' . $r[2]);
+        } elseif ($m = $retire('/\b(?:depuis|il y a|datant de|vieille?s? de) plus d (?:un|une) (jour|semaine|mois|an)\b|\b(?:depuis|il y a|datant de|vieille?s? de) plus de (\d{1,3}) (jours?|semaines?|mois|ans?)\b/')) {
+            $n = isset($m[2]) && $m[2] !== '' ? (int)$m[2] : 1;
+            $u = ($m[1] ?? '') !== '' ? $m[1] : $m[3];
+            $unite = str_starts_with($u, 'jour') ? 'days' : (str_starts_with($u, 'semaine') ? 'weeks' : (str_starts_with($u, 'mois') ? 'months' : 'years'));
+            $au = date('Y-m-d', strtotime("-$n $unite"));
+            $plage(null, $au, 'depuis plus ' . ($n === 1 ? ['days' => "d'un jour", 'weeks' => "d'une semaine", 'months' => "d'un mois", 'years' => "d'un an"][$unite]
+                : 'de ' . $n . ' ' . ['days' => 'jours', 'weeks' => 'semaines', 'months' => 'mois', 'years' => 'ans'][$unite]) . ' (avant le ' . $fr($au) . ')');
+        }
         // ── Dates explicites (avant l'année seule, qui prendrait « 2026 » dans « 15/10/2026 ») ──
         // « le 15/10/2026 », « 15/10/26 » ; « le 15/10 » seulement après un article (« joint 1/2 » n'est pas une date).
         if ($m = $retire('/\b(?:le |du |au |pour le |depuis le |avant le |apres le |jusqu au )?(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/')) {
@@ -406,14 +559,16 @@ final class AssistantComprehension
         elseif ($retire('/\b(?:l an prochain|l annee prochaine)\b/')) $f['annee'] = (string)($an + 1);
         elseif ($m = $retire('/\b(?:en |de |du |pour |depuis |annee |sur |d )?(20[0-9]{2})\b(?!-)/')) $f['annee'] = $m[1];
 
-        if ($retire('/\b(?:ce mois ci|ce mois|du mois|mois en cours)\b/')) $f['mois'] = date('Y-m');
-        elseif ($retire('/\b(?:le mois dernier|mois dernier|mois precedent)\b/')) $f['mois'] = date('Y-m', strtotime('first day of last month'));
-        elseif ($retire('/\b(?:le mois prochain|mois prochain)\b/')) $f['mois'] = date('Y-m', strtotime('first day of next month'));
+        // « du mois dernier » : « dernier » d'abord — « du mois » seul désignait le mois en cours.
+        if ($retire('/\b(?:le mois dernier|du mois dernier|mois dernier|le mois passe|du mois passe|mois passe|mois precedent)\b/')) $f['mois'] = date('Y-m', strtotime('first day of last month'));
+        elseif ($retire('/\b(?:le mois prochain|du mois prochain|mois prochain)\b/')) $f['mois'] = date('Y-m', strtotime('first day of next month'));
+        elseif ($retire('/\b(?:ce mois ci|ce mois|du mois|mois en cours)\b/')) $f['mois'] = date('Y-m');
         if ($retire('/\b(?:cette semaine|la semaine en cours|semaine en cours)\b/')) $f['semaine'] = date('o-\WW');
         elseif ($retire('/\b(?:la semaine prochaine|semaine prochaine|la semaine suivante)\b/')) $f['semaine'] = date('o-\WW', strtotime('+7 days'));
         elseif ($retire('/\b(?:la semaine derniere|semaine derniere|la semaine passee|semaine passee|la semaine precedente)\b/')) $f['semaine'] = date('o-\WW', strtotime('-7 days'));
+        elseif ($retire('/\b(?:de la|pour la|sur la|dans la) semaine\b(?! (?:prochaine|derniere|passee|precedente|suivante|du |d ))/')) $f['semaine'] = date('o-\WW');
         // « après-demain » avant « demain », « avant-hier » avant « hier ».
-        if ($retire('/\baujourd hui\b/')) $f['jour'] = date('Y-m-d');
+        if ($retire('/\baujourd hui\b|\b(?:du|de ce|ce) jour\b(?! (?:de|du|ou))|\bde la journee\b|\bce matin\b|\bcet apres midi\b|\bce soir\b/')) $f['jour'] = date('Y-m-d');
         elseif ($retire('/\bapres demain\b/')) $f['jour'] = date('Y-m-d', strtotime('+2 days'));
         elseif ($retire('/\bavant hier\b/')) $f['jour'] = date('Y-m-d', strtotime('-2 days'));
         elseif ($retire('/\bdemain\b/')) $f['jour'] = date('Y-m-d', strtotime('+1 day'));
@@ -514,13 +669,14 @@ final class AssistantComprehension
         $f = &$c['filtres'];
         $table = [
             // clé canonique => motif (le type décide ensuite de la valeur réelle en base)
+            'ouvert'       => '/\bouverte?s?\b|\bnon (?:terminee?s?|cloturee?s?|close?s?|resolue?s?|finie?s?|realisee?s?)\b|\bpas (?:encore )?(?:terminee?s?|finie?s?|close?s?|cloturee?s?|realisee?s?)\b|\ben suspens\b|\ben souffrance\b/',
             'en_cours'     => '/\ben cours\b|\bcommence\w*\b|\bdemarre\w*\b/',
             'planifie'     => '/\bplanifie\w*\b|\bprogramme\w*\b|\bprevue?s?\b|\ba venir\b/',
             'realise'      => '/\brealise\w*\b|\beffectue\w*\b|\bfaite?s?\b(?! (?:par|le|la|les|une|un))/',
             'termine'      => '/\btermine\w*\b|\bcloture\w*\b|\bfinie?s?\b|\bachevee?s?\b|\bvalidee?s?\b|\bclose?s?\b|\bfermee?s?\b/',
             'archive'      => '/\barchivee?s?\b/',
             'nouveau'      => '/\bnouvel\w*\b|\bnouveaux?\b|\bnon trait\w+\b|\ben attente\b|\bpas encore traite\w*\b|\ba traiter\b/',
-            'traite'       => '/\b(?<!non )traite\w*\b|\bresolue?s?\b|\bregle\w*\b/',
+            'traite'       => '/\b(?<!non )traite(?!ment)\w*\b|\bresolue?s?\b|\bregle(?!ment)\w*\b/',
             'refuse'       => '/\brefuse\w*\b|\brejete\w*\b/',
             'relance'      => '/\brelance\w*\b/',
             'actif'        => '/\bactifs?\b|\bactives?\b|\ben vigueur\b|\bvalides\b|\bvalable\w*\b/',
@@ -534,7 +690,7 @@ final class AssistantComprehension
         $skip = $intention === 'alertes' ? ['expire', 'nouveau'] : [];
         // « le contrat Dalkia se termine quand ? » : le verbe porte la question, ce n'est pas un statut.
         if ($intention === 'quand') {
-            $t = preg_replace('/\b(?:se |s )?(?:termine\w*|finit|finissent|fini\w*|expire\w*|echoit|echu\w*|commence\w*|debute\w*|demarre\w*|arrive\w* a (?:echeance|terme)|prend\w* fin)\b/', ' ', $t);
+            $t = preg_replace('/\b(?:se |s )?(?:termine\w*|finit|finissent|fini\w*|expire\w*|echoit|echu\w*|commence\w*|debute\w*|demarre\w*|arrive\w* a (?:echeance|terme)|prend\w* fin|installe\w*|mise? en service|livre\w*|commande\w*|achete\w*|sortie?s?|realise\w*|faite?s?|cree\w*)\b/', ' ', $t);
         }
         foreach ($table as $cle => $re) {
             if (in_array($cle, $skip, true)) continue;
@@ -549,6 +705,8 @@ final class AssistantComprehension
     private function extraireReference(string $t0, array &$c): void
     {
         $t = ' ' . $t0 . ' ';
+        // « qui est le prestataire ? » juste après une fiche : celui de l'élément affiché.
+        if (preg_match('/^ (?:et )?(?:qui est |c est qui |quel est |c est quoi )?(?:le |la |l )?(?:prestataire|societe|titulaire|entreprise|fournisseur|intervenant)s? $/', $t)) { $c['pronom'] = true; $c['_role_seul'] = true; }
         if (preg_match('/^ (?:et )?(?:le|la|l|les)? ?(premier|premiere|deuxieme|second|seconde|troisieme|quatrieme|cinquieme|dernier|derniere|(\d{1,2}) ?(?:er|ere|e|eme|em|nd|nde)?)( (?:de la liste|resultat|element|equipement|bien|contrat|demande|intervention|article|document))?(?: \?)? $/', $t, $m)) {
             // « le dernier contrat » : le plus récent, pas « le dernier de la liste précédente ».
             $avecType = isset($m[3]) && $m[3] !== '' && !in_array(trim($m[3]), ['de la liste', 'resultat', 'element'], true);
@@ -556,7 +714,7 @@ final class AssistantComprehension
                 $c['rang'] = isset($m[2]) && $m[2] !== '' ? (int)$m[2] : (in_array($m[1], ['dernier', 'derniere'], true) ? -1 : (AssistantLangue::ORDINAUX[$m[1]] ?? null));
             }
         }
-        if (preg_match('/\b(?:ou (?:est|se trouve|sont|se trouvent) (?:t )?(?:il|elle|ils|elles)|(?:est|sont) (?:t )?(?:il|elle|ils|elles)|sa fiche|son emplacement|sa localisation|ses details|son statut|son etat|celui ci|celle ci|celui la|celle la|ce dernier|cette derniere|le localiser|la localiser|les localiser|y acceder|(?:cet|cette|ce) (?:equipement|element|bien|contrat|intervention|demande|article|document)(?! [a-z]{3,}))\b/', $t)) {
+        if (preg_match('/\b(?:s en (?:occupe\w*|charge|est occupe\w*)|qui l a (?:fait|faite|cree|creee|saisi|saisie|realise|realisee|signe|signee)|(?:son|sa) (?:prestataire|societe|responsable|montant|cout|date|contrat)|ses documents|ou (?:est|se trouve|sont|se trouvent) (?:t )?(?:il|elle|ils|elles)|(?:est|sont|a|ont) (?:t )?(?:il|elle|ils|elles)|sa fiche|son emplacement|sa localisation|ses details|son statut|son etat|celui ci|celle ci|celui la|celle la|ce dernier|cette derniere|le localiser|la localiser|les localiser|y acceder|(?:cet|cette|ce) (?:equipement|element|bien|contrat|intervention|demande|article|document)(?! [a-z]{3,}))\b/', $t)) {
             $c['pronom'] = true;
         }
     }
@@ -596,6 +754,14 @@ final class AssistantComprehension
             'resultat', 'resultats', 'rapide', 'rapidement', 'vite', 'possible', 'donc', 'hein', 'svp', 'please',
             'interlocuteur', 'interlocuteurs', 'annuaire', 'coordonnees', 'telephone', 'tel', 'mail', 'email',
             'courriel', 'portable', 'adresse', 'mobile', 'fixe', 'ligne', 'ci', 'la', 'avez', 'avons', 'ont',
+            'mes', 'mon', 'ma', 'moi', 'assignee', 'assignees', 'assigne', 'assignes', 'affectee', 'affectees', 'sans',
+            'euros', 'euro', 'eur', 'plus', 'moins', 'cher', 'chere', 'chers', 'cheres', 'ouvert', 'ouverts', 'ouverte',
+            'ouvertes', 'commander', 'racheter', 'faut', 'situation', 'general', 'generale', 'bilan', 'resume', 'synthese',
+            'statistiques', 'statistique', 'stats', 'repartition', 'taux', 'moyen', 'moyenne', 'temps', 'delai', 'duree',
+            'pourcentage', 'proportion', 'kpi', 'indicateur', 'indicateurs', 'signe', 'signes', 'signee', 'signees',
+            'ajoute', 'ajoutes', 'ajoutee', 'ajoutees', 'recu', 'recus', 'recue', 'recues', 'enregistre', 'enregistres',
+            'vaut', 'valent', 'vaudrait', 'valeur', 'paye', 'payes', 'payee', 'payees', 'depense', 'depenses',
+            'livree', 'livrees', 'installee', 'installees', 'installes', 'posee', 'posees', 'commandee', 'commandees',
         ]));
         $garde = ($intention === 'personne')
             ? array_flip(['responsable', 'responsables'])    // restent visibles pour la détection, filtrés ensuite
@@ -626,6 +792,8 @@ final class AssistantComprehension
         if (!$explicite || $c['intention'] === 'inconnue' || ($c['intention'] === 'chercher' && !$c['mots'] && !$c['type'])) {
             $m['intention'] = in_array($p['intention'], ['inconnue', 'politesse', 'aide', 'hors_sujet'], true) ? 'chercher' : $p['intention'];
         }
+        // « et les plus chères ? », « et la plus ancienne ? » après un comptage : on veut les voir.
+        if (in_array($c['tri'], ['cher', 'pas_cher', 'ancien'], true) && in_array($m['intention'], ['compter', 'somme', 'stat', 'alertes'], true)) $m['intention'] = 'chercher';
         $m['type'] ??= $p['type'];
         if (!$c['mots'] && !$c['codes'] && !$c['id']) {
             $m['mots'] = $p['mots'];
@@ -634,6 +802,10 @@ final class AssistantComprehension
             if (!$c['numeros']) $m['numeros'] = $p['numeros'];
         }
         $m['filtres'] = array_merge($p['filtres'], $c['filtres']);
+        // Une nouvelle date remplace l'ancienne (« et en 2025 ? » après « ce mois-ci ») : jamais les deux à la fois.
+        $dates = ['jour', 'semaine', 'mois', 'annee', 'periode'];
+        if (array_intersect_key($c['filtres'], array_flip($dates))) foreach ($dates as $k) if (!isset($c['filtres'][$k])) unset($m['filtres'][$k]);
+        unset($m['filtres']['ids']);
         // Un type différent de la question précédente rend caducs les filtres qui lui étaient propres.
         if ($c['type'] && $p['type'] && $c['type'] !== $p['type']) {
             unset($m['filtres']['statut'], $m['filtres']['type_interv'], $m['filtres']['type_element'], $m['filtres']['etat']);
@@ -657,6 +829,22 @@ final class AssistantComprehension
             if (!isset($c['filtres']['batiment'])) unset($m['filtres']['batiment']);
             $m['questions_prec'] = array_values(array_filter(array_merge([(string)($p['question'] ?? '')], (array)($p['questions_prec'] ?? []))));
             $m['bat_prec'] = $p['filtres']['batiment'] ?? ($p['bat_prec'] ?? null);
+        }
+        // Suite d'une question sur le module Énergie : même principe (« et pour le gaz ? », « et en 2025 ? »).
+        if ($m['intention'] === 'energie') {
+            $prec = $p['en'] ?? ($p['en_param'] ?? []);
+            $neuf = array_filter((array)($c['en'] ?? $c['en_param'] ?? []), fn($v) => $v !== null && $v !== false);
+            $m['en'] = array_merge((array)$prec, $neuf);
+            $m['en']['quoi'] = $c['en']['quoi'] ?? ($p['en']['quoi'] ?? 'conso');
+            // « dernier relevé … » puis « et la conso en 2025 ? » : la consommation se lit sur les factures
+            // d'abord, pas seulement sur les relevés de la question précédente.
+            if ($m['en']['quoi'] !== ($p['en']['quoi'] ?? null) && !isset($neuf['saisie'])) $m['en']['saisie'] = null;
+            if (!isset($c['filtres']['batiment'])) unset($m['filtres']['batiment']);
+            $m['questions_prec'] = array_values(array_filter(array_merge([(string)($p['question'] ?? '')], (array)($p['questions_prec'] ?? []))));
+        }
+        // Après une question de supervision ou d'énergie, « et les interventions ? » revient aux fiches.
+        if (in_array($m['intention'], ['energie', 'supervision'], true) && $c['type'] !== null && $c['intention'] !== $m['intention']) {
+            $m['intention'] = in_array($c['intention'], ['inconnue', 'lister'], true) ? 'chercher' : $c['intention'];
         }
         $m['suite'] = true;
         $m['confiance'] = $p['confiance'] === 'basse' ? $c['confiance'] : 'haute';
@@ -701,6 +889,13 @@ final class AssistantComprehension
         $vu = []; $u = [];
         foreach ($liste as $e) { $k = $e['type'] . ':' . $e['id']; if (!isset($vu[$k])) { $vu[$k] = 1; $u[] = $e; } }
         if (!$u) return null;
+        // Une fiche se termine par son propre lien, seul sur sa ligne (« Concerne : … » cite d'autres
+        // éléments avant) : c'est lui que désigne « qui s'en occupe ? », « où est-il ? ».
+        if ($rang === null) {
+            $lignes = array_values(array_filter(array_map('trim', explode("\n", $reponse)), fn($l) => $l !== ''));
+            $der = end($lignes) ?: '';
+            if (str_starts_with($der, '[FICHE:') && ($e = self::entiteCitee(strtok($der, ' ') ?: $der, 1)) !== null) return $e;
+        }
         if ($rang === null || $rang === 0) return $u[0];
         if ($rang < 0) return $u[count($u) - 1];
         return $u[$rang - 1] ?? null;

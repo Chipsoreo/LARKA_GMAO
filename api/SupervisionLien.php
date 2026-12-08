@@ -421,6 +421,18 @@ final class SupervisionLien
         require_once __DIR__ . '/Sortie.php';
         [$cible, $refus] = LarkaSortie::url($url, true);
         if ($refus !== null) throw new RuntimeException('Adresse du serveur partenaire refusée : ' . $refus . '.');
+        // Multi-organisation : une adresse interne (boucle, réseau privé) n'est admise que si la
+        // liste blanche de l'organisation la couvre (Super Admin → API & intégrations) — sinon le
+        // gestionnaire d'un client viserait le réseau de l'hébergeur.
+        if (class_exists('TenantResolver') && TenantResolver::isMultiTenant()) {
+            $cat = ConnectReseau::categorie($cible['ip']);
+            if (in_array($cat, ['boucle', 'privee'], true)) {
+                $org = self::$organisation ?? (class_exists('Connect') ? Connect::organisationCourante() : 'default');
+                if (($r = ConnectReseau::refusAdresse($cible['ip'], $org, $cible['port'], $cible['hote'])) !== null) {
+                    throw new RuntimeException('Adresse du serveur partenaire refusée : ' . $r . '.');
+                }
+            }
+        }
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt_array($ch, [

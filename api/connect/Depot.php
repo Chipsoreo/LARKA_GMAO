@@ -171,7 +171,7 @@ final class ConnectDepot
     }
 
     /** Protocoles qu'un PC releveur sait relever hors réseau (hotspot Wi-Fi ou câble direct). */
-    public const PROTOCOLES_HOTSPOT = ['modbus', 'bacnet', 'mqtt', 'rest', 'auto'];
+    public const PROTOCOLES_HOTSPOT = ['modbus', 'bacnet', 'mqtt', 'rest', 'snmp', 'auto'];
 
     /**
      * Accès hors réseau d'une connexion : « hotspot » (le Wi-Fi propre de l'appareil),
@@ -272,15 +272,15 @@ final class ConnectDepot
                 $wifi = is_array($d['wifi'] ?? null) ? $d['wifi'] : [];
                 $ssid = trim((string)($wifi['ssid'] ?? ($avant['wifi_ssid'] ?? '')));
                 $secu = (string)($wifi['securite'] ?? ($avant['wifi_securite'] ?? 'wpa2'));
-                if (!in_array($secu, ['wpa2', 'ouvert'], true)) $secu = 'wpa2';
+                if (!in_array($secu, ['wpa2', 'wpa3', 'ouvert'], true)) $secu = 'wpa2';
                 if ($ssid === '' || strlen($ssid) > 32 || preg_match('/[\x00-\x1f"<>&]/', $ssid)) $erreurs[] = 'Nom du réseau Wi-Fi (SSID) : obligatoire, 32 caractères au plus, sans guillemet ni < > &.';
                 $v = $saisis['wifi_cle'] ?? '';
                 $cleWifi = $v === '__effacer__' ? '' : ((is_string($v) && $v !== '') ? $v : ($anciens['wifi_cle'] ?? ''));
-                if ($secu === 'wpa2' && (strlen($cleWifi) < 8 || strlen($cleWifi) > 63)) $erreurs[] = 'Clé du Wi-Fi : de 8 à 63 caractères (WPA2), ou choisissez « réseau ouvert ».';
+                if ($secu !== 'ouvert' && (strlen($cleWifi) < 8 || strlen($cleWifi) > 63)) $erreurs[] = 'Clé du Wi-Fi : de 8 à 63 caractères (WPA2/WPA3), ou choisissez « réseau ouvert ».';
                 if (preg_match('/[<>&"]/', $cleWifi)) $erreurs[] = 'Clé du Wi-Fi : sans guillemet ni < > &.';
                 $params['wifi_ssid'] = $ssid;
                 $params['wifi_securite'] = $secu;
-                if ($secu === 'wpa2' && $cleWifi !== '') $secrets['wifi_cle'] = mb_substr($cleWifi, 0, 63);
+                if ($secu !== 'ouvert' && $cleWifi !== '') $secrets['wifi_cle'] = mb_substr($cleWifi, 0, 63);
             }
         }
         if ($protocole === 'wmbus') {
@@ -535,7 +535,7 @@ final class ConnectDepot
         $ex = $this->passerelle($id);
         if (!$ex) return [false, ['Connexion introuvable.']];
         $proto = (string)($suggestion['protocole'] ?? '');
-        if (!in_array($proto, ['rest', 'modbus', 'bacnet'], true)) return [false, ['Réglages proposés illisibles.']];
+        if (!in_array($proto, ['rest', 'modbus', 'bacnet', 'snmp'], true)) return [false, ['Réglages proposés illisibles.']];
         $nbPoints = (int)($this->db->fetchOne("SELECT COUNT(*) AS n FROM ConnectPoints WHERE PasserelleId = :id", ['id' => $id])['n'] ?? 0);
         if ($proto !== $ex['Protocole'] && $nbPoints > 0 && !$supprimerPoints) {
             return [false, ["Passer en « $proto » rend les adresses des $nbPoints point(s) existant(s) sans objet : confirmez leur suppression."]];
@@ -543,7 +543,7 @@ final class ConnectDepot
         $prm = is_array($ex['Parametres'] ?? null) ? $ex['Parametres'] : [];
         $d = ['nom' => $ex['Nom'], 'hote' => (string)($suggestion['hote'] ?? ''), 'port' => (int)($suggestion['port'] ?? 0),
               'identifiant' => (string)($suggestion['identifiant'] ?? ($proto === $ex['Protocole'] ? ($ex['Identifiant'] ?? '') : '')),
-              'parametres' => (array)($suggestion['parametres'] ?? []) + $prm, 'acces' => $prm['acces'] ?? 'hotspot',
+              'parametres' => (array)($suggestion['parametres'] ?? []) + $prm, 'acces' => $prm['acces'] ?? 'reseau',
               'wifi' => ['ssid' => $prm['wifi_ssid'] ?? '', 'securite' => $prm['wifi_securite'] ?? 'wpa2']];
         $base = $ex; $base['Protocole'] = $proto;
         [$v, $err] = $this->normaliserPasserelle($d, $base);
@@ -944,6 +944,28 @@ final class ConnectDepot
             'Seuil' => $seuil, 'Seuil2' => $seuil2, 'ValeurTexte' => $txt, 'DelaiMinutes' => $delai, 'Gravite' => $grav,
             'CreerDemande' => $b('creerDemande', 'CreerDemande', 1), 'Notifier' => $b('notifier', 'Notifier', 1), 'Actif' => $b('actif', 'Actif', 1),
         ], $erreurs];
+    }
+
+    /**
+     * Règles d'alarme d'un modèle d'équipement (ConnectModeles) pour un point qui vient
+     * d'être ajouté depuis ce modèle : prises côté serveur, jamais du navigateur.
+     * Seulement si la connexion utilise ce modèle (réglage « modele » ou réglages détectés).
+     */
+    public function reglesDuModele(int $pointId, int $passerelleId, string $code, string $login): int
+    {
+        if (!class_exists('ConnectModeles')) require_once __DIR__ . '/Modeles.php';
+        $pa = $this->passerelle($passerelleId);
+        $modele = (string)(($pa['Parametres'] ?? [])['modele'] ?? '');
+        // Modèle choisi, ou reconnu automatiquement (« auto ») : les codes de points sont propres à chaque modèle.
+        if ($modele === '' || ($modele !== 'auto' && !ConnectModeles::modele($modele))) return 0;
+        $n = 0;
+        foreach (ConnectModeles::reglesDuCode($code, (string)($pa['Protocole'] ?? ''), $modele) as $r) {
+            [$v, $err] = $this->normaliserRegle($r + ['pointId' => $pointId]);
+            if ($err || !$v) continue;
+            $this->enregistrerRegle(null, $v, $login);
+            $n++;
+        }
+        return $n;
     }
 
     public function enregistrerRegle(?int $id, array $v, string $login): int

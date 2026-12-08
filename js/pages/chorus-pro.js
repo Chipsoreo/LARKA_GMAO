@@ -25,7 +25,7 @@
  *   - api.js          → apiRequest() pour communiquer avec le backend
  *   - ui.js           → toast(), showLoading()
  *   - Backend         → api/routes/chorus.php (proxy Chorus via PISTE)
- *   - Configuration   → Configuration → Serveur → Chorus Pro (config.json > chorus_pro, secrets dans .env)
+ *   - Configuration   → Configuration → API → Chorus Pro (par organisation ; à défaut config.json > chorus_pro)
  *   - Test sans compte → php api/outils/chorus-simulateur.php
  *
  * POINT D'ENTRÉE :
@@ -90,7 +90,7 @@ function _renderChorusBlocked(info){
         </div>
       </div>
       <div style="margin-top:18px;font-size:13px;color:var(--gray-text)">
-        Vérifie <strong>Configuration → Serveur → Chorus Pro</strong> : proxy activé, domaine autorisé et règle Microsoft.
+        Vérifie <strong>Configuration → API → Chorus Pro</strong> : proxy activé, domaine autorisé et règle Microsoft.
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
         <button class="btn" data-lk-click="${_lkN}navigate('dashboard')">← Retour au tableau de bord</button>
@@ -147,7 +147,7 @@ function _renderChorusPage(status){
           <div style="font-size:28px;font-weight:800;line-height:1.15">Intégration backend prête à configurer</div>
           <div style="margin-top:10px;font-size:14px;opacity:.88;max-width:820px">
             Le proxy serveur gère OAuth2 PISTE et l’en-tête <code style="background:rgba(255,255,255,.12);padding:2px 6px;border-radius:6px">cpro-account</code>.
-            Renseigne simplement l’environnement, le client PISTE et le compte technique dans <strong>Configuration → Serveur → Chorus Pro</strong>, puis teste un chemin API.
+            Renseigne simplement l’environnement, le client PISTE et le compte technique dans <strong>Configuration → API → Chorus Pro</strong>, puis teste un chemin API.
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
@@ -343,7 +343,7 @@ function _chNonPret(status){
   if (!status.technical_account_configured) manque.push('renseigner le compte technique Chorus Pro');
   return `<div class="card" style="padding:22px">
     <div style="font-size:18px;font-weight:800;margin-bottom:8px">Chorus Pro n’est pas encore prêt</div>
-    <div style="font-size:13px;color:var(--gray-text)">Dans Configuration → Serveur → Chorus Pro, il reste à : ${escHtml(manque.join(', '))}.</div>
+    <div style="font-size:13px;color:var(--gray-text)">Dans Configuration → API → Chorus Pro, il reste à : ${escHtml(manque.join(', '))}.</div>
     <div style="font-size:13px;color:var(--gray-text);margin-top:8px">Pour essayer sans compte : lancez <code>php api/outils/chorus-simulateur.php</code> sur le serveur, puis renseignez ses deux URL et des identifiants quelconques.</div>
     <button class="btn btn-primary" style="margin-top:14px" data-lk-click="${_lkN}_chOuvrirConfig()">${lk('settings')} Ouvrir la config serveur</button>
   </div>`;

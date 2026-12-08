@@ -907,12 +907,13 @@ if ($action === 'config_serveur') {
 if ($action === 'legifrance_status') {
     $user = require_auth();
 
-    $cfgFile = __DIR__ . '/../../config.json';
-    if (!file_exists($cfgFile)) json_error('config.json introuvable.', 404);
-    $cfg = json_decode(file_get_contents($cfgFile), true);
-    if ($cfg === null) json_error('config.json invalide : ' . json_last_error_msg(), 500);
-
-    $lf = $cfg['legifrance'] ?? [];
+    // Configuration effective : celle de l'organisation (Configuration → API), sinon celle du serveur.
+    $lf = [];
+    foreach (['actif', 'environnement', 'client_id', 'client_secret', 'api_base_url', 'oauth_url', 'scope', 'tls_verify', 'ca_bundle_path'] as $_k) {
+        $_v = lf_cfg($_k, null);
+        if ($_v !== null) $lf[$_k] = $_v;
+    }
+    $lf['propre'] = (bool)lf_cfg('_propre', false);
     $apiBase = trim((string)($lf['api_base_url'] ?? ''));
     $oauthUrl = trim((string)($lf['oauth_url'] ?? ''));
     $apiHost = parse_url($apiBase, PHP_URL_HOST) ?: '';
@@ -935,6 +936,7 @@ if ($action === 'legifrance_status') {
         'scope' => (string)($lf['scope'] ?? 'openid'),
         'tls_verify' => (bool)($lf['tls_verify'] ?? true),
         'ca_bundle_configured' => trim((string)($lf['ca_bundle_path'] ?? '')) !== '',
+        'configuration_organisation' => $lf['propre'],
     ]);
 }
 
@@ -957,12 +959,15 @@ function lf_cfg(string $key, $default = null) {
             if ($all === null) json_error('config.json invalide : ' . json_last_error_msg(), 500);
             $cfg = $all['legifrance'] ?? [];
         }
+        // Configuration propre à l'organisation (Configuration → API), sinon celle du serveur.
+        require_once __DIR__ . '/../ApiOrg.php';
+        $cfg = ApiOrg::legifranceEffective(is_array($cfg) ? $cfg : []);
     }
     return $cfg[$key] ?? $default;
 }
 
 function lf_require_ready(): void {
-    if (!(bool)lf_cfg('actif', false)) json_error('Le service Légifrance est désactivé dans la configuration serveur.', 400);
+    if (!(bool)lf_cfg('actif', false)) json_error('Le service Légifrance est désactivé (Configuration → API → Légifrance).', 400);
     if (trim((string)lf_cfg('client_id', '')) === '' || trim((string)lf_cfg('client_secret', '')) === '') {
         json_error('Client Légifrance non configuré.', 400);
     }

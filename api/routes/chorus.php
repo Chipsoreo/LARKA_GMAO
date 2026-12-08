@@ -60,8 +60,43 @@ function cpro_cfg(string $key, $default = null) {
                 $cfg = $tmp['chorus_pro'];
             }
         }
+        // Multi-organisation : une organisation peut avoir SA configuration Chorus Pro
+        // (Configuration → API → Chorus Pro), avec son propre compte technique.
+        $propre = cpro_config_organisation();
+        if ($propre !== null) {
+            $GLOBALS['_cpro_config_propre'] = true;
+            // Adresses : celles saisies dans l'organisation (PISTE, ou simulateur pour
+            // l'exploitant), sinon déduites de l'environnement. TLS et CA : les siens, sinon ceux du serveur.
+            $cfg = $propre + ['api_base_url' => '', 'oauth_url' => '',
+                              'tls_verify' => $cfg['tls_verify'] ?? true, 'ca_bundle_path' => $cfg['ca_bundle_path'] ?? ''];
+        }
     }
     return $cfg[$key] ?? $default;
+}
+
+/**
+ * Configuration Chorus Pro propre à l'organisation courante (registre du Super
+ * Admin, secrets déchiffrés), ou null si elle n'en a pas (configuration du serveur).
+ */
+function cpro_config_organisation(): ?array {
+    if (!class_exists('TenantResolver', false)) return null;
+    try {
+        // Installation simple : une seule organisation, « default ».
+        $org = TenantResolver::isMultiTenant() ? (string)($GLOBALS['_currentTenantKey'] ?? '') : 'default';
+        if ($org === '') return null;
+        $c = TenantResolver::getApiConfig('chorus', 'org_' . $org);
+    } catch (\Throwable $e) {
+        return null;
+    }
+    if (!is_array($c) || empty($c['utiliser'])) return null;
+    foreach (['client_secret', 'technical_password'] as $k) {
+        $v = (string)($c[$k] ?? '');
+        if ($v !== '' && class_exists('ConfigCrypto') && ConfigCrypto::isEncrypted($v)) {
+            try { $c[$k] = ConfigCrypto::decrypt($v); } catch (\Throwable $e) { $c[$k] = ''; }
+        }
+    }
+    unset($c['utiliser']);
+    return $c;
 }
 
 function cpro_is_active(): bool {
@@ -183,7 +218,7 @@ function cpro_chemin_lecture(string $path): bool {
 function cpro_http(string $method, string $url, array $headers = [], $body = null): array {
     if (($refus = cpro_url_autorisee($url)) !== null) {
         cpro_audit('appel refusé : ' . (parse_url($url, PHP_URL_HOST) ?: '?'), false, $refus);
-        cpro_erreur('Adresse Chorus Pro refusée : ' . $refus . '. Vérifiez Configuration → Serveur → Chorus Pro.', 400);
+        cpro_erreur('Adresse Chorus Pro refusée : ' . $refus . '. Vérifiez Configuration → API → Chorus Pro.', 400);
     }
     $tls = cpro_tls_config();
 
@@ -331,10 +366,10 @@ function cpro_refus_visibilite(array $user): string {
     // porte UN compte technique, donc les factures d'UNE structure. Sans
     // rattachement explicite, tous les tenants voyaient les factures de cette
     // structure. Il faut désormais désigner l'organisation qui l'utilise.
-    if (class_exists('TenantResolver', false) && TenantResolver::isMultiTenant()) {
+    if (class_exists('TenantResolver', false) && TenantResolver::isMultiTenant() && !cpro_config_organisation()) {
         $org = trim((string)cpro_cfg('organisation', ''));
         $cur = (string)($GLOBALS['_currentTenantKey'] ?? '');
-        if ($org === '') return "Chorus Pro n'est rattaché à aucune organisation (Super Admin → Configuration serveur → Chorus Pro → Organisation).";
+        if ($org === '') return "Chorus Pro n'est pas configuré pour cette organisation (Configuration → API → Chorus Pro).";
         if ($org !== $cur) return "Chorus Pro est rattaché à une autre organisation.";
     }
     $vis = cpro_cfg('visibility', []);
@@ -576,7 +611,7 @@ if ($action === 'chorus_token_test' && $method === 'POST') {
 if ($action === 'chorus_call' && $method === 'POST') {
     $user = require_auth();
     cpro_exiger_acces($user);
-    if (!cpro_console_active()) json_error('Console technique désactivée (Configuration → Serveur → Chorus Pro).', 403);
+    if (!cpro_console_active()) json_error('Console technique désactivée (Configuration → API → Chorus Pro).', 403);
     if (!cpro_is_active()) json_error('Le proxy Chorus Pro est désactivé.', 400);
     if (!cpro_is_client_configured()) json_error('Client PISTE non configuré.', 400);
     if (!cpro_is_technical_configured()) json_error('Compte technique Chorus non configuré.', 400);

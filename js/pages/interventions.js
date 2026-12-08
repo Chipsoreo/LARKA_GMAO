@@ -1248,7 +1248,7 @@ async function enregistrerFacture(liaisonId, factureId, intervId) {
       montantTTC:  parseFloat(g('ttc')) || 0,
       fournisseur: g('four'),
     });
-    await IntervFacturesApi.update(liaisonId, { montantLigne: parseFloat(g('part')) || 0 });
+    await IntervFacturesApi.update(intervId, liaisonId, { montantLigne: parseFloat(g('part')) || 0 });
     toast('Facture modifiée.', 'success');
     closeModal(); setTimeout(() => editInterv(intervId), 50);
   } catch(e) { toast(e.message, 'error'); }
@@ -1260,7 +1260,7 @@ async function detacherFacture(ligneId, intervId) {
   if (!ligneId) { toast('Lien de facture introuvable (rechargez la fiche).', 'error'); return; }
   showConfirm('Détacher cette intervention de la facture ?\nLa facture elle-même n\'est pas supprimée.', async () => {
     try {
-      await IntervFacturesApi.delete(ligneId);
+      await IntervFacturesApi.delete(intervId, ligneId);
       toast('Intervention détachée de la facture.', 'success');
       closeModal(); setTimeout(() => editInterv(intervId), 50);
     } catch(e) { toast(e.message, 'error'); }

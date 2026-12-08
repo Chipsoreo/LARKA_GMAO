@@ -275,6 +275,9 @@ function servir_statique(string $cible, string $uri): bool {
         'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif',
         'webp' => 'image/webp', 'ico' => 'image/x-icon',
         'woff2' => 'font/woff2', 'woff' => 'font/woff', 'ttf' => 'font/ttf', 'otf' => 'font/otf',
+        // App Android proposée par ce serveur (telechargements/larka.apk) : Android ne l'installe
+        // depuis le navigateur que servie sous ce type, et en pièce jointe.
+        'apk' => 'application/vnd.android.package-archive',
     ];
     $ext = strtolower(pathinfo($cible, PATHINFO_EXTENSION));
     if (!isset($types[$ext])) return false;
@@ -288,6 +291,7 @@ function servir_statique(string $cible, string $uri): bool {
 
     header_remove('X-Powered-By');
     header('Content-Type: ' . $types[$ext]);
+    if ($ext === 'apk') header('Content-Disposition: attachment; filename="larka.apk"');
     header('X-Content-Type-Options: nosniff');
     header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $date) . ' GMT');
     header('ETag: ' . $etag);

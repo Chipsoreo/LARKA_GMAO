@@ -18,7 +18,7 @@
  *      php api/outils/chorus-simulateur.php            (port 8180)
  *      php api/outils/chorus-simulateur.php 8181
  *
- *  Puis, dans Configuration → Serveur → Chorus Pro :
+ *  Puis, dans config.json (section chorus_pro, environnement « sandbox ») :
  *      URL OAuth     : http://127.0.0.1:8180/api/oauth/token
  *      URL API       : http://127.0.0.1:8180
  *      Client ID / Secret, login / mot de passe technique : n'importe quelles

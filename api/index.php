@@ -307,7 +307,7 @@ header('Access-Control-Allow-Headers: ' . CORS_HEADERS);
 if (CORS_CREDENTIALS) header('Access-Control-Allow-Credentials: true');
 // Synchronisation de l'app mobile : authentifiée par jeton (jamais par cookie), ouverte à
 // toute origine — l'app tourne dans son propre WebView (https://localhost).
-// FIX SÉCURITÉ (3.1.0) : plus de « * » — seules les WebViews de l'app (https://localhost,
+// FIX SÉCURITÉ (3.0.3) : plus de « * » — seules les WebViews de l'app (https://localhost,
 // capacitor://localhost…) et les origines de cors.origines_mobile / cors.origins.
 if (str_starts_with((string)($_GET['action'] ?? ''), 'synchro_')) {
     header_remove('Access-Control-Allow-Origin');
@@ -456,6 +456,29 @@ function json_sortie($json): void {
     }
     echo $json;
 }
+/**
+ * Erreur du CLIENT reconnue dans une exception levée par une route : [message, code HTTP], ou null.
+ * Corps incomplet (champ absent), valeur tableau là où un texte est attendu, action sur une fiche
+ * appelée sans ?id=. Sans cela, ces requêtes répondaient 500 « Erreur serveur interne » — une
+ * erreur du client présentée comme une panne (relevé par un balayage de toutes les actions).
+ */
+function larka_erreur_client(\Throwable $e, string $ref): ?array {
+    $ecriture = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'DELETE'], true);
+    if ($e instanceof \ErrorException && $ecriture
+        && preg_match('/^Undefined (?:array key|index) "?([A-Za-z0-9_]{1,60})"?$/', $e->getMessage(), $m)) {
+        return ['Requête incomplète : le champ « ' . $m[1] . ' » est obligatoire. Référence : ' . $ref, 400];
+    }
+    if ($ecriture && (($e instanceof \ErrorException && $e->getMessage() === 'Array to string conversion')
+            || ($e instanceof \TypeError && preg_match('/must be of type (?:string|int|float|bool|\?string|\?int), array given/', $e->getMessage())))) {
+        return ['Requête invalide : une valeur simple (texte ou nombre) était attendue, une liste a été reçue. Référence : ' . $ref, 400];
+    }
+    if ($e instanceof \TypeError && !isset($_GET['id'])
+        && preg_match('/Argument #\d+ \(\$(?:id|intervId|interventionId)\) must be of type int, null given/', $e->getMessage())) {
+        return ['Identifiant manquant : cette action porte sur une fiche précise (?id=…). Référence : ' . $ref, 400];
+    }
+    return null;
+}
+
 function get_body(): array {
     // Corps d'un appel relayé par le lien chiffré (le corps HTTP, lui, est l'enveloppe scellée).
     if (isset($GLOBALS['_larka_corps_delegue']) && is_array($GLOBALS['_larka_corps_delegue'])) return $GLOBALS['_larka_corps_delegue'];
@@ -469,7 +492,10 @@ function get_body(): array {
     if ($raw !== false && strlen($raw) > $maxBody) {
         json_error('Requête trop volumineuse.', 413);
     }
-    return json_decode($raw ?: '', true) ?? [];
+    // Un corps JSON qui n'est ni objet ni tableau (« "texte" », 42, true) : traité comme vide.
+    // Avant, get_body() le rendait tel quel et toute route POST tombait en erreur 500 (TypeError).
+    $d = json_decode($raw ?: '', true);
+    return is_array($d) ? $d : [];
 }
 
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
@@ -837,7 +863,7 @@ $dbOptionalActions = ['auth_config', 'server_url', 'oauth_microsoft_url', 'push_
     'superadmin_local_accounts', 'superadmin_sync_accounts', 'superadmin_monitoring',
     'superadmin_branding_public',
     'config_serveur', 'sauvegardes_etat', 'sauvegarde_maintenant',
-    'rgpd', 'superadmin_rgpd', 'aide', 'thematiques_langue',
+    'rgpd', 'superadmin_rgpd', 'superadmin_api', 'superadmin_api_tester', 'aide', 'thematiques_langue',
     'maj_etat', 'maj_verifier', 'maj_installer', 'maj_historique', 'maj_restaurer', 'maj_canal',
     'connect_releveur',    // PC releveur (Larka Connect) : jeton, sans session — sa base s'ouvre d'après le jeton
     // Lien chiffré avec le serveur de supervision : authentifié par les clés du lien, sans session ;
@@ -954,6 +980,7 @@ if (in_array($action, $dbOptionalActions, true)) {
         require_once __DIR__ . '/routes/push.php';     // Push notifications (vapid_key public)
         require_once __DIR__ . '/routes/majs.php';     // Mises à jour de l'application
         require_once __DIR__ . '/routes/rgpd.php';     // Conformité RGPD (politique, module Super Admin)
+        require_once __DIR__ . '/routes/superadmin-api.php'; // API & intégrations par organisation (Super Admin)
         require_once __DIR__ . '/routes/aide.php';     // Aide intégrée (fiches du rôle, procédures de l'installation)
         require_once __DIR__ . '/routes/connect-releveur.php'; // PC releveur des appareils en hotspot (jeton)
         if (str_starts_with($action, 'supervision_')) require_once __DIR__ . '/routes/supervision-lien.php'; // lien chiffré (clés)
@@ -965,6 +992,10 @@ if (in_array($action, $dbOptionalActions, true)) {
         // debug_errors (ex. « Impossible de se connecter à la base super
         // admin : SQLSTATE… » avec hôte et utilisateur). Détail en journal,
         // référence de corrélation au client — comme le reste de l'API.
+        if (($_client = larka_erreur_client($e, Journal::requestId())) !== null) {
+            Journal::log(Journal::WARNING, 'api', 'Requête invalide sur une route sans base : ' . $action, ['exception' => $e]);
+            json_error($_client[0], $_client[1]);
+        }
         Journal::erreur('api', 'Erreur sur une route sans base : ' . $action, ['exception' => $e]);
         json_error((defined('DEBUG_ERRORS') && DEBUG_ERRORS)
             ? ('Erreur serveur : ' . $e->getMessage())
@@ -992,6 +1023,7 @@ try {
     require_once __DIR__ . '/routes/appareils.php'; // Appareils mobiles reliés (QR code, révocation)
     require_once __DIR__ . '/routes/france.php'; // Légifrance sandbox (france_legifrance_*)
     require_once __DIR__ . '/routes/chorus.php'; // Chorus Pro proxy
+    require_once __DIR__ . '/routes/api-org.php'; // Configuration → API (API de l'organisation : Chorus, Légifrance, API ajoutées)
     require_once __DIR__ . '/routes/assistant.php'; // Assistant IA
     require_once __DIR__ . '/routes/push.php';      // Push notifications
     require __DIR__ . '/routes/mobilite.php';    // Mobilité carbone (demandeurs)
@@ -1127,16 +1159,9 @@ try {
     $ref = bin2hex(random_bytes(4));
     error_log('[Larka][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage()
         . ' @ ' . $e->getFile() . ':' . $e->getLine());
-    // STABILITÉ : un corps de requête incomplet (champ obligatoire absent)
-    // levait « Undefined array key » au fond de Database.php et répondait 500
-    // « Erreur serveur interne » — une erreur du CLIENT présentée comme une
-    // panne, qui polluait le journal en niveau erreur. Sur une écriture, on
-    // répond désormais 400 en nommant le champ (le détail reste au journal).
-    if ($e instanceof \ErrorException
-        && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'DELETE'], true)
-        && preg_match('/^Undefined (?:array key|index) "?([A-Za-z0-9_]{1,60})"?$/', $e->getMessage(), $_mChamp)) {
-        json_error('Requête incomplète : le champ « ' . $_mChamp[1] . ' » est obligatoire. Référence : ' . $ref, 400);
-    }
+    // STABILITÉ : erreurs du client (champ absent, liste au lieu d'un texte, ?id= manquant) :
+    // 400 et un message clair, pas « Erreur serveur interne » (le détail reste au journal).
+    if (($_client = larka_erreur_client($e, $ref)) !== null) json_error($_client[0], $_client[1]);
     json_error((defined('DEBUG_ERRORS') && DEBUG_ERRORS)
         ? ('Erreur serveur : ' . $e->getMessage())
         : ('Erreur serveur interne. Référence : ' . $ref), 500);

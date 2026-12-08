@@ -1,6 +1,6 @@
 # Chorus Pro dans Larka
 
-> **Préversion (3.0.2 bêta, 3.1.0).** Fonction désactivée par défaut. Elle suit la
+> **Préversion (4.0.0).** Fonction désactivée par défaut. Elle suit la
 > documentation publique de l'API Chorus Pro et a été éprouvée sur le
 > simulateur, pas encore sur le vrai Chorus Pro : faites un premier essai en
 > qualification avant de vous y fier.

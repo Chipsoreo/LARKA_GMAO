@@ -1,0 +1,270 @@
+{
+  "format": "api-page/1",
+  "titre": "Météo",
+  "icone": "cloud",
+  "description": "Saisissez une ville (« Lyon » ou « Paris, FR » pour lever une ambiguïté), puis Actualiser. Conditions actuelles et prévisions sur 5 jours : OpenWeatherMap. Historique de la veille et prévisions longues : Open-Meteo, aux coordonnées de la ville trouvée.",
+  "variables": [
+    {
+      "cle": "ville",
+      "libelle": "Ville",
+      "type": "texte",
+      "defaut": "Toulouse, FR",
+      "exemple": "Ville, code pays (ex. Lyon, FR)",
+      "obligatoire": true
+    },
+    {
+      "cle": "jours",
+      "libelle": "Prévisions Open-Meteo",
+      "type": "choix",
+      "valeurs": [
+        "3",
+        "7",
+        "14"
+      ],
+      "defaut": "7"
+    }
+  ],
+  "requetes": [
+    {
+      "cle": "actuel",
+      "methode": "GET",
+      "chemin": "/weather",
+      "parametres": {
+        "q": "{{ville}}",
+        "units": "metric",
+        "lang": "fr"
+      }
+    },
+    {
+      "cle": "prevision",
+      "methode": "GET",
+      "chemin": "/forecast",
+      "parametres": {
+        "q": "{{ville}}",
+        "units": "metric",
+        "lang": "fr"
+      }
+    },
+    {
+      "cle": "om",
+      "api": "Open-Meteo",
+      "methode": "GET",
+      "chemin": "/forecast",
+      "parametres": {
+        "latitude": "{{actuel.coord.lat}}",
+        "longitude": "{{actuel.coord.lon}}",
+        "hourly": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
+        "past_days": "1",
+        "forecast_days": "{{jours}}",
+        "timezone": "auto",
+        "wind_speed_unit": "kmh"
+      }
+    }
+  ],
+  "blocs": [
+    {
+      "type": "valeurs",
+      "titre": "Maintenant",
+      "requete": "actuel",
+      "base": "",
+      "champs": [
+        {
+          "chemin": "name",
+          "libelle": "Ville"
+        },
+        {
+          "chemin": "sys.country",
+          "libelle": "Pays"
+        },
+        {
+          "chemin": "weather.0.description",
+          "libelle": "Ciel"
+        },
+        {
+          "chemin": "main.temp",
+          "libelle": "Température",
+          "unite": "°C",
+          "format": "nombre"
+        },
+        {
+          "chemin": "main.feels_like",
+          "libelle": "Ressenti",
+          "unite": "°C",
+          "format": "nombre"
+        },
+        {
+          "chemin": "main.humidity",
+          "libelle": "Humidité",
+          "unite": "%",
+          "format": "nombre"
+        },
+        {
+          "chemin": "wind.speed",
+          "libelle": "Vent",
+          "unite": "m/s",
+          "format": "nombre"
+        },
+        {
+          "chemin": "main.pressure",
+          "libelle": "Pression",
+          "unite": "hPa",
+          "format": "nombre"
+        },
+        {
+          "chemin": "clouds.all",
+          "libelle": "Nuages",
+          "unite": "%",
+          "format": "nombre"
+        }
+      ]
+    },
+    {
+      "type": "statistiques",
+      "titre": "Les 5 prochains jours (OpenWeatherMap)",
+      "requete": "prevision",
+      "liste": "list",
+      "indicateurs": [
+        {
+          "libelle": "Maximum",
+          "agregat": "max",
+          "chemin": "main.temp_max",
+          "unite": "°C",
+          "decimales": 1
+        },
+        {
+          "libelle": "Minimum",
+          "agregat": "min",
+          "chemin": "main.temp_min",
+          "unite": "°C",
+          "decimales": 1
+        },
+        {
+          "libelle": "Pluie cumulée",
+          "agregat": "somme",
+          "chemin": "rain.3h",
+          "unite": "mm",
+          "decimales": 1
+        },
+        {
+          "libelle": "Vent maxi",
+          "agregat": "max",
+          "chemin": "wind.speed",
+          "unite": "m/s",
+          "decimales": 1
+        }
+      ]
+    },
+    {
+      "type": "graphique",
+      "titre": "Température sur 5 jours",
+      "requete": "prevision",
+      "forme": "courbe",
+      "liste": "list",
+      "x": "dt",
+      "format_x": "date_heure",
+      "unite": "°C",
+      "decimales": 1,
+      "series": [
+        {
+          "chemin": "main.temp",
+          "libelle": "Température"
+        },
+        {
+          "chemin": "main.feels_like",
+          "libelle": "Ressenti"
+        }
+      ]
+    },
+    {
+      "type": "graphique",
+      "titre": "Pluie par tranche de 3 h",
+      "requete": "prevision",
+      "forme": "barres",
+      "liste": "list",
+      "x": "dt",
+      "format_x": "date_heure",
+      "unite": "mm",
+      "decimales": 1,
+      "series": [
+        {
+          "chemin": "rain.3h",
+          "libelle": "Pluie"
+        }
+      ]
+    },
+    {
+      "type": "graphique",
+      "titre": "Minimales et maximales par jour (Open-Meteo)",
+      "requete": "om",
+      "forme": "courbe",
+      "x": "daily.time",
+      "format_x": "jour",
+      "unite": "°C",
+      "decimales": 1,
+      "series": [
+        {
+          "chemin": "daily.temperature_2m_max",
+          "libelle": "Maximale"
+        },
+        {
+          "chemin": "daily.temperature_2m_min",
+          "libelle": "Minimale"
+        }
+      ]
+    },
+    {
+      "type": "graphique",
+      "titre": "Pluie par jour (Open-Meteo)",
+      "requete": "om",
+      "forme": "barres",
+      "x": "daily.time",
+      "format_x": "jour",
+      "unite": "mm",
+      "decimales": 1,
+      "series": [
+        {
+          "chemin": "daily.precipitation_sum",
+          "libelle": "Pluie"
+        }
+      ]
+    },
+    {
+      "type": "graphique",
+      "titre": "Heure par heure, depuis hier (Open-Meteo)",
+      "requete": "om",
+      "forme": "courbe",
+      "x": "hourly.time",
+      "format_x": "date_heure",
+      "unite": "°C",
+      "decimales": 1,
+      "max": 400,
+      "series": [
+        {
+          "chemin": "hourly.temperature_2m",
+          "libelle": "Température"
+        },
+        {
+          "chemin": "hourly.apparent_temperature",
+          "libelle": "Ressenti"
+        }
+      ]
+    },
+    {
+      "type": "graphique",
+      "titre": "Vent par jour (Open-Meteo)",
+      "requete": "om",
+      "forme": "barres",
+      "x": "daily.time",
+      "format_x": "jour",
+      "unite": "km/h",
+      "format": "entier",
+      "series": [
+        {
+          "chemin": "daily.wind_speed_10m_max",
+          "libelle": "Rafales maxi"
+        }
+      ]
+    }
+  ]
+}

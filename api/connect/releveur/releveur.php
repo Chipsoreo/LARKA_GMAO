@@ -58,7 +58,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 if (PHP_VERSION_ID < 80100) { fwrite(STDERR, "PHP 8.1 ou plus est nécessaire (ici " . PHP_VERSION . ").\n"); exit(1); }
 set_time_limit(0);
 
-const R_VERSION = '1.5.0';
+const R_VERSION = '1.6.0';
 // Extensions indispensables : sans elles, le collecteur échouait plus loin avec un
 // message trompeur (« Larka injoignable » quand openssl manque, faute de HTTPS).
 if ($manque = array_values(array_filter(['openssl', 'mbstring'], fn($e) => !extension_loaded($e)))) {
@@ -74,6 +74,19 @@ define('R_CMD', R_WINDOWS ? 'releveur.cmd' : './releveur.sh');
 
 require R_DIR . '/lib/connect/Pilote.php';
 ConnectPilotes::charger();
+require R_DIR . '/lib/connect/Exploration.php';
+// Le collecteur tourne SUR le site, justement pour joindre les équipements du
+// réseau local (CTA, automates…) : plages privées permises. Restent refusés les
+// adresses de métadonnées et de multidiffusion, ainsi que la boucle locale du PC.
+ConnectReseau::$sourcePolitique = static fn(string $org): array => [
+    'mode' => 'public_et_liste_blanche',
+    'entrees' => ["10.0.0.0/8 # réseau local", "172.16.0.0/12 # réseau local", "192.168.0.0/16 # réseau local",
+                  "100.64.0.0/10 # réseau partagé", "fc00::/7 # réseau local IPv6"],
+    // Boucle locale du PC : seulement si celui qui l'exploite le décide sur ce PC
+    // (variable d'environnement — un service local de relevé, ou les épreuves).
+    'boucle_locale' => getenv('LARKA_RELEVEUR_BOUCLE_LOCALE') === '1',
+];
+if (getenv('LARKA_RELEVEUR_BOUCLE_LOCALE') === '1') ConnectReseau::$boucleServeur = true;
 
 // ── Petits outils ──────────────────────────────────────────────────────────
 
@@ -289,6 +302,46 @@ abstract class Wifi
     abstract public function supprimerProfil(string $profil): void;
     /** Profils Wi-Fi enregistrés sur le PC (pour retrouver le réseau habituel). */
     public function profilsConnus(): array { return []; }
+    /** Réseaux Wi-Fi visibles d'ici : [ssid => ['signaux' => [72, 38], 'auth' => 'WPA3-Personal']] (vide si inconnu). */
+    public function visibles(): array { return []; }
+
+    /** Sortie de « netsh wlan show networks mode=bssid » (Windows anglais ou français). */
+    public static function analyserNetshReseaux(string $s): array
+    {
+        $s = str_replace(["\u{00A0}", "\u{202F}"], ' ', $s);
+        $out = []; $cour = null;
+        foreach (preg_split('/\R/u', $s) ?: [] as $l) {
+            if (preg_match('/^SSID\s+\d+\s*:\s*(.*?)\s*$/u', $l, $m)) { $cour = $m[1]; $out[$cour] ??= ['signaux' => [], 'auth' => '']; continue; }
+            if ($cour === null) continue;
+            if (preg_match('/^\s*(?:Authentication|Authentification)\s*:\s*(.+?)\s*$/iu', $l, $m)) $out[$cour]['auth'] = $m[1];
+            elseif (preg_match('/^\s*Signal\s*:\s*(\d+)\s*%/iu', $l, $m)) $out[$cour]['signaux'][] = (int)$m[1];
+        }
+        foreach ($out as &$r) rsort($r['signaux']);
+        unset($r);
+        return $out;
+    }
+
+    /**
+     * Pourquoi le hotspot n'a pas été rejoint, d'après ce que la carte voit : absent, trop faible,
+     * sécurité différente de celle réglée dans Larka, ou visible mais refusé (clé).
+     */
+    public static function diagnostic(array $visibles, string $ssid, string $securite): string
+    {
+        if (!$visibles) return '';
+        if (!isset($visibles[$ssid])) {
+            $autres = array_slice(array_keys(array_filter($visibles, fn($v, $k) => $k !== '', ARRAY_FILTER_USE_BOTH)), 0, 8);
+            return "« $ssid » n'est pas visible d'ici (appareil éteint, hors de portée, ou Wi-Fi coupé) — réseaux vus : " . ($autres ? implode(', ', $autres) : 'aucun');
+        }
+        $v = $visibles[$ssid];
+        $sig = $v['signaux'] ? implode(' %, ', $v['signaux']) . ' %' : '?';
+        $auth = strtolower($v['auth']);
+        if ($auth !== '' && $securite === 'wpa2' && str_contains($auth, 'wpa3') && !str_contains($auth, 'wpa2'))
+            return "« $ssid » est visible (signal $sig) mais en WPA3 : choisissez « WPA3 » comme sécurité du Wi-Fi dans Larka";
+        if ($auth !== '' && $securite === 'wpa3' && !str_contains($auth, 'wpa3'))
+            return "« $ssid » est visible (signal $sig) mais en {$v['auth']} : choisissez « WPA2 » comme sécurité du Wi-Fi dans Larka";
+        if ($v['signaux'] && max($v['signaux']) < 35) return "« $ssid » est visible mais le signal est faible ($sig) : rapprochez le PC de l'appareil";
+        return "« $ssid » est visible (signal $sig) mais la connexion a échoué : vérifiez la clé Wi-Fi dans Larka";
+    }
 
     /** D'où viennent les noms de réseau (« netsh », « powershell », « nmcli ») : affiché par « etat ». */
     public string $source = '';
@@ -392,9 +445,11 @@ final class WifiWindows extends Wifi
         $nom = self::nomProfil($ssid);
         $x = fn(string $v) => htmlspecialchars($v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
         // « manual » : Windows ne rejoint jamais ce hotspot de lui-même, seulement pendant un relevé.
+        // WPA3 (SAE) : Windows 10 version 2004 et plus récent, carte Wi-Fi compatible.
+        $auth = $securite === 'wpa3' ? 'WPA3SAE' : 'WPA2PSK';
         $secu = $securite === 'ouvert'
             ? '<authEncryption><authentication>open</authentication><encryption>none</encryption><useOneX>false</useOneX></authEncryption>'
-            : '<authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption>'
+            : '<authEncryption><authentication>' . $auth . '</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption>'
               . '<sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>' . $x($cle) . '</keyMaterial></sharedKey>';
         $xml = '<?xml version="1.0"?>' . "\r\n" . '<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">'
              . '<name>' . $x($nom) . '</name><SSIDConfig><SSID><name>' . $x($ssid) . '</name></SSID></SSIDConfig>'
@@ -405,13 +460,20 @@ final class WifiWindows extends Wifi
         file_put_contents($f, $xml);
         $code = r_executer(['netsh', 'wlan', 'add', 'profile', 'filename=' . $f, 'user=current'], $s);
         @unlink($f);                                                         // il contenait la clé
-        if ($code !== 0) throw new RuntimeException("profil Wi-Fi « $ssid » refusé par Windows : " . trim($s));
+        if ($code !== 0) throw new RuntimeException("profil Wi-Fi « $ssid » refusé par Windows : " . trim($s)
+            . ($securite === 'wpa3' ? ' — WPA3 demande Windows 10 version 2004 ou plus récent et une carte Wi-Fi compatible WPA3 (pilote à jour).' : ''));
         return $nom;
     }
 
     public function connecter(string $profil, string $ssid, string $interface): bool
     {
         return r_executer(['netsh', 'wlan', 'connect', 'name=' . $profil, 'ssid=' . $ssid, 'interface=' . $interface], $s) === 0;
+    }
+
+    public function visibles(): array
+    {
+        if (r_executer(['netsh', 'wlan', 'show', 'networks', 'mode=bssid'], $s) !== 0) return [];
+        return self::analyserNetshReseaux((string)$s);
     }
 
     public function revenir(?string $profil, string $interface): bool
@@ -501,6 +563,22 @@ final class WifiWindows extends Wifi
 
 final class WifiLinux extends Wifi
 {
+    public function visibles(): array
+    {
+        if (r_executer(['nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list'], $s) !== 0) return [];
+        $out = [];
+        foreach (preg_split('/\R/', trim((string)$s)) ?: [] as $l) {
+            $c = preg_split('/(?<!\\\\):/', $l);
+            if (count($c) < 2) continue;
+            $ssid = str_replace('\\:', ':', $c[0]);
+            $out[$ssid] ??= ['signaux' => [], 'auth' => (string)($c[2] ?? '')];
+            $out[$ssid]['signaux'][] = (int)$c[1];
+        }
+        foreach ($out as &$r) rsort($r['signaux']);
+        unset($r);
+        return $out;
+    }
+
     public function interfaces(): array
     {
         if (r_executer(['nmcli', '-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device'], $s) !== 0) return [];
@@ -526,7 +604,7 @@ final class WifiLinux extends Wifi
         // Jamais de route par défaut par le hotspot : Internet et le réseau habituel restent où ils sont.
         $cmd = ['nmcli', 'connection', 'add', 'type', 'wifi', 'con-name', $nom, 'ifname', '*', 'ssid', $ssid,
                 'connection.autoconnect', 'no', 'ipv4.never-default', 'yes', 'ipv6.never-default', 'yes'];
-        if ($securite !== 'ouvert') array_push($cmd, 'wifi-sec.key-mgmt', 'wpa-psk', 'wifi-sec.psk', $cle);
+        if ($securite !== 'ouvert') array_push($cmd, 'wifi-sec.key-mgmt', $securite === 'wpa3' ? 'sae' : 'wpa-psk', 'wifi-sec.psk', $cle);
         if (r_executer($cmd, $s) !== 0) throw new RuntimeException("profil Wi-Fi « $ssid » refusé : " . trim($s));
         return $nom;
     }
@@ -950,9 +1028,24 @@ function r_collecter(Larka $larka, array $o, bool $envoyer): int
                     // Protocole à détecter : le hotspot est rejoint dès qu'une nouvelle passerelle apparaît.
                     $joint = fn() => r_passerelle_hotspot((string)$carte['nom'], $gwAvant) !== '';
                 }
-                $ok = $wifi->connecter($profil, $ssid, $carte['nom']) && $wifi->attendre($carte['nom'], $ssid, 40, $joint);
+                $vus = $wifi->visibles();
+                if (count($vus[$ssid]['signaux'] ?? []) >= 2) {
+                    r_dire('  ⚠ ' . count($vus[$ssid]['signaux']) . " appareils diffusent « $ssid » (signal " . implode(' %, ', $vus[$ssid]['signaux'])
+                        . " %) : le PC rejoint le plus fort. Pour relever un appareil précis, rapprochez le PC de lui (ou donnez-leur des noms de Wi-Fi différents).");
+                }
+                // Juste après avoir quitté un hotspot (ou avec deux appareils au même nom), Windows ne l'a
+                // parfois pas encore revu : « netsh wlan connect » échoue en une seconde. On laisse passer
+                // un balayage Wi-Fi et on réessaie, au plus 3 fois.
+                $ok = false;
+                for ($essai = 1; $essai <= 3 && !$ok; $essai++) {
+                    if ($essai > 1) { r_journal("  hotspot « $ssid » pas encore vu par Windows : nouvel essai ($essai/3) dans 10 s"); sleep(10); }
+                    $t0 = time();
+                    $ok = $wifi->connecter($profil, $ssid, $carte['nom']) && $wifi->attendre($carte['nom'], $ssid, 40, $joint);
+                    if (!$ok && time() - $t0 >= 35) break;                    // vraiment pas joignable : inutile d'insister
+                }
                 if (!$ok) {
-                    $err = "hotspot « $ssid » introuvable ou refusé (appareil éteint, hors de portée, ou clé changée ?)";
+                    $diag = Wifi::diagnostic($wifi->visibles(), $ssid, (string)($liste[0]['wifi']['securite'] ?? 'wpa2'));
+                    $err = "hotspot « $ssid » non rejoint — " . ($diag !== '' ? $diag : 'appareil éteint, hors de portée, ou clé changée ?');
                     r_erreur($err);
                     $ts = r_maintenant();
                     foreach ($liste as $c) $releves[] = ['connexion' => (int)$c['id'], 'quand' => date('Y-m-d H:i:s', $ts), 'ts' => $ts, 'lectures' => [], 'erreur' => $err];
@@ -1236,25 +1329,6 @@ function r_detail_points(array $c, array $lectures, bool $tout): void
 // et lectures Modbus 03/04, jamais d'écriture, aucun identifiant essayé ; adresses
 // privées seulement (l'appareil, pas Internet ni le réseau de l'entreprise).
 
-const R_EXPLO_PORTS = [80 => 'HTTP', 443 => 'HTTPS', 8080 => 'HTTP', 8000 => 'HTTP', 502 => 'Modbus TCP', 1883 => 'MQTT', 47808 => 'BACnet/IP (UDP)'];
-
-const R_RAISON_BLOQUE = 'bloqué sur ce PC (accès refusé : pare-feu de Windows ou antivirus)';
-
-/**
- * Un port répond-il ? [oui/non, raison lisible]. Délai long (appareils lents sur
- * leur Wi-Fi) ; la raison distingue « fermé », « pas de réponse » et « bloqué ici ».
- */
-function r_sonder_port(string $ip, int $port): array
-{
-    $f = @stream_socket_client("tcp://$ip:$port", $no, $msg, 4.0);
-    if ($f) { fclose($f); return [true, '']; }
-    $m = mb_strtolower((string)$msg);
-    if ($no === 10013 || $no === 13 || str_contains($m, 'permission') || str_contains($m, 'autorisations d\'accès') || str_contains($m, 'access permissions')) return [false, R_RAISON_BLOQUE];
-    if ($no === 10061 || $no === 111 || str_contains($m, 'refused') || str_contains($m, 'refus')) return [false, 'fermé (l\'appareil refuse)'];
-    if ($no === 10060 || $no === 110 || $no === 0 || str_contains($m, 'timed out') || str_contains($m, 'délai')) return [false, 'pas de réponse (filtré, ou appareil lent)'];
-    return [false, trim("erreur $no : $msg")];
-}
-
 /** Passerelle(s) de l'interface $nom (l'appareil, sur son propre Wi-Fi). */
 function r_passerelles(string $nom): array
 {
@@ -1285,49 +1359,6 @@ function r_passerelles_ipconfig(string $s, string $nom): array
         $dansPasserelle = false;
     }
     return $out;
-}
-
-/** GET HTTP(S) borné : [code, type, corps]. Certificat non vérifié : on lit un appareil local, sans rien lui envoyer. */
-function r_http_get(string $url, int $max = 400000, string $hote = ''): array
-{
-    $ctx = stream_context_create([
-        'http' => ['method' => 'GET', 'timeout' => 6, 'ignore_errors' => true, 'follow_location' => 0, 'max_redirects' => 0,
-                   'header' => "User-Agent: Larka-releveur/" . R_VERSION . "\r\nAccept: */*\r\n" . ($hote !== '' ? "Host: $hote\r\n" : '')],
-        'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
-    ]);
-    $corps = @file_get_contents($url, false, $ctx, 0, $max);
-    $entetes = $http_response_header ?? [];
-    $code = 0; $type = '';
-    foreach ($entetes as $h) {
-        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) $code = (int)$m[1];
-        if (stripos($h, 'content-type:') === 0) $type = trim(substr($h, 13));
-        if (stripos($h, 'location:') === 0) $type .= ' → ' . trim(substr($h, 9));
-    }
-    return [$code, $type, $corps === false ? '' : $corps];
-}
-
-/** Lecture Modbus TCP brute (03/04) : liste de mots, ou message d'erreur. */
-function r_modbus_lire($sock, int &$tid, int $unite, int $fc, int $debut, int $nb)
-{
-    $tid = ($tid + 1) & 0xFFFF;
-    $req = pack('nnnCCnn', $tid, 0, 6, $unite, $fc, $debut, $nb);
-    if (@fwrite($sock, $req) === false) return 'écriture impossible';
-    $tete = @fread($sock, 7);
-    if (!is_string($tete) || strlen($tete) < 7) return 'pas de réponse';
-    $h = unpack('ntid/nproto/nlong/Cunite', $tete);
-    $reste = '';
-    while (strlen($reste) < $h['long'] - 1) {
-        $b = @fread($sock, $h['long'] - 1 - strlen($reste));
-        if (!is_string($b) || $b === '') return 'réponse tronquée';
-        $reste .= $b;
-    }
-    $f = ord($reste[0]);
-    if ($f & 0x80) {
-        $code = ord($reste[1] ?? "\0");
-        return "exception $code" . ([1 => ' (fonction non gérée)', 2 => ' (adresse illégale)', 3 => ' (valeur illégale)', 4 => ' (erreur de l\'appareil)'][$code] ?? '');
-    }
-    $data = substr($reste, 2);
-    return array_values(unpack('n*', $data) ?: []);
 }
 
 function r_explorer(Larka $larka, array $o): int
@@ -1407,39 +1438,14 @@ function r_reconnaitre(array $c, string $nomCarte, array $gwAvant, bool $sansWif
     $note('Adresse(s) sondée(s) : ' . implode(', ', $ips));
     // Chemins déjà connus de Larka (API REST réglée) : essayés eux aussi.
     $prm = (array)($c['parametres'] ?? []);
+    $sec = (array)($c['secrets'] ?? []);
+    $GLOBALS['R_EXPLO_AUTH'] = (($sec['utilisateur'] ?? '') !== '') ? [(string)$sec['utilisateur'], (string)($sec['mot_de_passe'] ?? '')] : null;
+    $GLOBALS['R_EXPLO_DEFI'] = '';
     $connus = array_values(array_filter([(string)($prm['url_liste'] ?? ''), str_contains((string)($prm['url_point'] ?? ''), '{') ? '' : (string)($prm['url_point'] ?? '')],
                                         fn($p) => $p !== '' && str_starts_with($p, '/')));
     foreach (array_slice($ips, 0, 4) as $ip) {
-        $note("\n══ $ip ══");
-        $ouverts = []; $raisons = [];
-        foreach (R_EXPLO_PORTS as $port => $quoi) {
-            if ($port === 47808) continue;
-            [$okP, $raison] = r_sonder_port($ip, $port);
-            if ($okP) { $ouverts[] = $port; $note("  port $port ($quoi) : ouvert"); }
-            else { $raisons[$raison][] = $port; }
-        }
-        foreach ($raisons as $raison => $ports) $note('  port(s) ' . implode(', ', $ports) . " : $raison");
-        if (!$ouverts && isset($raisons[R_RAISON_BLOQUE])) {
-            $note('  ⚠ Windows (pare-feu ou antivirus) empêche le PHP du collecteur de joindre cet appareil, alors que');
-            $note('    PowerShell y arrive peut-être (Test-NetConnection). Faites autoriser « php\\php.exe » du dossier du collecteur');
-            $note('    (règle de pare-feu sortante, ou exception de l\'antivirus), ou demandez-le au service informatique.');
-        }
-        $docs = []; $mb = null;
-        // Web : pages, scripts, et les adresses que ces scripts interrogent. HTTPS seulement si HTTP ne répond pas.
-        $webs = array_values(array_intersect([80, 8080, 8000], $ouverts));
-        if (!$webs && in_array(443, $ouverts, true)) $webs = [443];
-        foreach ($webs as $port) {
-            $base = ($port === 443 ? 'https' : 'http') . "://$ip" . (in_array($port, [80, 443], true) ? '' : ":$port");
-            $hoteNom = ($h !== '' && !filter_var($h, FILTER_VALIDATE_IP)) ? $h : '';
-            r_explorer_web($base, $hoteNom, $note, $docs, $connus);
-        }
-        if (in_array(502, $ouverts, true)) r_explorer_modbus($ip, (int)($prm['unite_defaut'] ?? 1), $note, $mb);
-        // BACnet/IP (UDP : pas de port « ouvert » à sonder) : l'automate dit lui-même qui il est et
-        // quels sont ses points (nom, unité, valeur) — de quoi tout proposer dans Larka.
-        $bn = null;
-        $portBn = ($c['protocole'] ?? '') === 'bacnet' && (int)($c['port'] ?? 0) > 0 ? (int)$c['port'] : 47808;
-        r_explorer_bacnet($ip, $portBn, (string)($c['identifiant'] ?? ''), $note, $bn);
-        $out['adresses'][] = ['ip' => $ip, 'ports' => $ouverts, 'documents' => $docs, 'modbus' => $mb, 'bacnet' => $bn];
+        $GLOBALS['R_EXPLO_DOSSIER'] = R_DIR . '/exploration-' . (preg_replace('/[^A-Za-z0-9_-]+/', '-', (string)($c['nom'] ?? '')) ?: 'appareil') . '-pages';
+        $out['adresses'][] = r_explorer_adresse($ip, $c, $note, $connus, ($h !== '' && !filter_var($h, FILTER_VALIDATE_IP)) ? $h : '');
     }
     return $out;
 }
@@ -1543,181 +1549,6 @@ function r_rendre_reseau(Wifi $wifi, array $carte, ?string $origine, array $gwAv
     r_erreur('Le PC n\'a pas retrouvé son réseau habituel : reconnectez-le à la main (icône Wi-Fi). Les relevés et la détection attendent sur le PC et partiront au prochain passage. '
            . 'Pour comprendre : « ' . R_CMD . ' etat » (ce que le PC voit du Wi-Fi) et releveur.log.');
     return false;
-}
-
-/** Adresses qui ressemblent à une action : jamais appelées par l'exploration. */
-const R_EXPLO_ACTIONS = '#(?:generate|modify|change|reset|reboot|restart|factory|delete|remove|erase|clear|format|update|upgrade|firmware|write|set[A-Z_/]|/set\b|save|apply|commit|login|logout|password|passwd|pwd|code|token|key|license|licence|command|cmd|exec|action|start|stop)#i';
-
-/** « /a/b/../c » → « /a/c » (liens relatifs des pages). */
-function r_chemin_normal(string $p): string
-{
-    $out = [];
-    foreach (explode('/', $p) as $s) {
-        if ($s === '' || $s === '.') continue;
-        if ($s === '..') { array_pop($out); continue; }
-        $out[] = $s;
-    }
-    return '/' . implode('/', $out);
-}
-
-function r_explorer_web(string $base, string $hoteNom, callable $note, array &$docs = [], array $connus = []): void
-{
-    [$code, $type, $html] = r_http_get("$base/", 400000, $hoteNom);
-    $titre = preg_match('#<title[^>]*>(.*?)</title>#is', $html, $m) ? trim(html_entity_decode(strip_tags($m[1]))) : '';
-    $note("  $base/ → HTTP $code" . ($type ? " ($type)" : '') . ($titre !== '' ? " — « $titre »" : '') . ' — ' . strlen($html) . ' octets');
-    if ($code === 0) return;
-    // Pages et scripts de l'appareil, de proche en proche : les mesures s'affichent
-    // souvent sur une autre page que l'accueil (« visualisation.html »), avec son
-    // propre script. Bibliothèques connues ignorées (jquery, bootstrap…).
-    $textes = ['/' => $html];
-    $file = ['/' => $html];
-    $vus = ['/' => true];
-    while ($file && count($vus) < 40) {
-        $page = array_key_first($file); $contenu = array_shift($file);
-        if (!preg_match_all('#(?:src|href)\s*=\s*["\']([^"\'\#?]+)(?:\?[^"\']*)?["\']#i', $contenu, $m)) continue;
-        foreach (array_unique($m[1]) as $l) {
-            if (preg_match('#^(?:[a-z]+:)?//#i', $l) || !preg_match('/\.(?:js|html?|php|cgi)$/i', $l)) continue;
-            if (preg_match('#(?:jquery|bootstrap|i18next|moment|chart|d3|highcharts|plotly)[^/]*\.js$#i', $l)) continue;
-            // Chemin relatif résolu à la main : dirname() rend « \ » sous Windows (« \/visualisation.html »).
-            $chemin = r_chemin_normal(str_starts_with($l, '/') ? $l : substr($page, 0, strrpos($page, '/') + 1) . $l);
-            if (isset($vus[$chemin]) || count($vus) >= 40) continue;
-            $vus[$chemin] = true;
-            [$c2, $t2, $b2] = r_http_get($base . $chemin, 600000, $hoteNom);
-            $note("    $chemin → HTTP $c2" . ($t2 ? " ($t2)" : '') . ' — ' . strlen($b2) . ' octets');
-            if ($c2 >= 200 && $c2 < 300) { $textes[$chemin] = $b2; if (preg_match('/\.html?$/i', $chemin)) $file[$chemin] = $b2; }
-        }
-    }
-
-    // Comment les pages obtiennent leurs mesures : adresses d'API (même assemblées
-    // par le script : « /api/connector/ » + n), WebSocket, EventSource.
-    $cands = []; $contextes = [];
-    $motif = '#["\'`](/?(?:[\w\-]+/)*[\w\-]*(?:api|json|cgi|data|donnee|mesure|measure|metering|value|valeur|live|realtime|instant|energ|power|puiss|meter|compteur|status|statut|ajax|get|read|lecture|sensor|channel|depart|circuit|connector|connecteur)[\w\-/.]*(?:\?[\w=&\-]*)?)["\'`]#i';
-    foreach ($textes as $origine => $t) {
-        if (preg_match_all($motif, $t, $m)) foreach ($m[1] as $p) {
-            if (preg_match('/\.(?:js|css|png|jpe?g|gif|svg|ico|woff2?|ttf|map|html?)$/i', $p) || strlen($p) > 120 || !preg_match('#/|\.json|\.cgi#', $p)) continue;
-            $p = '/' . ltrim($p, '/');
-            $cands[$p] = true;
-            if (str_ends_with($p, '/')) { $cands[$p . '1'] = true; $cands[$p . '0'] = true; }   // « /api/x/ » + numéro
-        }
-        // « "/api/connector/" + i + "/measures" » : reconstitué avec 1 (et 0) à la place de la variable.
-        if (preg_match_all('#["\'](/[\w\-/.]*)["\']\s*\+\s*[\w.$\[\]()]+\s*\+\s*["\']([\w\-/.?=&]*)["\']#', $t, $m, PREG_SET_ORDER)) {
-            foreach ($m as $x) foreach (['1', '0'] as $num) $cands[$x[1] . $num . $x[2]] = true;
-        }
-        // Contexte sur une seule ligne : un appel jQuery s'étale souvent sur plusieurs.
-        $plat = preg_replace('/\s+/', ' ', $t);
-        if (preg_match('/\.js$|\.html?$|^\/$/i', $origine) && preg_match_all('#.{0,60}(?:/api/|WebSocket\s*\(|wss?://|EventSource\s*\(|socket\.io).{0,140}#', $plat, $m)) {
-            foreach ($m[0] as $x) {
-                $x = trim(preg_replace('/\s+/', ' ', $x));
-                if (count($contextes) < 40 && !in_array($x, $contextes, true)) $contextes[] = "[$origine] $x";
-            }
-        }
-    }
-    if ($contextes) {
-        $note('  Appels repérés dans les scripts (pour reconstituer les adresses) :');
-        foreach ($contextes as $x) $note("    $x");
-    }
-    foreach ($connus as $g) $cands[$g] = true;                              // adresses déjà réglées dans Larka
-    foreach (['/api', '/api/data', '/api/values', '/api/measures', '/data.json', '/values.json', '/status.json', '/api/status'] as $g) $cands[$g] ??= true;
-    // Lecture seule, vraiment : une adresse qui ressemble à une action (générer un
-    // code, changer un mot de passe, redémarrer…) n'est PAS appelée, même en GET —
-    // certains appareils agissent sur un simple GET. Elle est seulement citée.
-    $actions = array_values(array_filter(array_keys($cands), fn($p) => (bool)preg_match(R_EXPLO_ACTIONS, $p)));
-    foreach ($actions as $p) unset($cands[$p]);
-    if ($actions) $note('  Non appelées (ressemblent à des actions) : ' . implode(', ', $actions));
-    $note('  Adresses essayées en GET (' . count($cands) . ') :');
-    $n = 0; $pareil = 0; $absentes = 0;
-    foreach (array_keys($cands) as $p) {
-        if (++$n > 60) { $note('    … (liste tronquée)'); break; }
-        [$c3, $t3, $b3] = r_http_get($base . $p, 400000, $hoteNom);
-        if ($c3 === 404 || $c3 === 0 || $c3 >= 500) { $absentes++; continue; }
-        if ($b3 === $html) { $pareil++; continue; }                          // l'appareil renvoie sa page d'accueil pour tout
-        $extrait = trim(preg_replace('/\s+/', ' ', mb_substr($b3, 0, 700)));
-        $json = json_decode($b3, true);
-        if (is_array($json) && $c3 >= 200 && $c3 < 300 && count($docs) < 12) $docs[] = ['url' => $base . $p, 'code' => $c3, 'type' => $t3, 'corps' => $b3];
-        $note("    $p → HTTP $c3" . ($t3 ? " ($t3)" : '') . ($json !== null ? ' — JSON' : '') . ($extrait !== '' ? "\n        $extrait" : ''));
-    }
-    if ($pareil) $note("    ($pareil autre(s) adresse(s) renvoient simplement la page d'accueil)");
-    if ($absentes) $note("    ($absentes adresse(s) sans réponse utile : 404 ou erreur du serveur)");
-}
-
-/**
- * BACnet/IP : qui est l'automate (n°, nom, fabricant, modèle) et la liste de ses points
- * (nom, unité, valeur), lue en lui avec le pilote de Larka. Lecture seule (ReadProperty).
- */
-function r_explorer_bacnet(string $ip, int $port, string $instance, callable $note, ?array &$res = null): void
-{
-    if (!class_exists('ConnectPiloteBacnet')) return;
-    $p = new ConnectPiloteBacnet(['Id' => 0, 'Nom' => 'détection', 'Protocole' => 'bacnet', 'Hote' => $ip, 'Port' => $port,
-                                  'Identifiant' => ctype_digit($instance) ? $instance : '', 'params' => ['delai_secondes' => 1.5], 'secret' => []]);
-    try {
-        $id = $p->identite();
-        if ($id['numero'] === null) { $note("  BACnet/IP (UDP $port) : pas de réponse"); return; }
-        $note("  BACnet/IP (UDP $port) : automate n° {$id['numero']}" . ($id['nom'] !== '' ? " « {$id['nom']} »" : '')
-              . (trim($id['fabricant'] . ' ' . $id['modele']) !== '' ? ' — ' . trim($id['fabricant'] . ' ' . $id['modele']) : '')
-              . ($id['emplacement'] !== '' ? " — {$id['emplacement']}" : ''));
-        $t0 = microtime(true);
-        $objets = $p->decouvrir();
-        $note('    ' . count($objets) . ' point(s) lu(s) en ' . round(microtime(true) - $t0) . ' s');
-        foreach (array_slice($objets, 0, 400) as $o) {
-            $v = $o['valeur'];
-            $note('    ' . str_pad((string)$o['code'], 24) . ' ' . $o['nom'] . ' = ' . (is_float($v) ? round($v, 3) : (is_scalar($v) ? (string)$v : '—'))
-                  . ($o['unite'] !== '' ? ' ' . $o['unite'] : ''));
-        }
-        $res = ['port' => $port, 'instance' => (int)$id['numero'], 'nom' => (string)$id['nom'], 'fabricant' => (string)$id['fabricant'],
-                'modele' => (string)$id['modele'], 'emplacement' => (string)$id['emplacement'], 'objets' => $objets];
-    } catch (Throwable $e) {
-        $note("  BACnet/IP (UDP $port) : " . $e->getMessage());
-    } finally {
-        try { $p->fermer(); } catch (Throwable $e) {}
-    }
-}
-
-function r_explorer_modbus(string $ip, int $unite, callable $note, ?array &$res = null): void
-{
-    $unites = array_values(array_unique([$unite, 1, 255, 0]));
-    $note('  Modbus TCP : lecture des registres 0 à 1999 (03 et 04), unit id ' . implode(', puis ', $unites) . ' si besoin');
-    $sock = @stream_socket_client("tcp://$ip:502", $en, $es, 3);
-    if (!$sock) { $note('    connexion refusée'); return; }
-    stream_set_timeout($sock, 3);
-    $tid = 0;
-    foreach ([3 => 'de maintien (03)', 4 => 'd\'entrée (04)'] as $fc => $nomFc) {
-        $mots = []; $erreurs = []; $uOk = null;
-        foreach ($unites as $u) {
-            $r = r_modbus_lire($sock, $tid, $u, $fc, 0, 10);
-            if (is_array($r)) { $uOk = $u; break; }
-            $erreurs[] = "unit $u : $r";
-            if ($r === 'pas de réponse' || $r === 'réponse tronquée') { @fclose($sock); $sock = @stream_socket_client("tcp://$ip:502", $en, $es, 3); if (!$sock) return; stream_set_timeout($sock, 3); }
-        }
-        if ($uOk === null) { $note("    registres $nomFc : " . implode(' ; ', $erreurs)); continue; }
-        for ($d = 0; $d < 2000; $d += 100) {
-            $r = r_modbus_lire($sock, $tid, $uOk, $fc, $d, 100);
-            if (is_array($r)) { foreach ($r as $i => $v) $mots[$d + $i] = $v; continue; }
-            if ($r === 'pas de réponse' || $r === 'réponse tronquée') break;
-            // Bloc refusé (trou dans la table) : par 10, pour ne pas perdre ce qui l'entoure.
-            for ($e = $d; $e < $d + 100; $e += 10) { $r2 = r_modbus_lire($sock, $tid, $uOk, $fc, $e, 10); if (is_array($r2)) foreach ($r2 as $i => $v) $mots[$e + $i] = $v; }
-        }
-        $nonNuls = array_filter($mots, fn($v) => $v !== 0);
-        $note("    registres $nomFc (unit $uOk) : " . count($mots) . ' lus, ' . count($nonNuls) . ' non nuls');
-        if ($res === null && $nonNuls) $res = ['unite' => $uOk, 'table' => $fc === 4 ? 'input' : 'holding', 'registres' => $mots];
-        if (!$mots) continue;
-        $cand = [];
-        foreach ($mots as $i => $v) {
-            if ($v >= 2100 && $v <= 2550) $cand[] = "$i : $v → tension ×0,1 ? (" . ($v / 10) . ' V)';
-            elseif ($v >= 210 && $v <= 255) $cand[] = "$i : $v → tension (V) ?";
-            elseif ($v >= 4950 && $v <= 5050) $cand[] = "$i : $v → fréquence ×0,01 ? (" . ($v / 100) . ' Hz)';
-            elseif ($v >= 495 && $v <= 505) $cand[] = "$i : $v → fréquence ×0,1 ? (" . ($v / 10) . ' Hz)';
-            if (isset($mots[$i + 1])) {
-                foreach (['ABCD' => [$v, $mots[$i + 1]], 'CDAB' => [$mots[$i + 1], $v]] as $ordre => [$a, $b]) {
-                    $f = unpack('G', pack('nn', $a, $b))[1];
-                    if (is_finite($f) && (($f >= 200 && $f <= 260) || ($f >= 49.5 && $f <= 50.5)))
-                        $cand[] = "$i-" . ($i + 1) . " : réel 32 bits $ordre = " . round($f, 2) . ($f > 100 ? ' → tension ?' : ' → fréquence ?');
-                }
-            }
-        }
-        if ($cand) { $note('    ⇒ candidats :'); foreach (array_slice($cand, 0, 40) as $l) $note("       $l"); }
-        $note('    premiers registres non nuls : ' . implode(', ', array_map(fn($k, $v) => "$k=$v", array_slice(array_keys($nonNuls), 0, 60), array_slice($nonNuls, 0, 60))));
-    }
-    if ($sock) @fclose($sock);
 }
 
 // ══ Point d'entrée ═════════════════════════════════════════════════════════

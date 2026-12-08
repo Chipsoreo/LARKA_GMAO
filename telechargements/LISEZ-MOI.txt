@@ -1,0 +1,25 @@
+App mobile Larka proposée par ce serveur
+=======================================
+
+« npm run apk » (dans le dossier de l'app mobile, à côté de ce serveur) dépose ici :
+  larka.apk   l'app Android signée
+  larka.json  sa version
+
+Le serveur la propose alors :
+  - sur l'écran de connexion : « Installer l'app Android » (lien direct ; depuis un PC, un QR code
+    à scanner avec le téléphone) — sans compte, et sans Internet : le téléphone la télécharge depuis
+    ce serveur, sur le réseau local ;
+  - dans Mon profil → Mes appareils mobiles (même lien, et QR code « Installer l'app ») ;
+  - aux appareils déjà reliés, qui affichent « Mise à jour de l'app disponible »
+    quand la version d'ici est plus récente que la leur.
+
+Si l'app est construite ailleurs, copiez ici ces deux fichiers (mobile/dist/larka.apk et
+mobile/dist/larka.json).
+
+L'archive de chaque version de Larka les contient déjà : l'app de la même version que le
+serveur (4.0.0-rN pour un serveur 4.0.0 ; « version » et « sha256 » dans larka.json). Elle est
+aussi publiée sur GitHub avec la version.
+
+Pour ne pas la proposer sur l'écran de connexion : Super Admin → Personnalisation, décochez
+« Proposer l'app Android sur l'écran de connexion » (elle reste dans « Mes appareils mobiles »).
+Pour ne plus la servir du tout : supprimez larka.apk.

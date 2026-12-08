@@ -249,6 +249,7 @@ final class ConnectReleveur
         $racine = dirname(__DIR__, 2);
         // Sources du collecteur : sous api/ (livré partout ; deploy/ ne l'est pas en production).
         $src = __DIR__ . '/releveur';
+        if (!is_file("$racine/api/connect/Reseau.php")) throw new RuntimeException('Fichier absent du serveur : api/connect/Reseau.php (installation incomplète ?).');
         foreach (['releveur.php', 'releveur.sh', 'LISEZ-MOI.txt', 'releveur.cmd', 'installer-php.ps1'] as $f) {
             if (!is_file("$src/$f")) throw new RuntimeException("Fichier du collecteur absent du serveur : api/connect/releveur/$f (installation incomplète ?).");
         }
@@ -262,6 +263,10 @@ final class ConnectReleveur
         $zip->addFromString($d . 'releveur.cmd', preg_replace("/\r?\n/", "\r\n", $cmd));
         $zip->setExternalAttributesName($d . 'releveur.sh', ZipArchive::OPSYS_UNIX, 0100755 << 16);
         $zip->addFile("$racine/api/connect/Pilote.php", $d . 'lib/connect/Pilote.php');
+        // Contrôle des destinations (requis par Pilote.php depuis les correctifs SSRF).
+        $zip->addFile("$racine/api/connect/Reseau.php", $d . 'lib/connect/Reseau.php');
+        $zip->addFile("$racine/api/connect/Modeles.php", $d . 'lib/connect/Modeles.php');
+        $zip->addFile("$racine/api/connect/Exploration.php", $d . 'lib/connect/Exploration.php');
         foreach (glob("$racine/api/connect/pilotes/*.php") ?: [] as $f) $zip->addFile($f, $d . 'lib/connect/pilotes/' . basename($f));
         $cfg = ['larka' => rtrim($urlLarka, '/'), 'jeton' => $jeton, 'nom' => $nom, 'cree' => date('Y-m-d H:i:s')];
         // Réseau interne, certificat auto-signé ou d'une autorité interne : le collecteur épingle

@@ -24,6 +24,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../Modeles.php';
+
 final class ConnectPiloteModbus extends ConnectPiloteBase
 {
     private const TYPES = ['uint16' => 1, 'int16' => 1, 'uint32' => 2, 'int32' => 2, 'float32' => 2,
@@ -58,6 +60,9 @@ final class ConnectPiloteModbus extends ConnectPiloteBase
             'hote' => ['libelle' => 'Adresse IP de l\'équipement ou de la passerelle', 'requis' => true],
             'identifiant' => null,
             'champs' => [
+                ['cle' => 'modele', 'libelle' => 'Modèle d\'équipement', 'type' => 'choix', 'defaut' => '',
+                 'options' => ConnectModeles::options('modbus'),
+                 'aide' => 'Équipement connu : « Découvrir » lit ses points utiles (températures, débits, alarmes…) et les propose avec leur échelle et leurs règles d\'alarme.'],
                 ['cle' => 'unite_defaut', 'libelle' => 'Unit id par défaut', 'type' => 'nombre', 'defaut' => 1,
                  'aide' => 'Numéro d\'esclave (1 à 247). Une passerelle peut en avoir plusieurs derrière elle : chaque point peut préciser le sien.'],
                 ['cle' => 'base_adresse', 'libelle' => 'Numérotation des registres', 'type' => 'choix', 'defaut' => '0',
@@ -87,14 +92,32 @@ final class ConnectPiloteModbus extends ConnectPiloteBase
                 ['cle' => 'bit', 'libelle' => 'Bit (0 à 15)', 'type' => 'nombre', 'aide' => 'Pour lire un seul bit d\'un registre (type booléen).'],
             ],
             'ecriture' => true,
-            'decouverte' => false,
-            'aide_decouverte' => 'Modbus ne liste pas ses registres : reportez-les depuis la documentation de l\'équipement. L\'explorateur lit une plage brute pour les trouver.',
+            'decouverte' => true,
+            'aide_decouverte' => 'Modbus ne liste pas ses registres : choisissez un modèle d\'équipement dans la connexion s\'il est connu, sinon reportez-les depuis la documentation de l\'équipement. L\'explorateur lit une plage brute pour les trouver.',
         ];
     }
 
     public function fermer(): void
     {
         if ($this->flux) { @fclose($this->flux); $this->flux = null; }
+    }
+
+    /** Points du modèle d'équipement choisi, lus dans l'appareil (valeur à l'échelle du modèle). */
+    public function decouvrir(): array
+    {
+        $cle = (string)$this->param('modele', '');
+        $props = ConnectModeles::points($cle);
+        if (!$props) return [];
+        $pts = [];
+        foreach ($props as $i => $p) $pts[] = ['Id' => $i + 1, 'Nom' => $p['nom'], 'Adresse' => $p['adresse']];
+        $lu = $this->lire($pts);
+        foreach ($props as $i => &$p) {
+            $x = $lu[$i + 1] ?? null;
+            $p['valeur'] = ($x && $x['valeur'] !== null) ? round($x['valeur'] * (float)$p['coefficient'], (int)$p['decimales'] + 1) : null;
+            if ($x && $x['valeur'] === null) $p['erreur'] = (string)($x['erreur'] ?? 'illisible');
+        }
+        unset($p);
+        return $props;
     }
 
     // ── Connexion et trames ────────────────────────────────────────────────

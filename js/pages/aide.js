@@ -99,7 +99,7 @@ function _aideChercher(requete) {
 
 /** Écrans ouverts à l'utilisateur : une fiche liée à un autre écran ne le concerne pas. */
 function _aidePagesOuvertes() {
-  if (_aideConsoleSA()) return new Set(['superadmin', 'superadmin_branding', 'superadmin_rgpd', 'journal']);
+  if (_aideConsoleSA()) return new Set(['superadmin', 'superadmin_branding', 'superadmin_rgpd', 'superadmin_api', 'journal']);
   const role = (typeof App !== 'undefined' && App.currentUser) ? App.currentUser.Role : '';
   const off = new Set((typeof App !== 'undefined' && App._disabledModules) || []);
   const p = new Set();

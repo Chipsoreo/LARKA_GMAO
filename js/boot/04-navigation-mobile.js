@@ -311,6 +311,10 @@ async function applyLoginBranding() {
     applyLogo(b);
     const sup = document.getElementById('loginSupport');
     if (sup) sup.style.display = (b && b.kofi_enabled === false) ? 'none' : '';
+    // App Android masquée par le Super Admin : le bloc de l'écran de connexion disparaît.
+    window._larkaAppConnexion = !(b && b.app_android === false);
+    const app = document.getElementById('loginAppAndroid');
+    if (app && !window._larkaAppConnexion) { app.hidden = true; app.innerHTML = ''; }
   };
 
   // 1) Application immédiate depuis le cache local (avant le 1er paint réseau).

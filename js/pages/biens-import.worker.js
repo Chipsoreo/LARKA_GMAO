@@ -29,6 +29,10 @@
  *     qui ferait tourner une expression régulière sans fin ne gèle plus
  *     l'onglet.
  *
+ *   - le worker n'a plus aucun moyen réseau (fetch, XMLHttpRequest, WebSocket,
+ *     importScripts…) quand la bibliothèque se charge : même exploitée, elle ne
+ *     peut ni appeler le serveur avec la session, ni envoyer quoi que ce soit.
+ *
  * CSV : décodé ICI, puis lu comme du texte brut (voir lireCsv).
  *
  * Le ?v= de ce script (version des pages, cf. page-loader.js) est repris pour
@@ -121,10 +125,24 @@ function lireFeuille(ws) {
   return { lignes, fusions };
 }
 
+// Le lecteur est une bibliothèque tierce (version vulnérable tant qu'elle n'est pas remplacée) :
+// il ne doit rien pouvoir joindre, ni le serveur de Larka avec la session de la page, ni ailleurs.
+// Les moyens réseau du worker lui sont retirés AVANT son chargement ; seul ce script garde une
+// référence privée à importScripts, pour le charger lui.
+const _charger = self.importScripts.bind(self);
+(function sansReseau() {
+  const noms = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'Worker', 'SharedWorker',
+    'BroadcastChannel', 'WebTransport', 'caches', 'indexedDB', 'Request'];
+  for (let o = self; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+    for (const n of noms) { try { if (Object.prototype.hasOwnProperty.call(o, n)) delete o[n]; } catch (_) { /* non configurable */ } }
+  }
+  for (const n of noms) { try { Object.defineProperty(self, n, { value: undefined, writable: false, configurable: false }); } catch (_) { /* déjà figé */ } }
+})();
+
 self.onmessage = (e) => {
   const d = e.data || {};
   try {
-    importScripts(new URL('../vendor/xlsx/xlsx.full.min.js' + self.location.search, self.location.href).href);
+    _charger(new URL('../vendor/xlsx/xlsx.full.min.js' + self.location.search, self.location.href).href);
     const octets = new Uint8Array(d.buf);
     const wb = /\.(csv|txt)$/i.test(String(d.nom || ''))
       ? lireCsv(octets)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fichiers que l'app peut confier à une autre app, et rien d'autre :
+  - photos prises pour une fiche (Capacitor les écrit dans Android/data/app.larka.gmao/files/Pictures) ;
+  - exports et sauvegardes proposés au partage (cache de l'app, dossier larka/).
+  Le modèle de Capacitor ouvrait toute la mémoire partagée du téléphone (external-path « . »).
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-files-path name="my_images" path="Pictures/" />
+    <cache-path name="my_cache_images" path="larka/" />
+</paths>

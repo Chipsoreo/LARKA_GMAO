@@ -542,7 +542,7 @@ define('SECRET_KEY',     LarkaProduction::cleSecrete(cfg('securite', 'secret_key
 // sont génériques (pas de détail SQL / chemins / structure interne). Passer
 // securite.debug_errors=true dans config.json UNIQUEMENT en développement pour
 // réafficher le détail des exceptions.
-// FIX SÉCURITÉ (3.1.0) : le mode debug est INTERDIT en production — la demande
+// FIX SÉCURITÉ (3.0.3) : le mode debug est INTERDIT en production — la demande
 // est ignorée (et signalée au journal) tant que serveur.env n'est pas « dev ».
 define('DEBUG_ERRORS',   LarkaProduction::debugAutorise((bool)(cfg('securite', 'debug_errors') ?? false), APP_ENV));
 // SESSION_LIFETIME est déjà défini plus haut (avant session_start) — ne pas redéfinir.
@@ -551,7 +551,7 @@ define('DEBUG_ERRORS',   LarkaProduction::debugAutorise((bool)(cfg('securite', '
 define('ALLOWED_ORIGIN', cfg('securite', 'allowed_origin') ?? '');
 
 // ── CORS ───────────────────────────────────────────────────────────────────
-// FIX SÉCURITÉ (3.1.0) : origines explicites seulement. « * » (et tout joker) est
+// FIX SÉCURITÉ (3.0.3) : origines explicites seulement. « * » (et tout joker) est
 // écarté — même sans cookies, il ouvrait la lecture des réponses à n'importe quel site.
 $_corsOrigins = cfg('cors', 'origins') ?? (ALLOWED_ORIGIN !== '' ? [ALLOWED_ORIGIN] : []);
 [$_corsOk, $_corsKo] = LarkaProduction::originesCors(is_array($_corsOrigins) ? $_corsOrigins : [$_corsOrigins]);
@@ -577,7 +577,7 @@ define('CORS_CREDENTIALS',  (bool)(cfg('cors', 'allow_credentials') ?? false));
 // est retiré à son tour : ses deux seuls usages, pdf.js et SheetJS, sont
 // désormais servis par Larka (js/vendor/), et pdf.js mis à jour (CVE-2024-4367).
 // Ajout de base-uri 'self' (anti-injection de <base>) et form-action 'self'.
-// 3.1.0 : plus aucun script inline — ni élément, ni gestionnaire d'évènement
+// 3.0.3 : plus aucun script inline — ni élément, ni gestionnaire d'évènement
 // (script-src-attr 'none') ; voir api/Csp.php et js/boot/00-actions.js.
 // Défaut et garde-fou (CSP personnalisée qui casserait l'interface) : api/Csp.php.
 require_once __DIR__ . '/Csp.php';

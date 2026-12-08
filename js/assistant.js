@@ -96,7 +96,9 @@ function initAssistant() {
         <button class="assistant-suggestion" data-lk-click="${_lkN}_askSuggestion(this)">Bilan énergie</button>`;
 
   const _rgpdNotice = '<div style="margin-top:8px;padding:6px 10px;background:rgba(26,179,148,.08);border:1px solid rgba(26,179,148,.2);border-radius:8px;font-size:10.5px;color:var(--gray-text);line-height:1.5">'
-    + (lk('lock') + ' <strong>RGPD</strong> : Les données personnelles (noms, emails, téléphones) sont anonymisées avant envoi à l\'IA. ')
+    + (lk('lock') + ' <strong>RGPD</strong> : ' + ((window._assistantStatus || {}).source === 'moteur' || !(window._assistantStatus || {}).source
+        ? 'Rien n\'est envoyé à une IA : vos questions sont traitées sur ce serveur. '
+        : 'Les données personnelles (noms, emails, téléphones) sont anonymisées avant envoi à l\'IA. '))
     + 'Aucune conversation n\'est stockée côté serveur. '
     + ('<a href="#" data-lk-click="' + _lkN + 'event.preventDefault();_showRgpdDetail()" style="color:var(--teal);text-decoration:underline">En savoir plus</a>')
     + '</div>';
@@ -110,6 +112,7 @@ function initAssistant() {
         <div>
           <div style="font-weight:700;font-size:14px">Assistant Larka</div>
           <div style="font-size:11px;opacity:.7">${_isDemandeur ? 'Aide à la création de demandes' : 'Une question ? Demandez-moi !'}</div>
+          <div id="assistantSource" title="${_escAttr(_assistantSourceInfo().detail)}" style="font-size:10.5px;margin-top:3px;display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.14)">${_assistantSourceInfo().badge}</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:4px">
@@ -127,7 +130,8 @@ function initAssistant() {
     <div id="assistantMessages">
       <div class="assistant-msg assistant-msg-bot">
         <div class="assistant-msg-content">
-          Bonjour ! ${_isDemandeur ? 'Je peux vous aider à créer vos demandes d\'intervention.' : 'Je suis l\'assistant IA de Larka.'}<br><br>
+          Bonjour ! ${_isDemandeur ? 'Je peux vous aider à créer vos demandes d\'intervention.' : 'Je suis l\'assistant de Larka.'}<br>
+          <span style="font-size:12px;color:var(--gray-text)">${_escHtml(_assistantSourceInfo().phrase)}</span><br><br>
           ${_isDemandeur ? 'Posez-moi vos questions, par exemple :' : 'Posez-moi vos questions, par exemple :'}
           ${_welcomeExamples}
           ${_rgpdNotice}
@@ -548,11 +552,53 @@ async function _assistantStreamCall(question, history, targetMsgId) {
 }
 
 /**
+ * D'où viennent les réponses, d'après assistant_status : dit clairement si une IA
+ * intervient (transparence due à l'utilisateur, règlement européen sur l'IA, art. 50).
+ *   moteur  — Larka calcule les réponses lui-même, aucun modèle d'IA ;
+ *   secours — Larka répond ; une question qu'il ne comprend pas peut être reformulée par l'IA ;
+ *   ia      — le modèle d'IA pilote les recherches et rédige la réponse.
+ */
+function _assistantSourceInfo() {
+  const st = window._assistantStatus || {};
+  const modele = String(st.modele || '').trim();
+  const qui = (st.local ? 'IA locale' : 'IA') + (modele ? ' (' + modele + ')' : '');
+  const src = st.source || (st.mode === 'agent' ? 'ia' : 'moteur');
+  if (src === 'ia') return {
+    badge: lk('sparkles') + ' Avec IA · ' + _escHtml(modele || String(st.fournisseur || '')),
+    phrase: 'Mes réponses sont rédigées par une ' + qui + ' à partir des données de Larka : vérifiez les points importants.',
+    detail: 'Le modèle d\'IA choisit les recherches et rédige la réponse.',
+  };
+  if (src === 'secours') return {
+    badge: lk('cpu') + ' Sans IA · IA en secours',
+    phrase: 'Mes réponses sont calculées par Larka, sans IA. Une question que je ne comprends pas peut être reformulée par une ' + qui + ' ; c\'est alors indiqué sous la réponse.',
+    detail: 'Les chiffres et les fiches viennent toujours de Larka ; l\'IA ne fait que reformuler une question incomprise.',
+  };
+  return {
+    badge: lk('cpu') + ' Sans IA',
+    phrase: 'Mes réponses sont calculées par Larka à partir de vos données, sans intelligence artificielle : la même question donne toujours la même réponse.',
+    detail: 'Aucun modèle d\'IA n\'est utilisé : Larka comprend la question et lit lui-même la base.',
+  };
+}
+
+/** Origine d'UNE réponse, en clair sous la bulle (pour tous les rôles). */
+function _assistantOrigineHtml(done) {
+  const mode = String(done?.mode || '');
+  let txt = '', icone = 'cpu';
+  if (mode === 'moteur') txt = 'Sans IA — calculé par Larka';
+  else if (mode === 'moteur+ia') { txt = 'Question reformulée par l\'IA — réponse calculée par Larka'; icone = 'sparkles'; }
+  else if (mode) { txt = 'Rédigé par l\'IA' + (done.model ? ' (' + done.model + ')' : '') + ' — à vérifier'; icone = 'sparkles'; }
+  if (!txt) return '';
+  return '<div class="assistant-origine" style="font-size:11px;color:var(--gray-text);margin-top:6px;display:flex;align-items:center;gap:4px">'
+    + lk(icone) + ' ' + _escHtml(txt) + '</div>';
+}
+
+/**
  * Petite ligne discrète sous la réponse : durée et vitesse (utile pour régler
  * un modèle local sur CPU). Masquée pour les demandeurs.
  */
 function _assistantStatsHtml(done) {
-  if (!done || !done.usage || App.currentUser?.Role === 'Demandeur') return '';
+  const origine = _assistantOrigineHtml(done);
+  if (!done || !done.usage || App.currentUser?.Role === 'Demandeur') return origine;
   const u = done.usage;
   const parts = [];
   // Le moteur répond en quelques millisecondes : « 0 s » serait faux, on affiche des ms.
@@ -560,16 +606,15 @@ function _assistantStatsHtml(done) {
                                    : (u.ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' s');
   // Mode fiable : c'est le moteur Larka qui a répondu (même réponse quel que soit le modèle).
   const mode = String(done.mode || '');
-  if (mode === 'moteur') parts.push('moteur Larka');
-  else if (mode === 'moteur+ia') parts.push('moteur Larka + reformulation IA');
+
   if (u.tok_s) parts.push(u.tok_s.toLocaleString('fr-FR') + ' tok/s');
   if (u.cached && u.in) parts.push('cache ' + Math.round(100 * u.cached / u.in) + ' %');
   if (done.tool_calls_count) parts.push(done.tool_calls_count + ' recherche' + (done.tool_calls_count > 1 ? 's' : ''));
-  if (!parts.length) return '';
+  if (!parts.length) return origine;
   const titre = mode.startsWith('moteur')
     ? 'Réponse du moteur Larka : identique quel que soit le modèle configuré (' + (done.model || '') + ')'
     : (done.fournisseur || '') + ' · ' + (done.model || '');
-  return '<div class="assistant-stats" title="' + _escAttr(titre) + ('">' + lk('zap') + ' ') + _escHtml(parts.join(' · ')) + '</div>';
+  return origine + '<div class="assistant-stats" title="' + _escAttr(titre) + ('">' + lk('zap') + ' ') + _escHtml(parts.join(' · ')) + '</div>';
 }
 
 /**

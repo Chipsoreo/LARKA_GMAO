@@ -158,7 +158,7 @@ final class AssistantLangue
         'contrats'      => '/\b(?:contrats?|marches? publics?|abonnements?)\b/',
         'demandes'      => '/\b(?:demandes?|di|tickets?|signalements?|requetes?|reclamations?)\b/',
         'equipements'   => '/\b(?:equipements?|equipts?|equip|eqpts?|installations? techniques?)\b/',
-        'biens'         => '/\b(?:biens|(?:le|les|des|un|du|ce|ces|mes|nos|vos|de|au|aux|quel|quels|quelle|chaque|votre|notre) bien|immobilisations?|mobiliers?)\b/',
+        'biens'         => '/\b(?:biens|(?:le|les|des|un|du|ce|ces|mes|nos|vos|de|au|aux|quel|quels|quelle|chaque|votre|notre) bien|immobilisations?|mobiliers?|inventaires?(?! (?:du |des |de )?(?:stocks?|magasin|articles?|pieces?)))\b/',
         'documents'     => '/\b(?:documents?|docs?|fichiers?|pdf|notices?|rapports?|factures?|devis|pv|proces verbal|certificats?|attestations?|schemas?)\b/',
         'archives'      => '/\b(?:archives?|dossiers? d archives|boites? d archives|boites? archives?|cartons? d archives)\b/',
         'stock'         => '/\b(?:stocks?|articles?|pieces? (?:detachees?|de rechange)|consommables?|fournitures?|magasin|en stock|references? en stock)\b/',
@@ -435,10 +435,16 @@ final class AssistantLangue
      * bâtiments du site. $batiments : canon => ['norm' => …, 'court' => …].
      * Retire le passage reconnu. Renvoie [canon connu | null, texte brut | null].
      */
+    private const SYNONYMES_BATIMENT = [
+        'mairie' => ['hotel de ville', 'hotel ville'], 'piscine' => ['aquatique', 'nautique'],
+        'bibliotheque' => ['mediatheque'], 'ctm' => ['centre technique municipal', 'centre technique'],
+        'police' => ['police municipale', 'police'], 'creche' => ['petite enfance', 'multi accueil'],
+    ];
+
     public static function extraireBatiment(string &$t, array $batiments): array
     {
         $prefixe = '(?:batiments?|bat|bati|bats|bt|immeuble|bloc|aile)';
-        if (preg_match('/\b' . $prefixe . '\s+((?!de |du |des |la |le |les |d |l )[a-z0-9]+(?:\s+(?!et |ou |au |en |de |du |des |sur |dans |pour |avec |a |il |elle |je |qui |ne )[a-z0-9]+)?)/', $t, $m)) {
+        if (preg_match('/\b' . $prefixe . '\s+((?!de |du |des |la |le |les |d |l |consomm\w* |coute\w* |depense\w* |est |sont |qui |le plus )[a-z0-9]+(?:\s+(?!et |ou |au |en |de |du |des |sur |dans |pour |avec |a |il |elle |je |qui |ne )[a-z0-9]+)?)/', $t, $m)) {
             $cands = explode(' ', $m[1]);
             foreach (array_unique([implode(' ', $cands), $cands[0]]) as $essai) {
                 foreach ($batiments as $canon => $b) {
@@ -451,6 +457,22 @@ final class AssistantLangue
             }
             $t = preg_replace('/\b' . $prefixe . '\s+' . preg_quote($cands[0], '/') . '\b/', ' ', $t, 1);
             return [null, $cands[0]];
+        }
+        // Mots du quotidien pour les bâtiments publics : « la mairie » est l'hôtel de ville, « la
+        // piscine » le centre aquatique — quand le site ne porte pas lui-même ce nom (sinon « mairie »
+        // était « corrigé » en « marie »). Un seul bâtiment possible, sinon rien.
+        foreach (self::SYNONYMES_BATIMENT as $mot => $cibles) {
+            if (!preg_match('/\b' . $mot . '\b/', $t)) continue;
+            $ok = [];
+            foreach ($batiments as $canon => $b) {
+                $nb = ' ' . ($b['norm'] ?? $b['court']) . ' ';
+                if (str_contains($nb, ' ' . $mot . ' ')) { $ok = []; break; }   // le site porte ce nom : chemin ordinaire
+                foreach ($cibles as $cible) if (str_contains($nb, ' ' . $cible . ' ')) { $ok[$canon] = true; break; }
+            }
+            if (count($ok) === 1) {
+                $t = preg_replace('/\b(?:(?:a|de|du) )?(?:la |le |l )?' . $mot . '\b/', ' ', $t, 1);
+                return [array_key_first($ok), $mot];
+            }
         }
         // Nom propre du site cité sans préfixe : « centre technique », « hôtel de ville »
         $vides = ['de', 'du', 'des', 'la', 'le', 'les', 'l', 'd'];
@@ -473,6 +495,23 @@ final class AssistantLangue
         if ($meilleur) {
             foreach ($meilleur[2] as $w) $t = preg_replace('/\b' . preg_quote($w, '/') . '\b/', ' ', $t, 1);
             return [$meilleur[0], implode(' ', $meilleur[2])];
+        }
+        // « au gymnase », « à la crèche », « de la médiathèque » : le premier mot du nom d'un seul
+        // bâtiment, après une préposition de lieu (« Gymnase du Parc », « Crèche Les Petits Pas »).
+        $generiques = ['centre', 'groupe', 'maison', 'ecole', 'salle', 'hotel', 'espace', 'complexe', 'residence', 'local', 'site', 'parc',
+                       'batiment', 'immeuble', 'pole', 'foyer', 'hall', 'annexe', 'les', 'le', 'la'];
+        $tetes = [];
+        foreach ($batiments as $canon => $b) {
+            $w = explode(' ', (string)$b['court'])[0] ?? '';
+            if (strlen($w) < 4 || in_array($w, $generiques, true)) continue;
+            $tetes[$w][$canon] = true;
+        }
+        foreach ($tetes as $w => $canons) {
+            if (count($canons) !== 1) continue;
+            if (preg_match('/\b(?:a la|au|aux|du|de la|de l|a l|dans le|dans la|dans l|pour le|pour la|pour l|sur le|sur la|vers le|vers la)\s+' . preg_quote($w, '/') . 's?\b/', $t, $m)) {
+                $t = str_replace($m[0], ' ', $t);
+                return [array_key_first($canons), $w];
+            }
         }
         return [null, null];
     }

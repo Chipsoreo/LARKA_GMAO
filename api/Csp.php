@@ -23,7 +23,7 @@
 final class LarkaCsp
 {
     /**
-     * CSP par défaut (3.1.0) — SANS 'unsafe-inline' POUR LES SCRIPTS.
+     * CSP par défaut (3.0.3) — SANS 'unsafe-inline' POUR LES SCRIPTS.
      *
      *   - plus aucun élément <script> inline : les scripts d'index.html sont des
      *     fichiers (js/boot/) ;

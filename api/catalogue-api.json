@@ -1,0 +1,1547 @@
+{
+ "format": "larka-catalogue/1",
+ "version": 3,
+ "date": "2026-12-05",
+ "editeur": "Larka",
+ "entrees": {
+  "openweathermap": {
+   "nom": "OpenWeatherMap",
+   "editeur": "OpenWeather Ltd",
+   "categorie": "Météo",
+   "description": "Météo actuelle et prévisions sur 5 jours par tranche de 3 h, recherche par nom de ville.",
+   "url": "https://api.openweathermap.org/data/2.5",
+   "chemin_test": "/weather?q=Paris",
+   "auth": "cle_parametre",
+   "nom_cle": "appid",
+   "cle": "Clé API gratuite (compte openweathermap.org).",
+   "doc": "https://openweathermap.org/api",
+   "note": "Le fournisseur impose la clé dans l'adresse (paramètre appid).",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Météo — OpenWeatherMap",
+    "icone": "thermometer",
+    "description": "Saisissez une ville (« Lyon », ou « Paris, FR » pour lever une ambiguïté).",
+    "variables": [
+     {
+      "cle": "ville",
+      "libelle": "Ville",
+      "type": "texte",
+      "defaut": "Paris, FR",
+      "exemple": "Ville, code pays",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "actuel",
+      "methode": "GET",
+      "chemin": "/weather",
+      "parametres": {
+       "q": "{{ville}}",
+       "units": "metric",
+       "lang": "fr"
+      }
+     },
+     {
+      "cle": "prevision",
+      "methode": "GET",
+      "chemin": "/forecast",
+      "parametres": {
+       "q": "{{ville}}",
+       "units": "metric",
+       "lang": "fr"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "valeurs",
+      "titre": "Maintenant",
+      "requete": "actuel",
+      "base": "",
+      "champs": [
+       {
+        "chemin": "name",
+        "libelle": "Ville"
+       },
+       {
+        "chemin": "sys.country",
+        "libelle": "Pays"
+       },
+       {
+        "chemin": "weather.0.description",
+        "libelle": "Ciel"
+       },
+       {
+        "chemin": "main.temp",
+        "libelle": "Température",
+        "unite": "°C",
+        "format": "nombre"
+       },
+       {
+        "chemin": "main.feels_like",
+        "libelle": "Ressenti",
+        "unite": "°C",
+        "format": "nombre"
+       },
+       {
+        "chemin": "main.humidity",
+        "libelle": "Humidité",
+        "unite": "%",
+        "format": "nombre"
+       },
+       {
+        "chemin": "wind.speed",
+        "libelle": "Vent",
+        "unite": "m/s",
+        "format": "nombre"
+       },
+       {
+        "chemin": "main.pressure",
+        "libelle": "Pression",
+        "unite": "hPa",
+        "format": "nombre"
+       }
+      ]
+     },
+     {
+      "type": "statistiques",
+      "titre": "Les 5 prochains jours",
+      "requete": "prevision",
+      "liste": "list",
+      "indicateurs": [
+       {
+        "libelle": "Maximum",
+        "agregat": "max",
+        "chemin": "main.temp_max",
+        "unite": "°C",
+        "decimales": 1
+       },
+       {
+        "libelle": "Minimum",
+        "agregat": "min",
+        "chemin": "main.temp_min",
+        "unite": "°C",
+        "decimales": 1
+       },
+       {
+        "libelle": "Pluie cumulée",
+        "agregat": "somme",
+        "chemin": "rain.3h",
+        "unite": "mm",
+        "decimales": 1
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Température",
+      "requete": "prevision",
+      "forme": "courbe",
+      "liste": "list",
+      "x": "dt",
+      "format_x": "date_heure",
+      "unite": "°C",
+      "decimales": 1,
+      "series": [
+       {
+        "chemin": "main.temp",
+        "libelle": "Température"
+       },
+       {
+        "chemin": "main.feels_like",
+        "libelle": "Ressenti"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Pluie par tranche de 3 h",
+      "requete": "prevision",
+      "forme": "barres",
+      "liste": "list",
+      "x": "dt",
+      "format_x": "date_heure",
+      "unite": "mm",
+      "decimales": 1,
+      "series": [
+       {
+        "chemin": "rain.3h",
+        "libelle": "Pluie"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "open-meteo": {
+   "nom": "Open-Meteo — prévisions",
+   "editeur": "Open-Meteo",
+   "categorie": "Météo",
+   "description": "Prévisions heure par heure jusqu'à 16 jours, plusieurs modèles (Météo-France, ECMWF, ICON, GFS).",
+   "url": "https://api.open-meteo.com/v1",
+   "chemin_test": "/forecast?latitude=48.85&longitude=2.35&current=temperature_2m",
+   "auth": "aucune",
+   "cle": "Sans clé (usage non commercial).",
+   "doc": "https://open-meteo.com/en/docs",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Prévisions — Open-Meteo",
+    "icone": "thermometer",
+    "description": "Coordonnées du site (latitude, longitude). Pour chercher par nom de ville, ajoutez aussi « Open-Meteo — recherche de lieux ».",
+    "variables": [
+     {
+      "cle": "latitude",
+      "libelle": "Latitude",
+      "type": "nombre",
+      "defaut": "48.85",
+      "obligatoire": true
+     },
+     {
+      "cle": "longitude",
+      "libelle": "Longitude",
+      "type": "nombre",
+      "defaut": "2.35",
+      "obligatoire": true
+     },
+     {
+      "cle": "jours",
+      "libelle": "Jours",
+      "type": "choix",
+      "valeurs": [
+       "3",
+       "7",
+       "14"
+      ],
+      "defaut": "7"
+     },
+     {
+      "cle": "modele",
+      "libelle": "Modèle",
+      "type": "choix",
+      "defaut": "Automatique",
+      "valeurs": [
+       {
+        "libelle": "Automatique",
+        "valeur": "best_match"
+       },
+       {
+        "libelle": "Météo-France (AROME / ARPEGE)",
+        "valeur": "meteofrance_seamless"
+       },
+       {
+        "libelle": "ECMWF (européen)",
+        "valeur": "ecmwf_ifs025"
+       },
+       {
+        "libelle": "ICON (DWD, allemand)",
+        "valeur": "icon_seamless"
+       },
+       {
+        "libelle": "GFS (NOAA, américain)",
+        "valeur": "gfs_seamless"
+       }
+      ]
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "prev",
+      "methode": "GET",
+      "chemin": "/forecast",
+      "parametres": {
+       "latitude": "{{latitude}}",
+       "longitude": "{{longitude}}",
+       "hourly": "temperature_2m,apparent_temperature,precipitation,wind_speed_10m",
+       "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+       "forecast_days": "{{jours}}",
+       "timezone": "auto",
+       "models": "{{modele}}"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "Sur la période",
+      "requete": "prev",
+      "liste": "daily.temperature_2m_max",
+      "indicateurs": [
+       {
+        "libelle": "Maximale la plus haute",
+        "agregat": "max",
+        "chemin": "",
+        "unite": "°C",
+        "decimales": 1
+       },
+       {
+        "libelle": "Minimale la plus basse",
+        "agregat": "min",
+        "requete": "prev",
+        "liste": "daily.temperature_2m_min",
+        "chemin": "",
+        "unite": "°C",
+        "decimales": 1
+       },
+       {
+        "libelle": "Pluie cumulée",
+        "agregat": "somme",
+        "requete": "prev",
+        "liste": "daily.precipitation_sum",
+        "chemin": "",
+        "unite": "mm",
+        "decimales": 1
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Heure par heure",
+      "requete": "prev",
+      "forme": "courbe",
+      "x": "hourly.time",
+      "format_x": "date_heure",
+      "unite": "°C",
+      "decimales": 1,
+      "max": 400,
+      "series": [
+       {
+        "chemin": "hourly.temperature_2m",
+        "libelle": "Température"
+       },
+       {
+        "chemin": "hourly.apparent_temperature",
+        "libelle": "Ressenti"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Minimales et maximales",
+      "requete": "prev",
+      "forme": "courbe",
+      "x": "daily.time",
+      "format_x": "jour",
+      "unite": "°C",
+      "decimales": 1,
+      "series": [
+       {
+        "chemin": "daily.temperature_2m_max",
+        "libelle": "Maximale"
+       },
+       {
+        "chemin": "daily.temperature_2m_min",
+        "libelle": "Minimale"
+       },
+       {
+        "calcul": "moyenne",
+        "de": [
+         0,
+         1
+        ],
+        "libelle": "Moyenne"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Pluie par jour",
+      "requete": "prev",
+      "forme": "barres",
+      "x": "daily.time",
+      "format_x": "jour",
+      "unite": "mm",
+      "decimales": 1,
+      "series": [
+       {
+        "chemin": "daily.precipitation_sum",
+        "libelle": "Pluie"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "open-meteo-geocodage": {
+   "nom": "Open-Meteo — recherche de lieux",
+   "editeur": "Open-Meteo",
+   "categorie": "Météo",
+   "description": "Coordonnées d'une ville à partir de son nom.",
+   "url": "https://geocoding-api.open-meteo.com/v1",
+   "chemin_test": "/search?name=Paris&count=1&language=fr",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://open-meteo.com/en/docs/geocoding-api",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Recherche de lieux",
+    "icone": "map-pin",
+    "description": "Nom d'une ville ou d'un lieu : ses coordonnées, à reprendre dans les pages de prévisions.",
+    "variables": [
+     {
+      "cle": "nom",
+      "libelle": "Lieu",
+      "type": "texte",
+      "defaut": "Toulouse",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "lieux",
+      "methode": "GET",
+      "chemin": "/search",
+      "parametres": {
+       "name": "{{nom}}",
+       "count": "10",
+       "language": "fr"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "tableau",
+      "titre": "Lieux trouvés",
+      "requete": "lieux",
+      "liste": "results",
+      "max": 10,
+      "colonnes": [
+       {
+        "chemin": "name",
+        "libelle": "Nom"
+       },
+       {
+        "chemin": "admin2",
+        "libelle": "Département"
+       },
+       {
+        "chemin": "admin1",
+        "libelle": "Région"
+       },
+       {
+        "chemin": "country",
+        "libelle": "Pays"
+       },
+       {
+        "chemin": "latitude",
+        "libelle": "Latitude",
+        "format": "nombre"
+       },
+       {
+        "chemin": "longitude",
+        "libelle": "Longitude",
+        "format": "nombre"
+       },
+       {
+        "chemin": "population",
+        "libelle": "Population",
+        "format": "nombre"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "open-meteo-air": {
+   "nom": "Open-Meteo — qualité de l'air",
+   "editeur": "Open-Meteo",
+   "categorie": "Environnement",
+   "description": "Particules (PM10, PM2,5), ozone, indices européens, heure par heure.",
+   "url": "https://air-quality-api.open-meteo.com/v1",
+   "chemin_test": "/air-quality?latitude=48.85&longitude=2.35&current=pm10",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://open-meteo.com/en/docs/air-quality-api",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Qualité de l'air",
+    "icone": "wind",
+    "description": "Prévision sur 3 jours aux coordonnées du site (données CAMS, Copernicus).",
+    "variables": [
+     {
+      "cle": "latitude",
+      "libelle": "Latitude",
+      "type": "nombre",
+      "defaut": "48.85",
+      "obligatoire": true
+     },
+     {
+      "cle": "longitude",
+      "libelle": "Longitude",
+      "type": "nombre",
+      "defaut": "2.35",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "air",
+      "methode": "GET",
+      "chemin": "/air-quality",
+      "parametres": {
+       "latitude": "{{latitude}}",
+       "longitude": "{{longitude}}",
+       "hourly": "pm10,pm2_5,european_aqi",
+       "forecast_days": "3",
+       "timezone": "auto"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "Sur 3 jours",
+      "requete": "air",
+      "liste": "hourly.european_aqi",
+      "indicateurs": [
+       {
+        "libelle": "Indice européen maxi",
+        "agregat": "max",
+        "chemin": "",
+        "format": "entier"
+       },
+       {
+        "libelle": "PM10 maxi",
+        "agregat": "max",
+        "requete": "air",
+        "liste": "hourly.pm10",
+        "chemin": "",
+        "unite": "µg/m³",
+        "decimales": 1
+       },
+       {
+        "libelle": "PM2,5 moyen",
+        "agregat": "moyenne",
+        "requete": "air",
+        "liste": "hourly.pm2_5",
+        "chemin": "",
+        "unite": "µg/m³",
+        "decimales": 1
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Particules",
+      "requete": "air",
+      "forme": "courbe",
+      "x": "hourly.time",
+      "format_x": "date_heure",
+      "unite": "µg/m³",
+      "decimales": 1,
+      "series": [
+       {
+        "chemin": "hourly.pm10",
+        "libelle": "PM10"
+       },
+       {
+        "chemin": "hourly.pm2_5",
+        "libelle": "PM2,5"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Indice européen de qualité de l'air",
+      "requete": "air",
+      "forme": "barres",
+      "x": "hourly.time",
+      "format_x": "date_heure",
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "hourly.european_aqi",
+        "libelle": "Indice"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "geoplateforme-geocodage": {
+   "nom": "Géoplateforme — adresses (ex-API Adresse)",
+   "editeur": "IGN",
+   "categorie": "Adresses et territoires",
+   "description": "Coordonnées d'une adresse, adresse la plus proche d'un point (Base Adresse Nationale).",
+   "url": "https://data.geopf.fr/geocodage",
+   "chemin_test": "/search?q=Paris&limit=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Recherche d'adresses",
+    "icone": "map-pin",
+    "description": "Adresse complète ou partielle : adresses normalisées de la Base Adresse Nationale et leurs coordonnées.",
+    "variables": [
+     {
+      "cle": "adresse",
+      "libelle": "Adresse",
+      "type": "texte",
+      "defaut": "10 rue de la Paix Paris",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "adr",
+      "methode": "GET",
+      "chemin": "/search",
+      "parametres": {
+       "q": "{{adresse}}",
+       "limit": "10"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "tableau",
+      "titre": "Adresses trouvées",
+      "requete": "adr",
+      "liste": "features",
+      "max": 10,
+      "colonnes": [
+       {
+        "chemin": "properties.label",
+        "libelle": "Adresse"
+       },
+       {
+        "chemin": "properties.postcode",
+        "libelle": "Code postal"
+       },
+       {
+        "chemin": "properties.city",
+        "libelle": "Commune"
+       },
+       {
+        "chemin": "properties.score",
+        "libelle": "Pertinence",
+        "format": "nombre"
+       },
+       {
+        "chemin": "geometry.coordinates.1",
+        "libelle": "Latitude",
+        "format": "nombre"
+       },
+       {
+        "chemin": "geometry.coordinates.0",
+        "libelle": "Longitude",
+        "format": "nombre"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "api-geo": {
+   "nom": "API Géo — communes et départements",
+   "editeur": "État (DINUM)",
+   "categorie": "Adresses et territoires",
+   "description": "Communes, codes postaux, départements, régions.",
+   "url": "https://geo.api.gouv.fr",
+   "chemin_test": "/communes?nom=Toulouse&limit=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://geo.api.gouv.fr/decoupage-administratif",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Communes",
+    "icone": "map",
+    "description": "Nom (ou début de nom) d'une commune.",
+    "variables": [
+     {
+      "cle": "nom",
+      "libelle": "Commune",
+      "type": "texte",
+      "defaut": "Toulouse",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "communes",
+      "methode": "GET",
+      "chemin": "/communes",
+      "parametres": {
+       "nom": "{{nom}}",
+       "fields": "nom,code,codesPostaux,population,codeDepartement",
+       "limit": "15"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "tableau",
+      "titre": "Communes trouvées",
+      "requete": "communes",
+      "liste": "",
+      "max": 15,
+      "colonnes": [
+       {
+        "chemin": "nom",
+        "libelle": "Commune"
+       },
+       {
+        "chemin": "code",
+        "libelle": "Code INSEE"
+       },
+       {
+        "chemin": "codesPostaux.0",
+        "libelle": "Code postal"
+       },
+       {
+        "chemin": "codeDepartement",
+        "libelle": "Département"
+       },
+       {
+        "chemin": "population",
+        "libelle": "Population",
+        "format": "nombre"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Population",
+      "requete": "communes",
+      "forme": "barres_horizontales",
+      "liste": "",
+      "x": "nom",
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "population",
+        "libelle": "Population"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "jours-feries": {
+   "nom": "Jours fériés",
+   "editeur": "État (Etalab)",
+   "categorie": "Calendrier",
+   "description": "Jours fériés par zone (métropole, Alsace-Moselle, outre-mer).",
+   "url": "https://calendrier.api.gouv.fr/jours-feries",
+   "chemin_test": "/metropole.json",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://www.data.gouv.fr/dataservices/jours-feries",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Jours fériés",
+    "icone": "calendar",
+    "description": "Jours fériés d'une année, par zone (planification des interventions, astreintes).",
+    "variables": [
+     {
+      "cle": "zone",
+      "libelle": "Zone",
+      "type": "choix",
+      "defaut": "Métropole",
+      "valeurs": [
+       {
+        "libelle": "Métropole",
+        "valeur": "metropole"
+       },
+       {
+        "libelle": "Alsace-Moselle",
+        "valeur": "alsace-moselle"
+       },
+       {
+        "libelle": "Guadeloupe",
+        "valeur": "guadeloupe"
+       },
+       {
+        "libelle": "Guyane",
+        "valeur": "guyane"
+       },
+       {
+        "libelle": "La Réunion",
+        "valeur": "la-reunion"
+       },
+       {
+        "libelle": "Martinique",
+        "valeur": "martinique"
+       },
+       {
+        "libelle": "Mayotte",
+        "valeur": "mayotte"
+       }
+      ]
+     },
+     {
+      "cle": "annee",
+      "libelle": "Année",
+      "type": "nombre",
+      "defaut": "2026",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "jours",
+      "methode": "GET",
+      "chemin": "/{{zone}}/{{annee}}.json"
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "",
+      "requete": "jours",
+      "liste": "",
+      "indicateurs": [
+       {
+        "libelle": "Jours fériés",
+        "agregat": "nombre",
+        "chemin": "",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Liste",
+      "requete": "jours",
+      "liste": "",
+      "max": 40,
+      "colonnes": [
+       {
+        "chemin": "_cle",
+        "libelle": "Date",
+        "format": "date"
+       },
+       {
+        "chemin": "_valeur",
+        "libelle": "Jour férié"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "recherche-entreprises": {
+   "nom": "Recherche d'entreprises",
+   "editeur": "État (DINUM)",
+   "categorie": "Entreprises",
+   "description": "SIREN, SIRET, adresse et activité des entreprises (fournisseurs, prestataires).",
+   "url": "https://recherche-entreprises.api.gouv.fr",
+   "chemin_test": "/search?q=la%20poste&per_page=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://recherche-entreprises.api.gouv.fr/docs/",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Entreprises",
+    "icone": "building",
+    "description": "Nom, SIREN ou SIRET d'un fournisseur ou d'un prestataire.",
+    "variables": [
+     {
+      "cle": "q",
+      "libelle": "Recherche",
+      "type": "texte",
+      "defaut": "La Poste",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "ent",
+      "methode": "GET",
+      "chemin": "/search",
+      "parametres": {
+       "q": "{{q}}",
+       "per_page": "10"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "tableau",
+      "titre": "Entreprises trouvées",
+      "requete": "ent",
+      "liste": "results",
+      "max": 10,
+      "colonnes": [
+       {
+        "chemin": "nom_complet",
+        "libelle": "Nom"
+       },
+       {
+        "chemin": "siren",
+        "libelle": "SIREN"
+       },
+       {
+        "chemin": "siege.siret",
+        "libelle": "SIRET du siège"
+       },
+       {
+        "chemin": "siege.adresse",
+        "libelle": "Adresse du siège"
+       },
+       {
+        "chemin": "activite_principale",
+        "libelle": "Activité (NAF)"
+       },
+       {
+        "chemin": "etat_administratif",
+        "libelle": "État (A = active)"
+       },
+       {
+        "chemin": "date_creation",
+        "libelle": "Création",
+        "format": "date"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "hubeau": {
+   "nom": "Hub'Eau — données sur l'eau",
+   "editeur": "OFB / BRGM",
+   "categorie": "Environnement",
+   "description": "Hauteurs et débits des cours d'eau, qualité, nappes (stations en France).",
+   "url": "https://hubeau.eaufrance.fr/api",
+   "chemin_test": "/v2/hydrometrie/referentiel/stations?size=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://hubeau.eaufrance.fr/",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Cours d'eau — temps réel",
+    "icone": "droplet",
+    "description": "Code d'une station ou d'un site hydrométrique (Vigicrues / Hydroportail). Débit en l/s, hauteur en mm.",
+    "variables": [
+     {
+      "cle": "station",
+      "libelle": "Station ou site",
+      "type": "texte",
+      "defaut": "H0203020",
+      "obligatoire": true
+     },
+     {
+      "cle": "grandeur",
+      "libelle": "Grandeur",
+      "type": "choix",
+      "defaut": "Débit",
+      "valeurs": [
+       {
+        "libelle": "Débit",
+        "valeur": "Q"
+       },
+       {
+        "libelle": "Hauteur",
+        "valeur": "H"
+       }
+      ]
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "obs",
+      "methode": "GET",
+      "chemin": "/v2/hydrometrie/observations_tr",
+      "parametres": {
+       "code_entite": "{{station}}",
+       "grandeur_hydro": "{{grandeur}}",
+       "size": "500"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "Sur la période",
+      "requete": "obs",
+      "liste": "data",
+      "indicateurs": [
+       {
+        "libelle": "Maximum",
+        "agregat": "max",
+        "chemin": "resultat_obs",
+        "decimales": 0
+       },
+       {
+        "libelle": "Minimum",
+        "agregat": "min",
+        "chemin": "resultat_obs",
+        "decimales": 0
+       },
+       {
+        "libelle": "Moyenne",
+        "agregat": "moyenne",
+        "chemin": "resultat_obs",
+        "decimales": 0
+       },
+       {
+        "libelle": "Mesures",
+        "agregat": "nombre",
+        "chemin": "",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Mesures",
+      "requete": "obs",
+      "forme": "courbe",
+      "liste": "data",
+      "x": "date_obs",
+      "format_x": "date_heure",
+      "decimales": 0,
+      "max": 500,
+      "series": [
+       {
+        "chemin": "resultat_obs",
+        "libelle": "Mesure (l/s ou mm)"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "eco2mix": {
+   "nom": "éCO2mix — électricité en France",
+   "editeur": "RTE (ODRÉ)",
+   "categorie": "Énergie",
+   "description": "Consommation, production par filière et taux de CO2 de l'électricité, en temps réel.",
+   "url": "https://odre.opendatasoft.com/api/explore/v2.1",
+   "chemin_test": "/catalog/datasets/eco2mix-national-tr/records?limit=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/api/",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Électricité en France — 24 h",
+    "icone": "zap",
+    "description": "Consommation, production par filière et contenu CO2, au quart d'heure (RTE).",
+    "variables": [],
+    "requetes": [
+     {
+      "cle": "mix",
+      "methode": "GET",
+      "chemin": "/catalog/datasets/eco2mix-national-tr/records",
+      "parametres": {
+       "where": "consommation is not null and date_heure >= now(days=-1)",
+       "order_by": "date_heure",
+       "limit": "100"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "Dernières 24 h",
+      "requete": "mix",
+      "liste": "results",
+      "indicateurs": [
+       {
+        "libelle": "Consommation actuelle",
+        "agregat": "dernier",
+        "chemin": "consommation",
+        "unite": "MW",
+        "format": "entier"
+       },
+       {
+        "libelle": "Pointe",
+        "agregat": "max",
+        "chemin": "consommation",
+        "unite": "MW",
+        "format": "entier"
+       },
+       {
+        "libelle": "CO2 actuel",
+        "agregat": "dernier",
+        "chemin": "taux_co2",
+        "unite": "g/kWh",
+        "format": "entier"
+       },
+       {
+        "libelle": "CO2 moyen",
+        "agregat": "moyenne",
+        "chemin": "taux_co2",
+        "unite": "g/kWh",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Consommation",
+      "requete": "mix",
+      "forme": "aire",
+      "liste": "results",
+      "x": "date_heure",
+      "format_x": "heure",
+      "unite": "MW",
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "consommation",
+        "libelle": "Consommation"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Production par filière",
+      "requete": "mix",
+      "forme": "courbe",
+      "liste": "results",
+      "x": "date_heure",
+      "format_x": "heure",
+      "unite": "MW",
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "nucleaire",
+        "libelle": "Nucléaire"
+       },
+       {
+        "chemin": "hydraulique",
+        "libelle": "Hydraulique"
+       },
+       {
+        "chemin": "eolien",
+        "libelle": "Éolien"
+       },
+       {
+        "chemin": "solaire",
+        "libelle": "Solaire"
+       },
+       {
+        "chemin": "gaz",
+        "libelle": "Gaz"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Contenu CO2 de l'électricité",
+      "requete": "mix",
+      "forme": "courbe",
+      "liste": "results",
+      "x": "date_heure",
+      "format_x": "heure",
+      "unite": "g/kWh",
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "taux_co2",
+        "libelle": "CO2"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "prix-carburants": {
+   "nom": "Prix des carburants",
+   "editeur": "État (Économie)",
+   "categorie": "Énergie",
+   "description": "Prix à la pompe par station, mis à jour en continu (flotte de véhicules).",
+   "url": "https://data.economie.gouv.fr/api/explore/v2.1",
+   "chemin_test": "/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?limit=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/api/",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Prix des carburants",
+    "icone": "car",
+    "description": "Stations d'un code postal, du gazole le moins cher au plus cher (€/L).",
+    "variables": [
+     {
+      "cle": "cp",
+      "libelle": "Code postal",
+      "type": "texte",
+      "defaut": "31000",
+      "obligatoire": true
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "stations",
+      "methode": "GET",
+      "chemin": "/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records",
+      "parametres": {
+       "where": "cp=\"{{cp}}\"",
+       "order_by": "gazole_prix",
+       "limit": "50"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "",
+      "requete": "stations",
+      "liste": "results",
+      "indicateurs": [
+       {
+        "libelle": "Gazole le moins cher",
+        "agregat": "min",
+        "chemin": "gazole_prix",
+        "unite": "€/L",
+        "decimales": 3
+       },
+       {
+        "libelle": "Gazole moyen",
+        "agregat": "moyenne",
+        "chemin": "gazole_prix",
+        "unite": "€/L",
+        "decimales": 3
+       },
+       {
+        "libelle": "E10 le moins cher",
+        "agregat": "min",
+        "chemin": "e10_prix",
+        "unite": "€/L",
+        "decimales": 3
+       },
+       {
+        "libelle": "Stations",
+        "agregat": "nombre",
+        "chemin": "",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Stations",
+      "requete": "stations",
+      "liste": "results",
+      "max": 50,
+      "colonnes": [
+       {
+        "chemin": "adresse",
+        "libelle": "Adresse"
+       },
+       {
+        "chemin": "ville",
+        "libelle": "Commune"
+       },
+       {
+        "chemin": "gazole_prix",
+        "libelle": "Gazole",
+        "unite": "€/L",
+        "format": "nombre"
+       },
+       {
+        "chemin": "e10_prix",
+        "libelle": "E10",
+        "unite": "€/L",
+        "format": "nombre"
+       },
+       {
+        "chemin": "sp95_prix",
+        "libelle": "SP95",
+        "unite": "€/L",
+        "format": "nombre"
+       },
+       {
+        "chemin": "sp98_prix",
+        "libelle": "SP98",
+        "unite": "€/L",
+        "format": "nombre"
+       },
+       {
+        "chemin": "e85_prix",
+        "libelle": "E85",
+        "unite": "€/L",
+        "format": "nombre"
+       },
+       {
+        "chemin": "gplc_prix",
+        "libelle": "GPL",
+        "unite": "€/L",
+        "format": "nombre"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "idfm-prim": {
+   "nom": "Île-de-France Mobilités (PRIM)",
+   "editeur": "Île-de-France Mobilités",
+   "categorie": "Transports",
+   "description": "Arrêts de métro, RER, tram, bus et Transilien sur une carte, prochains départs en temps réel et perturbations.",
+   "url": "https://prim.iledefrance-mobilites.fr/marketplace",
+   "chemin_test": "/v2/navitia/places?q=Chatelet&type%5B%5D=stop_area&count=1",
+   "auth": "cle_entete",
+   "nom_cle": "apikey",
+   "cle": "Clé gratuite : compte sur prim.iledefrance-mobilites.fr, puis « Mes jetons d'authentification ». Abonnez le jeton à « Calculateur Île-de-France Mobilités — accès générique (v2) ».",
+   "doc": "https://prim.iledefrance-mobilites.fr/fr/apis/idfm-navitia-general-v2",
+   "note": "Le fournisseur impose la clé dans l'en-tête apikey.",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Transports en Île-de-France",
+    "icone": "train-front",
+    "description": "Cherchez une station ou un arrêt, choisissez-le sur la carte : prochains départs en temps réel et perturbations.",
+    "variables": [
+     {
+      "cle": "lieu",
+      "libelle": "Station ou arrêt",
+      "type": "texte",
+      "defaut": "Châtelet",
+      "exemple": "Gare de Lyon, République…",
+      "obligatoire": true
+     },
+     {
+      "cle": "arret",
+      "libelle": "Arrêt choisi",
+      "type": "texte",
+      "masquee": true,
+      "defaut_depuis": "arrets.places.0.id"
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "arrets",
+      "methode": "GET",
+      "chemin": "/v2/navitia/places",
+      "parametres": {
+       "q": "{{lieu}}",
+       "type[]": "stop_area",
+       "count": "20"
+      }
+     },
+     {
+      "cle": "departs",
+      "methode": "GET",
+      "chemin": "/v2/navitia/stop_areas/{{arret}}/departures",
+      "parametres": {
+       "count": "30",
+       "data_freshness": "realtime",
+       "depth": "1"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "carte",
+      "titre": "Arrêts trouvés — cliquez pour voir les départs",
+      "requete": "arrets",
+      "liste": "places",
+      "lat": "stop_area.coord.lat",
+      "lon": "stop_area.coord.lon",
+      "libelle": "name",
+      "info": "stop_area.administrative_regions.0.name",
+      "action": {
+       "variable": "arret",
+       "chemin": "id"
+      },
+      "hauteur": 380,
+      "zoom": 15
+     },
+     {
+      "type": "valeurs",
+      "titre": "",
+      "requete": "departs",
+      "base": "departures.0.stop_point.stop_area",
+      "champs": [
+       {
+        "chemin": "name",
+        "libelle": "Arrêt"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Prochains départs",
+      "requete": "departs",
+      "liste": "departures",
+      "max": 30,
+      "colonnes": [
+       {
+        "chemin": "display_informations.code",
+        "libelle": "Ligne",
+        "couleur": "display_informations.color"
+       },
+       {
+        "chemin": "display_informations.commercial_mode",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "display_informations.direction",
+        "libelle": "Direction"
+       },
+       {
+        "chemin": "stop_date_time.departure_date_time",
+        "libelle": "Départ",
+        "format": "delai"
+       },
+       {
+        "chemin": "stop_date_time.departure_date_time",
+        "libelle": "Heure",
+        "format": "heure"
+       },
+       {
+        "chemin": "stop_point.name",
+        "libelle": "Quai"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Perturbations",
+      "requete": "departs",
+      "liste": "disruptions",
+      "max": 10,
+      "colonnes": [
+       {
+        "chemin": "severity.name",
+        "libelle": "Gravité"
+       },
+       {
+        "chemin": "messages.0.text",
+        "libelle": "Message"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "ratp-opendata": {
+   "nom": "RATP — données ouvertes",
+   "editeur": "RATP",
+   "categorie": "Transports",
+   "description": "Jeux de données ouverts de la RATP (trafic annuel par station, accessibilité…), portail data.ratp.fr.",
+   "url": "https://data.ratp.fr/api/explore/v2.1",
+   "chemin_test": "/catalog/datasets?limit=1",
+   "auth": "aucune",
+   "cle": "Sans clé.",
+   "doc": "https://data.ratp.fr/api-console/explore/v2.1/",
+   "page": {
+    "format": "api-page/1",
+    "titre": "Trafic des stations RATP",
+    "icone": "chart-column",
+    "description": "Entrants directs par station du réseau ferré RATP (métro, RER), une année au choix.",
+    "variables": [
+     {
+      "cle": "annee",
+      "libelle": "Année",
+      "type": "choix",
+      "defaut": "2021",
+      "valeurs": [
+       {
+        "libelle": "2021",
+        "valeur": "trafic-annuel-entrant-par-station-du-reseau-ferre-2021"
+       },
+       {
+        "libelle": "2020",
+        "valeur": "trafic-annuel-entrant-par-station-du-reseau-ferre-2020"
+       },
+       {
+        "libelle": "2019",
+        "valeur": "trafic-annuel-entrant-par-station-du-reseau-ferre-2019"
+       }
+      ]
+     },
+     {
+      "cle": "nombre",
+      "libelle": "Stations",
+      "type": "choix",
+      "defaut": "30",
+      "valeurs": [
+       "10",
+       "30",
+       "100"
+      ]
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "trafic",
+      "methode": "GET",
+      "chemin": "/catalog/datasets/{{annee}}/records",
+      "parametres": {
+       "order_by": "trafic desc",
+       "limit": "{{nombre}}"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "",
+      "requete": "trafic",
+      "liste": "results",
+      "indicateurs": [
+       {
+        "libelle": "Entrants (stations affichées)",
+        "agregat": "somme",
+        "chemin": "trafic",
+        "format": "entier"
+       },
+       {
+        "libelle": "Moyenne par station",
+        "agregat": "moyenne",
+        "chemin": "trafic",
+        "format": "entier"
+       },
+       {
+        "libelle": "Station la plus fréquentée",
+        "agregat": "max",
+        "chemin": "trafic",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Stations les plus fréquentées",
+      "requete": "trafic",
+      "liste": "results",
+      "forme": "barres_horizontales",
+      "x": "station",
+      "format": "entier",
+      "max": 100,
+      "series": [
+       {
+        "chemin": "trafic",
+        "libelle": "Entrants"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Stations",
+      "requete": "trafic",
+      "liste": "results",
+      "max": 100,
+      "colonnes": [
+       {
+        "chemin": "rang",
+        "libelle": "Rang",
+        "format": "nombre"
+       },
+       {
+        "chemin": "station",
+        "libelle": "Station"
+       },
+       {
+        "chemin": "reseau",
+        "libelle": "Réseau"
+       },
+       {
+        "chemin": "trafic",
+        "libelle": "Entrants",
+        "format": "nombre"
+       },
+       {
+        "chemin": "ville",
+        "libelle": "Ville"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

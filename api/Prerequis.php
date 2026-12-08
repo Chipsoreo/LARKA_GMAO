@@ -50,8 +50,8 @@ final class LarkaPrerequis
         'sqlite'      => '3.24',
         'sqlite_sauvegarde' => '3.27',
         'postgresql'  => '10',
-        'mariadb'     => '10.4.3',   // colonnes TEXT uniques (« long unique », MariaDB 10.4.3)
-        'mysql'       => '8.0.13',   // valeurs par défaut des colonnes TEXT écrites en expression (api/DialecteMysql.php)
+        'mariadb'     => '10.3',
+        'mysql'       => '5.7',
     ];
 
     /** Fin des correctifs de sécurité (php.net/supported-versions, postgresql.org/support/versioning). */
@@ -200,11 +200,6 @@ final class LarkaPrerequis
         $v = preg_match('/^(\d+\.\d+(?:\.\d+)?)/', $brut, $m) ? $m[1] : $brut;
         $min = $estMaria ? $e['mariadb'] : $e['mysql'];
         $nom = $estMaria ? 'MariaDB' : 'MySQL';
-        if (version_compare($v, $min, '<')) {
-            // En dessous, le schéma ne se crée pas : MySQL < 8.0.13 refuse toute valeur par défaut
-            // sur une colonne TEXT, MariaDB < 10.4.3 toute colonne TEXT unique.
-            return ['base', "$nom $v", 'bloquant', "Larka demande $nom $min ou plus récent.", "Mettez $nom à jour, ou utilisez PostgreSQL ou SQLite."];
-        }
         return version_compare($v, $min, '<')
             ? ['base', "$nom $v", 'avertissement', "Versions éprouvées : $nom $min ou plus récent.", "Mettez $nom à jour."]
             : ['base', "$nom $v", 'ok', ''];

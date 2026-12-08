@@ -283,8 +283,9 @@ final class ExtRegistre
                 'risque'       => ExtCapacites::risqueGlobal($man->capacites(),
                                       !empty($man->donnees['declaratif'])),
                 'domaines_reseau' => $man->domainesReseau(),
-                'hooks'        => array_map(fn($h) => ['nom' => $h, 'libelle' => ExtHooks::libelle($h)],
-                                            $man->hooks()),
+                // (Les manifestes n'ont plus de hooks — toujours [] — et la classe ExtHooks
+                // qui en donnait le libellé n'existe plus : le nom sert de libellé.)
+                'hooks'        => array_map(fn($h) => ['nom' => $h, 'libelle' => (string)$h], $man->hooks()),
                 // Deux formes d'ancrage à présenter à l'administrateur : le nom
                 // seul (module à code) ou l'objet paramétrant une primitive
                 // (module déclaratif). Dans le second cas on précise ce que
@@ -904,10 +905,12 @@ final class ExtRegistre
     {
         $moteur = new ExtMoteurDeclaratif($man->id(), $man->declaration(),
                                           $this->db, $this->utilisateur);
-        $jeu = (string)($charge['jeu'] ?? array_key_first($man->declaration()['donnees']));
+        $jeu = (string)($charge['jeu'] ?? array_key_first($man->declaration()['donnees'] ?? []));
 
         return match ($action) {
             'dp_lister'      => $moteur->lister($jeu, $charge),
+            'dp_statistiques' => $moteur->statistiques($jeu, $charge),
+            'dp_api'         => $moteur->api($charge),
             'dp_enregistrer' => $moteur->enregistrer($jeu, $charge),
             'dp_supprimer'   => $moteur->supprimer($jeu, $charge),
             'dp_exporter'    => $moteur->exporter($jeu, $charge),
@@ -1236,6 +1239,13 @@ final class ExtRegistre
                 . 'alarme, puis sa fin. ' . $phrase . '.';
         }
 
+        foreach ($d['apis'] ?? [] as $a) {
+            $actions[] = sprintf('Appellera l\'API « %s » enregistrée dans Configuration → API de l\'organisation, '
+                . 'avec son adresse et ses identifiants (que le module ne voit pas), une fois qu\'un compte qui a l\'onglet API '
+                . 'l\'y aura autorisé. N\'y enverra que ce que l\'utilisateur saisit ; les réponses sont affichées, pas enregistrées.', $a['nom'])
+                . (isset($a['catalogue']) ? ' (Ou l\'API ajoutée depuis l\'entrée « ' . $a['catalogue'] . ' » du catalogue vérifié, quel que soit son nom.)' : '');
+        }
+
         // Ce qu'il ne fera pas : aussi utile que ce qu'il fera, parce que c'est
         // ce que l'administrateur redoute sans oser le demander.
         //
@@ -1246,7 +1256,9 @@ final class ExtRegistre
             $lus === [] ? 'Ne lira ni ne modifiera aucune donnée existante de Larka.'
                         : 'Ne modifiera aucune donnée existante de Larka ; il lit seulement '
                           . 'celles que désignent ses liens (' . implode(', ', array_keys($lus)) . ').',
-            'Ne contactera aucun serveur extérieur.',
+            empty($d['apis']) ? 'Ne contactera aucun serveur extérieur.'
+                              : 'Ne contactera aucun autre serveur que les API de l\'organisation citées, à leur adresse enregistrée ; '
+                                . 'n\'y enverra aucune donnée de Larka.',
             'N\'exécute aucun code : tout ce qui précède est dessiné par Larka.',
         ];
         if (isset($lus['points_connect']) || isset($lus['connexions_connect']) || $mesures) {

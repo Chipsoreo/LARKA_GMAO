@@ -769,19 +769,45 @@ function _planImportKml($db, $user, $etageId, string $content): int {
     return $imported;
 }
 
+/**
+ * Copie une entrée d'archive de plan (KMZ, Shapefile en .zip) vers $sortie (flux ouvert),
+ * au plus 64 Mo.
+ * La taille annoncée par l'archive peut mentir (« bombe » de décompression) : la taille
+ * réelle est comptée pendant la copie, et le fichier refusé au-delà du plafond.
+ */
+function _planZipCopier(\ZipArchive $zip, string $nom, $sortie): void {
+    $max = 64 * 1024 * 1024;   // (pas de const : ce fichier est exécuté avant d'atteindre ses déclarations)
+    $flux = $zip->getStream($nom);
+    if (!$flux) throw new \Exception("Lecture impossible de « $nom » dans l'archive.");
+    try {
+        $n = stream_copy_to_stream($flux, $sortie, $max + 1);
+    } finally {
+        fclose($flux);
+    }
+    if ($n === false) throw new \Exception("Lecture impossible de « $nom » dans l'archive.");
+    if ($n > $max) throw new \Exception("« $nom » dépasse " . ($max / 1048576) . " Mo une fois décompressé : archive refusée.");
+}
+
 function _planImportKmz($db, $user, $etageId, string $tmpPath): int {
     if (!class_exists('ZipArchive')) throw new \Exception('Extension PHP zip non disponible.');
     $zip = new \ZipArchive();
     if ($zip->open($tmpPath) !== true) throw new \Exception('KMZ illisible.');
     $imported = 0;
-    for ($i = 0; $i < $zip->numFiles; $i++) {
-        $name = $zip->getNameIndex($i);
-        if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'kml') {
-            $content = $zip->getFromIndex($i);
-            $imported += _planImportKml($db, $user, $etageId, $content);
+    try {
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'kml') {
+                $tampon = fopen('php://temp', 'w+b');
+                _planZipCopier($zip, $name, $tampon);
+                rewind($tampon);
+                $content = (string)stream_get_contents($tampon);
+                fclose($tampon);
+                $imported += _planImportKml($db, $user, $etageId, $content);
+            }
         }
+    } finally {
+        $zip->close();
     }
-    $zip->close();
     return $imported;
 }
 
@@ -824,37 +850,42 @@ function _planImportShapefile($db, $user, $etageId, string $tmpPath, string $ext
     // Si zip : extraire les fichiers .shp et .dbf dans un dossier temporaire
     $shpPath = null; $dbfPath = null;
     $cleanup = [];
-    if ($ext === 'zip') {
-        if (!class_exists('ZipArchive')) throw new \Exception('Extension PHP zip non disponible.');
-        $zip = new \ZipArchive();
-        if ($zip->open($tmpPath) !== true) throw new \Exception('ZIP illisible.');
-        $tmpDir = sys_get_temp_dir() . '/shp_' . uniqid();
-        @mkdir($tmpDir);
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $n = $zip->getNameIndex($i);
-            $extE = strtolower(pathinfo($n, PATHINFO_EXTENSION));
-            if (in_array($extE, ['shp','dbf','shx'])) {
-                $base = basename($n);
-                $dest = $tmpDir . '/' . $base;
-                copy('zip://' . $tmpPath . '#' . $n, $dest);
-                $cleanup[] = $dest;
-                if ($extE === 'shp') $shpPath = $dest;
-                if ($extE === 'dbf') $dbfPath = $dest;
+    try {
+        if ($ext === 'zip') {
+            if (!class_exists('ZipArchive')) throw new \Exception('Extension PHP zip non disponible.');
+            $zip = new \ZipArchive();
+            if ($zip->open($tmpPath) !== true) throw new \Exception('ZIP illisible.');
+            $tmpDir = sys_get_temp_dir() . '/shp_' . bin2hex(random_bytes(8));
+            if (!@mkdir($tmpDir, 0700)) { $zip->close(); throw new \Exception('Dossier temporaire indisponible.'); }
+            $cleanup[] = $tmpDir;
+            try {
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $n = $zip->getNameIndex($i);
+                    $extE = strtolower(pathinfo($n, PATHINFO_EXTENSION));
+                    if (in_array($extE, ['shp','dbf','shx'])) {
+                        $dest = $tmpDir . '/' . preg_replace('/[^A-Za-z0-9._-]/', '_', basename($n));
+                        array_unshift($cleanup, $dest);
+                        $sortie = fopen($dest, 'wb');
+                        if (!$sortie) throw new \Exception('Écriture temporaire impossible.');
+                        try { _planZipCopier($zip, $n, $sortie); } finally { fclose($sortie); }
+                        if ($extE === 'shp') $shpPath = $dest;
+                        if ($extE === 'dbf') $dbfPath = $dest;
+                    }
+                }
+            } finally {
+                $zip->close();
             }
+            if (!$shpPath) throw new \Exception('ZIP ne contient pas de .shp');
+        } else {
+            $shpPath = $tmpPath;
         }
-        $zip->close();
-        $cleanup[] = $tmpDir;
-        if (!$shpPath) throw new \Exception('ZIP ne contient pas de .shp');
-    } else {
-        $shpPath = $tmpPath;
+
+        // Lire le .shp (format binaire ESRI)
+        return _parseShapefile($db, $user, $etageId, $shpPath, $dbfPath);
+    } finally {
+        // Nettoyage, y compris après une erreur (fichiers d'abord, dossier ensuite)
+        foreach ($cleanup as $p) { is_dir($p) ? @rmdir($p) : @unlink($p); }
     }
-
-    // Lire le .shp (format binaire ESRI)
-    $imported = _parseShapefile($db, $user, $etageId, $shpPath, $dbfPath);
-
-    // Cleanup
-    foreach ($cleanup as $p) { is_dir($p) ? @rmdir($p) : @unlink($p); }
-    return $imported;
 }
 
 function _parseShapefile($db, $user, $etageId, string $shpPath, ?string $dbfPath): int {

@@ -432,7 +432,10 @@ if ($action === 'ext_relancer' && $method === 'POST') {
     $user = require_auth(); require_role($user, ['Admin', 'Gestionnaire']);
     $id = (string)(get_body()['extension'] ?? '');
     if (!preg_match('/^[a-z0-9\-]+\.[a-z0-9\-]+$/', $id)) json_error('Identifiant invalide.', 400);
-    ExtRegistre::instance()->relancer($id, (string)($user['Login'] ?? '?'));
+    // Un module absent n'est pas une panne du serveur : on le dit (l'exception non
+    // rattrapée répondait « Erreur de configuration », code 500).
+    try { ExtRegistre::instance()->relancer($id, (string)($user['Login'] ?? '?')); }
+    catch (\RuntimeException $e) { json_error($e->getMessage(), 400); }
     json_ok('OK');
 }
 

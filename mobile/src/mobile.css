@@ -1,0 +1,277 @@
+/* Larka mobile — ce que l'app ajoute à l'interface de Larka. */
+
+/* Note de premier lancement et lien « Données de cet appareil » (écran de connexion). */
+.lkm-note {
+  margin: 0 0 16px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(59, 130, 246, .16); border: 1px solid rgba(96, 165, 250, .45);
+  color: #dbeafe; font-size: 13px; line-height: 1.45; text-align: left;
+}
+.lkm-lien {
+  display: block; width: 100%; margin-top: 14px; padding: 10px 8px; min-height: 44px;
+  background: none; border: 0; color: rgba(255, 255, 255, .6); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+
+/* Panneau « Données de cet appareil ». */
+.lkm-fond {
+  position: fixed; inset: 0; z-index: 100000; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(2, 6, 23, .6);
+}
+.lkm-feuille {
+  width: 100%; max-width: 520px; box-sizing: border-box; max-height: 90vh; overflow: auto;
+  padding: 22px 20px calc(18px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0;
+  background: #1e293b; color: #e2e8f0; font-size: 14px; line-height: 1.5;
+}
+.lkm-feuille h2 { margin: 0 0 8px; font-size: 18px; color: #fff; }
+.lkm-feuille p { margin: 0 0 14px; }
+.lkm-feuille .lkm-petit { font-size: 12px; color: rgba(226, 232, 240, .65); }
+.lkm-feuille .lkm-etat { min-height: 1.5em; color: #93c5fd; }
+.lkm-bouton {
+  display: block; width: 100%; min-height: 48px; margin: 0 0 10px; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .06); color: #fff;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.lkm-bouton.lkm-principal { background: #2563eb; border-color: #2563eb; }
+.lkm-bouton.lkm-discret { border-color: transparent; background: none; color: rgba(226, 232, 240, .7); font-weight: 400; margin-bottom: 0; }
+.lkm-bouton:disabled { opacity: .55; cursor: default; }
+.lkm-bouton.lkm-alerte { background: rgba(245, 158, 11, .18); border-color: rgba(245, 158, 11, .6); color: #fde68a; }
+.lkm-feuille h3 { margin: 18px 0 8px; font-size: 15px; color: #fff; }
+
+/* Serveur central (synchronisation). */
+.lkm-synchro { margin: 0 0 6px; padding: 2px 0 8px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.lkm-synchro .lkm-erreur, .lkm-feuille .lkm-erreur { color: #fca5a5; }
+.lkm-liste { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 12px; font-size: 13px; }
+.lkm-liste dt { color: rgba(226, 232, 240, .65); }
+.lkm-liste dd { margin: 0; word-break: break-word; }
+.lkm-formulaire label { display: block; margin: 0 0 10px; font-size: 13px; color: rgba(226, 232, 240, .8); }
+.lkm-formulaire input, .lkm-synchro select {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; min-height: 44px; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, .2); background: #0f172a; color: #fff; font: inherit; font-size: 15px;
+}
+.lkm-synchro select { width: auto; min-width: 120px; margin: 0; }
+.lkm-details { margin: 0 0 12px; font-size: 13px; }
+.lkm-details summary { cursor: pointer; min-height: 32px; }
+.lkm-details ul { margin: 6px 0 0; padding-left: 18px; }
+.lkm-table, .lkm-fiche { padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .08); }
+.lkm-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lkm-ligne small, .lkm-fiche small { color: rgba(226, 232, 240, .65); }
+.lkm-fiches { padding-left: 10px; }
+.lkm-champ { display: block; margin-top: 2px; word-break: break-word; }
+.lkm-paire { display: flex; gap: 8px; margin-top: 6px; }
+.lkm-mini {
+  min-height: 36px; padding: 6px 10px; margin-top: 6px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .06); color: #fff; font: inherit; font-size: 13px; cursor: pointer;
+}
+
+/* Lien de soutien (paiement externe) : masqué dans l'app — les magasins
+   d'applications encadrent ces liens ; il reste présent sur la version web. */
+html.larka-mobile #loginSupport { display: none !important; }
+
+/* ── Toujours masqué dans l'app ──────────────────────────────────────────────
+   Depuis Larka 4.0.0 les gestionnaires d'événements sont déclarés dans
+   « data-lk-click » (plus d'attribut onclick : politique de sécurité du contenu). */
+html.larka-mobile [data-lk-click*="switchConfigTab('serveur')"],   /* Réglages du serveur, SMTP, mises à jour */
+html.larka-mobile #loginScreen [data-lk-click*="showForgotPassword"],    /* réinitialisation par courriel */
+html.larka-mobile #dashPresence,                                   /* « personnes connectées » : pas de présence réseau dans l'app */
+html.larka-mobile .form-group:has(> label > #saBrandKofi),         /* Personnalisation : lien de soutien, jamais dans l'app */
+html.larka-mobile #saPrevSupport
+{ display: none !important; }
+
+/* ── Sans serveur central (html.larka-autonome, posé par pont.js) ─────────────
+   Masqués, pas supprimés : les écrans restent dans l'app et fonctionnent ; relier
+   l'appareil à un serveur Larka les fait réapparaître. Les entrées de MENU sont
+   retirées par le moteur (modules fermés, moteur.js : PAGES_SANS_SERVEUR) ; ici,
+   ce qui vit ailleurs que dans le menu. Le scanner n'est pas concerné. */
+/* Demandes d'intervention : tuile, carte du tableau de bord, barre du bas. */
+html.larka-autonome .stats-grid > .stat-card:has(.lk-file-pen-line),
+html.larka-autonome .dashboard-grid > .card:has(#dbTab_tech),
+html.larka-autonome #bottomNav .bottom-nav-item[data-lk-click*='navigate("demandes")'],
+/* Configuration : comptes, notes d'information, notifications, inventaire des agents,
+   plans pour les demandeurs — tous pensés pour plusieurs utilisateurs. */
+html.larka-autonome .cfg-tab[data-lk-click*="switchConfigTab('comptes')"],
+html.larka-autonome .mobile-menu-item[data-lk-click*='mobileMenuNavigate("utilisateurs")'],
+html.larka-autonome .cfg-tab[data-lk-click*="switchConfigTab('notes')"],
+html.larka-autonome .cfg-tab[data-lk-click*="switchConfigTab('notifications')"],
+html.larka-autonome .cfg-tab[data-lk-click*="switchConfigTab('inventaire')"],
+html.larka-autonome .cfg-tab[data-lk-click*="switchConfigTab('plans')"],
+/* Configuration → Listes → « Demandes » (catégories des demandes d'intervention). */
+html.larka-autonome [data-lk-click*='_listesSubTab="demandes"'],
+/* Cloche des notifications (demandes reçues, rappels destinés aux autres comptes). */
+html.larka-autonome #notifBellWrap
+{ display: none !important; }
+
+/* Serveur central : appairage par QR code, fusion. */
+.lkm-verif { margin: 8px 0 14px; text-align: center; font-size: 40px; font-weight: 700; letter-spacing: 6px; color: #fff; font-variant-numeric: tabular-nums; }
+.lkm-camera { position: relative; overflow: hidden; margin: 0 0 10px; border-radius: 12px; background: #000; aspect-ratio: 1 / 1; max-height: 50vh; }
+.lkm-camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lkm-bilan { margin: 0 0 12px; padding-left: 20px; font-size: 14px; }
+.lkm-bilan li { margin: 3px 0; }
+.lkm-protege { color: #93c5fd; max-width: 50%; text-align: right; }
+.lkm-fiche.lkm-different > .lkm-ligne > span { color: #fde68a; }
+.lkm-fiche select, .lkm-table select { flex-shrink: 0; }
+#btnAppareilsMobiles { display: none !important; }   /* écran du serveur : sans objet dans l'app */
+#btnAppareilsMobilesCfg { display: none !important; }
+.lkm-paire.lkm-colonne { flex-direction: column; }
+.lkm-paire.lkm-colonne .lkm-mini { margin-top: 0; text-align: left; }
+.lkm-maj { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: rgba(34, 197, 94, .14); border: 1px solid rgba(34, 197, 94, .5); }
+.lkm-maj b { display: block; color: #bbf7d0; }
+.lkm-maj small { display: block; margin: 4px 0 8px; color: rgba(226, 232, 240, .75); }
+.lkm-maj .lkm-bouton { margin-bottom: 0; }
+
+/* Personnalisation : deux onglets (pont.js, ongletsPerso). */
+.lkm-onglets { display: flex; gap: 6px; margin: 0 0 16px; padding: 4px; border-radius: 12px; background: var(--gray-bg, #eef2f7); }
+.lkm-onglets button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 10px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--gray-text, #64748b); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.lkm-onglets button .icon { display: inline-flex; }
+.lkm-onglets button[aria-selected="true"] { background: var(--white, #fff); color: var(--navy, #1b3a5c); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+#uiPrefsPanel.lkm-panneau-integre {
+  position: static !important; width: auto !important; max-height: none !important; box-shadow: none !important;
+  border-radius: 14px !important; z-index: auto !important;
+}
+#uiPrefsPanel.lkm-panneau-integre > div:first-child button { display: none; }   /* pas de « fermer » dans une page */
+
+/* ═══ Téléphone : écrans repensés pour le pouce (≤ 640 px) ════════════════════
+   Les écrans de Larka sont dessinés pour un poste de travail. Sur un téléphone, on garde
+   leur contenu et leurs actions, mais : listes en cartes, barres d'outils sur une ligne
+   qui défile, marges resserrées, grilles en une colonne, cibles tactiles de 40 px. */
+@media (max-width: 640px) {
+  html.larka-mobile .content { padding: 8px 8px calc(78px + env(safe-area-inset-bottom, 0)); }
+  html.larka-mobile .content .card { padding: 12px; border-radius: 14px; margin-bottom: 10px; }
+  html.larka-mobile .card-header { flex-wrap: wrap; gap: 8px; }
+  html.larka-mobile .card-title { font-size: 15px; }
+
+  /* ── Barres d'outils des listes : recherche sur toute la largeur, boutons compacts dessous ── */
+  html.larka-mobile .search-bar { display: flex; flex-wrap: wrap !important; gap: 6px !important; margin-bottom: 8px; }
+  html.larka-mobile .search-bar > * { flex: 0 0 auto; }
+  html.larka-mobile .search-bar > .search-input-wrap { flex: 0 0 100%; max-width: none !important; }
+  html.larka-mobile .search-bar .btn, html.larka-mobile .search-bar select.form-control { min-height: 38px; white-space: nowrap; }
+  html.larka-mobile .search-input { min-height: 44px; font-size: 15px; }
+
+  html.larka-mobile .search-bar .btn:not(.lkm-fab), html.larka-mobile .search-bar select.form-control { font-size: 12.5px; padding: 6px 10px; }
+  /* Bouton de création : flottant, en bas à droite, au-dessus de la barre de navigation. */
+  html.larka-mobile .search-bar .btn.lkm-fab {
+    position: fixed; z-index: 140; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    min-height: 52px; padding: 0 20px; border-radius: 26px; font-size: 15px; box-shadow: 0 6px 18px rgba(37, 99, 235, .38);
+  }
+  /* (la dernière carte ne doit pas finir sous le bouton flottant) */
+  html.larka-mobile .content:has(.lkm-fab) { padding-bottom: calc(140px + env(safe-area-inset-bottom, 0)); }
+
+  /* ── Listes : chaque ligne devient une carte (pont.js pose les noms de colonnes) ── */
+  html.larka-mobile .table-wrap:has(> table.lkm-cartes) { overflow: visible; border: 0; background: none; }
+  html.larka-mobile table.lkm-cartes { display: block; width: 100% !important; min-width: 0 !important; border: 0; background: none; }
+  html.larka-mobile table.lkm-cartes > thead { display: none; }
+  html.larka-mobile table.lkm-cartes > tbody { display: flex; flex-direction: column; gap: 8px; }
+  html.larka-mobile table.lkm-cartes > tbody > tr {
+    position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 12px 14px;
+    border: 1px solid var(--gray-border, #e2e8f0); border-radius: 12px; background: var(--white, #fff);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td {
+    display: block; min-width: 0; width: auto !important; max-width: none !important; padding: 0 !important; border: 0 !important;
+    text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.35;
+  }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td[data-lkm-label]::before {
+    content: attr(data-lkm-label); display: block; margin-bottom: 1px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--gray-text, #64748b);
+  }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-titre { grid-column: 1 / -1; font-size: 15.5px; font-weight: 700; padding-right: 34px !important; }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-large { grid-column: 1 / -1; }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-sel { position: absolute; top: 10px; right: 10px; }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-sel input { width: 22px !important; height: 22px !important; }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-actions {
+    grid-column: 1 / -1; display: flex !important; justify-content: flex-end; flex-wrap: wrap; gap: 6px;
+    margin-top: 2px; padding-top: 8px !important; border-top: 1px solid var(--gray-border, #e2e8f0) !important;
+  }
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-actions .actions-col { display: flex; gap: 6px; }
+  html.larka-mobile table.lkm-cartes .icon-btn { width: 40px; height: 40px; }
+  /* Une valeur vide (« — ») n'apprend rien : la case disparaît de la carte. */
+  html.larka-mobile table.lkm-cartes > tbody > tr > td:empty,
+  html.larka-mobile table.lkm-cartes > tbody > tr > td.lkm-vide { display: none; }
+  /* Pied de tableau (totaux) : une carte de plus. */
+  html.larka-mobile table.lkm-cartes > tfoot { display: block; }
+  html.larka-mobile table.lkm-cartes > tfoot > tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 14px; }
+  html.larka-mobile table.lkm-cartes > tfoot > tr > td { padding: 0 !important; border: 0 !important; }
+
+  /* ── Grilles posées en dur (deux ou trois colonnes) : une colonne ── */
+  html.larka-mobile .content [style*="grid-template-columns:1fr 1fr"],
+  html.larka-mobile .content [style*="grid-template-columns: 1fr 1fr"],
+  html.larka-mobile .content [style*="grid-template-columns:repeat(2"],
+  html.larka-mobile .content [style*="grid-template-columns:repeat(3"],
+  html.larka-mobile .content [style*="grid-template-columns: repeat(2"],
+  html.larka-mobile .content [style*="grid-template-columns: repeat(3"],
+  html.larka-mobile .content .dashboard-grid { grid-template-columns: 1fr !important; }
+  /* …sauf les tuiles chiffrées, lisibles à deux de front. */
+  html.larka-mobile .content .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html.larka-mobile .content * { min-width: 0; }
+  html.larka-mobile .content img, html.larka-mobile .content svg, html.larka-mobile .content canvas { max-width: 100%; }
+
+  /* ── Rangées posées en dur (display:flex) : elles passent à la ligne plutôt que de
+        déborder hors de l'écran ; une recherche y prend toute la largeur ── */
+  html.larka-mobile .content [style*="display:flex"], html.larka-mobile .content [style*="display: flex"] { flex-wrap: wrap; }
+  html.larka-mobile .content [style*="display:flex"] > .search-input-wrap { flex: 1 1 100% !important; max-width: none !important; }
+
+  /* ── Onglets d'écran (Énergie, Archives, Configuration…) : une ligne qui défile ── */
+  html.larka-mobile .cfg-tabs, html.larka-mobile .tabs { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  html.larka-mobile .cfg-tab, html.larka-mobile .tab { flex: 0 0 auto; white-space: nowrap; }
+
+  /* ── Cibles tactiles ── */
+  html.larka-mobile .content .btn { min-height: 40px; }
+  html.larka-mobile .content .btn-sm { min-height: 36px; }
+  html.larka-mobile .content select.form-control, html.larka-mobile .content input.form-control { min-height: 44px; }
+
+  /* Personnalisation → Interface : position et taille de la barre latérale, sans objet sur téléphone. */
+  html.larka-mobile #uiPrefsPanel.lkm-panneau-integre > div:nth-child(2) { display: none; }
+}
+
+/* ═══ Tableau de bord sur téléphone ═══════════════════════════════════════════ */
+@media (max-width: 640px) {
+  /* Tuiles chiffrées : compactes, deux par ligne ; la tuile détaillée sur toute la ligne (pont.js). */
+  html.larka-mobile .stats-grid { gap: 8px !important; margin-bottom: 10px; }
+  html.larka-mobile .stats-grid .stat-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px !important; min-height: 0; border-radius: 14px; }
+  html.larka-mobile .stats-grid .stat-icon { width: 36px; height: 36px; min-width: 36px; border-radius: 10px; font-size: 17px; }
+  html.larka-mobile .stats-grid .stat-value { font-size: 21px !important; line-height: 1.1; }
+  html.larka-mobile .stats-grid .stat-label { font-size: 11.5px !important; line-height: 1.25; }
+  html.larka-mobile .stats-grid .stat-card.lkm-tuile-large { grid-column: 1 / -1; }
+  html.larka-mobile .stats-grid .stat-detail { font-size: 11.5px; margin-top: 2px; }
+
+  /* Cartes du tableau de bord : en-tête sur deux lignes nettes (titre, puis commandes). */
+  html.larka-mobile .dashboard-grid .card > .card-header { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+  html.larka-mobile .dashboard-grid .card > .card-header .btn { flex: 0 0 auto; }
+  html.larka-mobile #dbIntCarte > .card-header { flex-direction: column; align-items: stretch; }
+  html.larka-mobile #dbIntCarte > .card-header > div:last-child { display: flex; flex-wrap: nowrap !important; gap: 8px; align-items: center; justify-content: space-between; }
+  /* Sélecteur Prévues / En retard / En cours : un vrai segmenté, pleine largeur. */
+  html.larka-mobile #dbIntCarte .card-header > div:last-child > div:first-child { flex: 1; display: flex; border-radius: 10px !important; }
+  html.larka-mobile #dbIntCarte .card-header > div:last-child > div:first-child { flex-wrap: nowrap !important; }
+  html.larka-mobile #dbIntCarte .card-header > div:last-child > div:first-child > button { flex: 1; flex-wrap: nowrap !important; white-space: nowrap; justify-content: center; min-height: 38px; padding: 4px 6px !important; font-size: 12.5px !important; }
+  /* « Voir tout » remonte sur la ligne du titre ; le sélecteur prend toute la largeur, sans icônes. */
+  html.larka-mobile #dbIntCarte > .card-header { position: relative; }
+  html.larka-mobile #dbIntCarte .card-header > div:last-child > .btn { position: absolute; top: 10px; right: 0; min-height: 34px; }
+  html.larka-mobile #dbIntCarte .card-header > div:last-child > div:first-child > button > i.lk { display: none; }
+  /* Types (Tous, Curatives, Préventif…) : une seule ligne qui défile. */
+  html.larka-mobile #dbIntTypes { flex-wrap: nowrap !important; overflow-x: auto; padding: 0 4px !important; scrollbar-width: none; }
+  html.larka-mobile #dbIntTypes::-webkit-scrollbar { display: none; }
+  html.larka-mobile #dbIntTypes > button { flex: 0 0 auto; white-space: nowrap; }
+
+  /* Interventions du tableau de bord : cartes compactes — date et retard sur une ligne,
+     description en titre, société dessous, boutons « Date » / « Réalisé » empilés à droite. */
+  html.larka-mobile #dbIntCarte table.lkm-cartes > tbody { gap: 6px; padding-top: 8px; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes > tbody > tr { grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td::before { display: none !important; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td.lkm-titre { grid-column: 1; grid-row: 1; display: flex !important; flex-wrap: wrap; gap: 2px 8px; align-items: baseline;
+    font-size: 12.5px; font-weight: 600; padding-right: 0 !important; color: var(--gray-text, #64748b); }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td.lkm-titre > div { font-size: 12px !important; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td[data-lkm-label="Description"] { grid-column: 1; grid-row: 2; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td[data-lkm-label="Description"] > div { font-size: 14px !important; font-weight: 600 !important; color: var(--text, #0f172a); }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td[data-lkm-label="Société"],
+  html.larka-mobile #dbIntCarte table.lkm-cartes td[data-lkm-label="Qui"] { grid-column: 1; font-size: 12px; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td.lkm-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; padding: 0 !important; border-top: 0 !important; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td.lkm-actions > div { flex-direction: column; gap: 6px !important; }
+  html.larka-mobile #dbIntCarte table.lkm-cartes td.lkm-actions .btn { min-height: 34px; min-width: 88px; justify-content: center; }
+
+  /* Autres listes du tableau de bord (demandes, contrats…) : lignes denses, sans libellés. */
+  html.larka-mobile .dashboard-grid table.lkm-cartes:not(#dbIntCarte table) > tbody > tr { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 10px 12px; }
+  html.larka-mobile .dashboard-grid table.lkm-cartes:not(#dbIntCarte table) td::before { display: none !important; }
+  html.larka-mobile .dashboard-grid table.lkm-cartes:not(#dbIntCarte table) td.lkm-titre { flex: 1 1 100%; font-size: 14px; }
+}

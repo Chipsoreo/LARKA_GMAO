@@ -43,8 +43,6 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/DialecteMysql.php';
-
 /**
  * Connexion PDO qui note les écritures pour la synchronisation.
  *
@@ -88,7 +86,6 @@ final class SynchroPdo extends PDO
         // lastval() vers SynchroJournal, et l'identifiant rendu par add*() était
         // celui de la note (facture « introuvable » dès qu'un appareil est relié).
         if ($this->notes && !preg_match('/^\s*(SAVEPOINT|RELEASE|ROLLBACK\s+TO)\b/i', (string)$sql)) Synchro::vider($this);
-        $sql = DialecteMysql::traduire($this, (string)$sql);   // schéma : tournures MariaDB refusées par MySQL
         Synchro::avantEcriture($this, (string)$sql);
         $n = parent::exec($sql);
         if ($n !== false) Synchro::noter($this, (string)$sql, []);

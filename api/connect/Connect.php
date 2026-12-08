@@ -68,6 +68,7 @@ final class Connect
         require_once __DIR__ . '/Batiments.php';
         require_once __DIR__ . '/Releveur.php';
         require_once __DIR__ . '/Reconnaissance.php';
+        require_once __DIR__ . '/Har.php';
         ConnectPilotes::charger();
     }
 
@@ -147,7 +148,12 @@ final class Connect
     public static function organisationCourante(): string
     {
         if (class_exists('TenantResolver') && TenantResolver::isMultiTenant()) {
-            return (string)($_SESSION['tenant_key'] ?? $_SESSION['forced_tenant'] ?? 'default');
+            // L'organisation résolue par config.php pour cette requête (session, bascule du Super
+            // Admin, ou adresse du site) : sans elle, une organisation reconnue par son adresse
+            // (sans clé en session) tombait sur « default » — et sur la liste blanche d'une autre.
+            $k = (string)($GLOBALS['_currentTenantKey'] ?? '');
+            if ($k !== '') return $k;
+            return (string)($_SESSION['forced_tenant'] ?? $_SESSION['tenant_key'] ?? 'default');
         }
         return 'default';
     }

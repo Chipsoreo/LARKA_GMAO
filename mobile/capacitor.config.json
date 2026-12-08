@@ -1,0 +1,19 @@
+{
+  "appId": "app.larka.gmao",
+  "appName": "Larka",
+  "webDir": "www",
+  "backgroundColor": "#0a1628",
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 400,
+      "backgroundColor": "#0a1628",
+      "showSpinner": false
+    }
+  }
+}

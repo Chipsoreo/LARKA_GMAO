@@ -424,6 +424,13 @@ if ($action === 'factures') {
         if (!$fAct) json_error('Facture introuvable.', 404);
         [$corps, $errF, $ignores] = FacturesVentilation::corpsModification($fAct, get_body());
         if ($errF !== null) json_error($errF, 400);
+        // Champ absent du corps : valeur actuelle. La fiche d'intervention modifie l'en-tête de la
+        // facture sans envoyer son commentaire : il était effacé à chaque fois.
+        foreach (['numero' => 'Numero', 'typeBudget' => 'TypeBudget', 'numeroEJ' => 'NumeroEJ', 'dateEJ' => 'DateEJ',
+                  'montantHT' => 'MontantHT', 'montantTTC' => 'MontantTTC', 'fournisseur' => 'Fournisseur',
+                  'dateFacture' => 'DateFacture', 'commentaire' => 'Commentaire'] as $_k => $_col) {
+            if (!array_key_exists($_k, $corps)) $corps[$_k] = $fAct[$_col] ?? $fAct[strtolower($_col)] ?? null;
+        }
         if ($ignores && class_exists('SecurityLog')) {
             SecurityLog::audit('facture_chorus_modif_refusee', ['login' => (string)($user['Login'] ?? ''), 'role' => (string)($user['Role'] ?? ''),
                 'target_action' => 'facture #' . (int)$id, 'success' => false, 'reason' => 'montants Chorus Pro non modifiables']);
@@ -501,10 +508,12 @@ if ($action === 'interv_factures') {
     }
     if ($method==='PUT')    {
         if ($id === null) json_error('Identifiant de liaison manquant.');
-        $lien = $db->fetchOne('SELECT FactureId, InterventionId FROM FactureInterventions WHERE Id = :id', ['id' => (int)$id]);
+        $lien = $db->fetchOne('SELECT FactureId, InterventionId, Libelle FROM FactureInterventions WHERE Id = :id', ['id' => (int)$id]);
         // La ligne doit appartenir à l'intervention de l'URL (pas de modification d'une ligne quelconque par son Id).
         if (!$lien || (int)($lien['InterventionId'] ?? $lien['interventionid'] ?? 0) !== $intervId) json_error('Liaison introuvable.', 404);
         $body = get_body();
+        // Libellé absent du corps (la fiche d'intervention n'envoie que le montant) : conservé, plus effacé.
+        if (!array_key_exists('libelle', $body)) $body['libelle'] = (string)($lien['Libelle'] ?? $lien['libelle'] ?? '');
         $body['factureId'] = (int)($lien['FactureId'] ?? $lien['factureid'] ?? 0);
         $body = _facture_ventilation_controlee($db, $body, (int)$id);
         $db->updateFactureLigne($id, $body); json_ok('OK');

@@ -2054,6 +2054,28 @@ const LarkaDeclaratif = (() => {
       return;
     }
 
+    // Page « api » : les API de l'organisation que le module déclare, dessinées comme une
+    // page d'API (saisies, indicateurs, graphiques). Les requêtes partent du serveur (dp_api).
+    if ((page.vue || {}).type === 'api') {
+      conteneur.innerHTML = '';
+      const cadre = document.createElement('div');
+      cadre.style.cssText = 'display:grid;gap:0';
+      if (page.vue.description) {
+        const d = document.createElement('div');
+        d.className = 'card';
+        d.style.marginBottom = '14px';
+        d.innerHTML = `<div class="card-body" style="font-size:13px;white-space:pre-wrap;color:var(--text-mid)">${esc(page.vue.description)}</div>`;
+        cadre.appendChild(d);
+      }
+      conteneur.appendChild(cadre);
+      if (typeof LarkaApiPages === 'undefined' || !LarkaApiPages.rendreCorps) { cadre.textContent = 'Affichage des pages d\'API indisponible.'; return; }
+      LarkaApiPages.rendreCorps(cadre, page.vue, 'module:' + (decl.identifiant || '') + ':' + page.cle, async variables => {
+        const rep = await api.appel('dp_api', { page_cle: page.cle, variables });
+        return rep?.data ?? rep;
+      });
+      return;
+    }
+
     const vue    = page.vue;
     const style  = apparence(decl);
     const padding = style.densite === 'Compact' ? '4px 8px' : '9px 12px';
@@ -2078,8 +2100,10 @@ const LarkaDeclaratif = (() => {
              placeholder="${esc(c.libelle)}">`;
     }).join('');
 
+    // Page de synthèse sans filtre ni action : pas de barre d'outils vide au-dessus des graphiques.
+    const barreVide = vue.type === 'statistiques' && !filtres && !vue.recherche.length && !vue.actions.length;
     conteneur.innerHTML = `
-      <div class="card"><div class="card-body">
+      <div class="card"${barreVide ? ' style="display:none"' : ''}><div class="card-body">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           ${vue.recherche.length ? `<input id="dp-q" class="form-control"
             style="flex:1;min-width:220px" placeholder="Rechercher…">` : ''}
@@ -2095,7 +2119,8 @@ const LarkaDeclaratif = (() => {
         </div>
         <div id="dp-stat" style="font-size:12px;color:var(--gray-text);margin-top:8px"></div>
       </div></div>
-      <div id="dp-corps" style="margin-top:14px">Chargement…</div>
+      ${vue.statistiques ? '<div id="dp-stats" style="margin-top:14px"></div>' : ''}
+      <div id="dp-corps" style="margin-top:14px${vue.type === 'statistiques' ? ';display:none' : ''}">Chargement…</div>
       <div id="dp-fichiers"></div>`;
 
     const $ = (s) => conteneur.querySelector(s);
@@ -2119,10 +2144,41 @@ const LarkaDeclaratif = (() => {
         .map(e => [e.dataset.filtre, e.value]).filter(([, v]) => v !== '')),
     });
 
+    /**
+     * Statistiques de la page (indicateurs, graphiques, tableaux) : calculées par le
+     * serveur sur tout le jeu, avec les filtres de la page. Relues quand les filtres
+     * changent ou que le nombre de fiches bouge (création, suppression) — pas à chaque
+     * changement de page de la liste.
+     */
+    let _cleStats = null;
+    async function chargerStats(total) {
+      const zone = $('#dp-stats');
+      if (!zone || typeof LarkaGraphiques === 'undefined') return;
+      const c = charge();
+      const cle = JSON.stringify([c.filtres, total]);
+      if (cle === _cleStats) return;
+      _cleStats = cle;
+      try {
+        const rep = await api.appel('dp_statistiques', { jeu: c.jeu, page_cle: page.cle, filtres: c.filtres });
+        zone.innerHTML = LarkaGraphiques.panneau(rep?.data ?? rep);
+        LarkaGraphiques.activer(zone);
+      } catch (e) {
+        zone.innerHTML = `<div class="card"><div class="card-body" style="color:var(--red)">Statistiques indisponibles : ${esc(e.message || e)}</div></div>`;
+        _cleStats = null;
+      }
+    }
+
     async function charger() {
+      if (vue.type === 'statistiques') {
+        // Page de synthèse : pas de liste, seulement les chiffres et les graphiques.
+        const st = $('#dp-stat'); if (st) st.textContent = '';
+        await chargerStats(0);
+        return;
+      }
       try {
         const rep = await api.appel('dp_lister', charge());
         const d = rep?.data ?? rep;
+        chargerStats(d.total);
 
         // Le compteur doit dire l'assiette : « 5 fiches » sur une page de 5
         // parmi 120 laisserait croire qu'il n'y en a que cinq.

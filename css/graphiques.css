@@ -1,0 +1,66 @@
+/*
+ * SPDX-FileCopyrightText: © 2025-2026 Mickaël Larcin (Chipsoreo)
+ * SPDX-License-Identifier: LicenseRef-Larka-Proprietary
+ */
+/* Larka — graphiques et statistiques (js/graphiques.js).
+   Palette catégorielle à ordre fixe, validée (daltonisme, écarts, contraste) en clair
+   sur #ffffff et en sombre sur #1a2536 ; en clair, quatre teintes passent sous 3:1 :
+   les valeurs restent lisibles en texte (étiquettes, légende chiffrée, « Voir les données »). */
+.lkg-panneau, .lkg-carte {
+  --lkg-1: #257de0; --lkg-2: #f47230; --lkg-3: #00b894; --lkg-4: #f2a600;
+  --lkg-5: #ee7fac; --lkg-6: #008a17; --lkg-7: #6a4ce2; --lkg-8: #ec4647;
+  --lkg-autre: #8a94a6;
+  --lkg-grille: #e6eaf0; --lkg-texte: var(--text, #1a2e4a); --lkg-texte-2: var(--gray-text, #6b7a90);
+  --lkg-surface: var(--card-bg, #fff);
+}
+body.dark-mode .lkg-panneau, body.dark-mode .lkg-carte {
+  --lkg-1: #338ced; --lkg-2: #e76624; --lkg-3: #00a888; --lkg-4: #d28e05;
+  --lkg-5: #e24d8b; --lkg-6: #0aac23; --lkg-7: #9887ef; --lkg-8: #eb6263;
+  --lkg-autre: #6b7486;
+  --lkg-grille: #2a3850; --lkg-texte: #e6edf7; --lkg-texte-2: #9aa8bc;
+}
+.lkg-panneau { margin: 0 0 16px; }
+.lkg-indicateurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.lkg-indicateur { background: var(--lkg-surface); border: 1px solid var(--gray-border, #dde3ec); border-top: 3px solid var(--lkg-1);
+  border-radius: 10px; padding: 12px 14px; }
+.lkg-ind-valeur { font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--lkg-texte); font-variant-numeric: tabular-nums; }
+.lkg-ind-libelle { font-size: 12.5px; color: var(--lkg-texte-2); margin-top: 4px; }
+.lkg-grille-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+.lkg-carte { margin: 0; background: var(--lkg-surface); border: 1px solid var(--gray-border, #dde3ec); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.lkg-carte.lkg-large { grid-column: 1 / -1; }
+.lkg-titre { font-weight: 600; font-size: 14px; color: var(--lkg-texte); margin-bottom: 6px; }
+.lkg-unite { font-weight: 400; color: var(--lkg-texte-2); }
+.lkg-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.lkg-grille { stroke: var(--lkg-grille); stroke-width: 1; }
+.lkg-zero { stroke: var(--lkg-texte-2); stroke-width: 1; }
+.lkg-axe, .lkg-etiq { font-size: 11px; fill: var(--lkg-texte-2); font-variant-numeric: tabular-nums; }
+.lkg-etiq { fill: var(--lkg-texte); }
+.lkg-centre { font-size: 20px; font-weight: 700; fill: var(--lkg-texte); }
+.lkg-marque { stroke: var(--lkg-surface); stroke-width: 1; }
+.lkg-marque:hover { opacity: .85; }
+.lkg-part { stroke-width: 2; }
+.lkg-ligne { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lkg-aire { opacity: .16; }
+.lkg-zone { fill: transparent; }
+.lkg-croix { stroke: var(--lkg-texte-2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.lkg-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--lkg-texte); margin-bottom: 6px; }
+.lkg-leg i, .lkg-leg-parts i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.lkg-secteurs { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.lkg-rond { width: 190px; flex: 0 0 190px; }
+.lkg-leg-parts { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 180px; font-size: 12.5px; color: var(--lkg-texte); }
+.lkg-leg-parts li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; padding: 3px 0; }
+.lkg-leg-parts b { font-variant-numeric: tabular-nums; }
+.lkg-leg-parts em { font-style: normal; color: var(--lkg-texte-2); min-width: 48px; text-align: right; }
+.lkg-donnees { margin-top: 6px; font-size: 12px; }
+.lkg-donnees summary { cursor: pointer; color: var(--lkg-texte-2); }
+.lkg-defile { overflow-x: auto; }
+.lkg-table { width: 100%; border-collapse: collapse; font-size: 12.5px; color: var(--lkg-texte); }
+.lkg-table th, .lkg-table td { padding: 5px 8px; border-bottom: 1px solid var(--lkg-grille); text-align: right; font-variant-numeric: tabular-nums; }
+.lkg-table th:first-child, .lkg-table td:first-child { text-align: left; }
+.lkg-table th { font-weight: 600; color: var(--lkg-texte-2); }
+.lkg-vide, .lkg-note { font-size: 12.5px; color: var(--lkg-texte-2); margin: 8px 0 0; }
+.lkg-bulle { position: fixed; z-index: 10050; display: none; pointer-events: none; background: #111827; color: #f9fafb; font-size: 12px;
+  border-radius: 8px; padding: 7px 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 280px; }
+.lkg-bulle-titre { font-weight: 600; margin-bottom: 3px; }
+.lkg-bulle b { font-variant-numeric: tabular-nums; }
+@media print { .lkg-donnees { display: none; } .lkg-carte { break-inside: avoid; } }

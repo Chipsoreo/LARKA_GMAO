@@ -22,8 +22,8 @@
  *      à revoir à la main : rien n'est corrigé sans --prorata, qui réduit chaque
  *      part dans la même proportion (choix comptable : à faire valider). Une part
  *      de signe contraire n'est jamais corrigée automatiquement.
- *   2. CONNEXIONS LARKA CONNECT que la politique réseau refuse désormais
- *      (métadonnées d'hébergeur, lien local, boucle locale non autorisée…).
+ *   2. CONNEXIONS LARKA CONNECT que la politique réseau refuse désormais (liste
+ *      blanche à compléter dans Super Admin → API & intégrations).
  *   3. COULEURS des plans qui ne sont pas des codes #rrggbb (import GeoJSON/KML
  *      d'avant les correctifs) ; --corriger les remet à la couleur par défaut.
  * Pour le serveur :
@@ -126,7 +126,7 @@ foreach (Connect::organisations() as $org) {
             $dire("   ✗ connexion « {$pa['Nom']} » ($proto, $hote:$port) : $refus");
         }
     }
-    $dire($refusees ? "   $refusees connexion(s) refusée(s) : corrigez leur adresse (boucle locale : connect.autoriser_boucle_locale)."
+    $dire($refusees ? "   $refusees connexion(s) à ouvrir dans la liste blanche (Super Admin → API & intégrations)."
                     : '   ✓ toutes les connexions Larka Connect passent la politique réseau (' . count($pas) . ').');
     $alertes += $refusees;
 

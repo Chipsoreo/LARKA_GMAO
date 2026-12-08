@@ -209,7 +209,7 @@ final class ExtManifeste
             // Actions IMPOSÉES par le moteur, jamais déclarées par l'auteur :
             // un module déclaratif n'invente pas de verbe, il utilise ceux que
             // Larka sait exécuter.
-            $m['actions']    = ['dp_lister', 'dp_enregistrer', 'dp_supprimer',
+            $m['actions']    = ['dp_lister', 'dp_statistiques', 'dp_api', 'dp_enregistrer', 'dp_supprimer',
                                 'dp_exporter', 'dp_ancrage', 'dp_cibles',
                                 'dp_reglages', 'dp_definir_reglages',
                                 'dp_suggestions', 'dp_ajouter_valeur', 'dp_importer'];

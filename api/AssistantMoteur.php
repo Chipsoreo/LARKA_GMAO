@@ -91,11 +91,13 @@ final class AssistantMoteur
                 'compter'    => $this->compter($c),
                 'stock'      => $this->stock($c),
                 'somme'      => $this->somme($c),
+                'stat'       => $this->stat($c),
                 'localiser'  => $this->localiser($c),
                 'fiche'      => $this->fiche($c),
                 'quand'      => $this->quand($c),
                 'chercher'   => $this->chercher($c),
                 'supervision' => $this->supervision($c),
+                'energie'    => $this->energie($c),
                 default      => $this->incompris($c),
             };
         } catch (\Throwable $e) {
@@ -123,6 +125,9 @@ final class AssistantMoteur
         if (preg_match('/\b(?:merci|parfait|super|top|genial|nickel|cool)\b/', $q)) {
             return ['texte' => "Avec plaisir ! Autre chose ?", 'trouve' => true];
         }
+        if (preg_match('/\b(?:ca va|vas tu|allez vous|tu vas|la forme)\b/', $q)) {
+            return ['texte' => "Très bien, merci ! Que puis-je chercher pour vous ?", 'trouve' => true];
+        }
         if (preg_match('/\b(?:au revoir|bye|a plus|bonne (?:journee|soiree))\b/', $q)) {
             return ['texte' => "Bonne journée !", 'trouve' => true];
         }
@@ -138,7 +143,13 @@ final class AssistantMoteur
             . "- « Contrats qui expirent », « stock en alerte », « interventions en retard »\n"
             . "- « Qu'est-ce qui est prévu demain ? », « interventions de la semaine prochaine »\n"
             . "- « Fiche de l'équipement EXT-002 », « quand expire le contrat des ascenseurs ? »\n"
-            . "- « Liste des techniciens », « qui a fait la demande 12 ? »\n"
+            . "- « Liste des techniciens », « qui a fait la demande 12 ? », « qui s'occupe des ascenseurs ? »\n"
+            . "- Périodes : « interventions du 1er au 15 octobre », « demandes depuis le début de l'année », « au 3e trimestre », « ouvertes depuis plus d'un mois »\n"
+            . "- Coûts : « combien ont coûté les interventions au gymnase ? », « l'intervention la plus chère », « interventions de plus de 1 000 € », « total des factures 2025 »\n"
+            . "- Statistiques : « délai moyen de traitement des demandes », « taux d'interventions en retard », « répartition des interventions par type »\n"
+            . "- Pour vous : « mes demandes », « interventions non assignées », « planning de la semaine », « résumé de la situation »\n"
+            . "- Énergie : « dernier relevé électrique », « dernière facture de gaz du gymnase », « conso d'eau de la mairie en 2025 »,\n"
+            . "  « combien a coûté l'électricité l'an dernier ? », « quel bâtiment consomme le plus ? », « compteurs sans relevé depuis 2 mois »\n"
             . "- Supervision : « combien a consommé l'Hôtel de Ville en octobre ? », « conso d'électricité depuis le début de l'année »,\n"
             . "  « combien d'alarmes ce mois-ci ? », « la GTB fonctionne ? », « température du bureau R+1 »\n"
             . "Les fautes et abréviations sont comprises (« cb de clims au bat B »).", 'trouve' => true];
@@ -346,6 +357,9 @@ final class AssistantMoteur
                  . $this->lien($type, $row) . ' · [FICHE:plan:' . (int)$plan['EtageId'] . ':' . (int)$plan['ElementId'] . ':Voir sur le plan]';
         } elseif ($lieuSaisi !== '') {
             $txt = "$tete : **$lieuSaisi**.\n" . $this->lien($type, $row) . ' *(pas encore placé sur un plan)*';
+        } elseif ($type === 'interventions' && ($el = $this->lieuxIntervention($row))) {
+            // Une intervention n'a pas de lieu propre : celui des équipements et biens qu'elle concerne.
+            $txt = "L'intervention " . $this->lien($type, $row) . " concerne :\n" . implode("\n", array_map(fn($x) => "- $x", $el));
         } else {
             $txt = "$tete existe, mais sa localisation n'est pas renseignée.\n" . $this->lien($type, $row);
         }
@@ -476,10 +490,12 @@ final class AssistantMoteur
             $n = $r['total'];
             // « combien de demandes de Paul Durand ? » : les mots désignent l'auteur.
             if ($n === 0 && ($de = $this->demandesDe($c)) !== null) return $de;
-            $txt = 'Il y a **' . $n . '** ' . $this->libelleType($c['type'], $n, $c['filtres']) . $this->descQualif($c['filtres'], $c['type'], $n) . $this->descMots($mots) . $this->descLieu($c['filtres']) . '.';
+            $txt = $n === 0
+                ? "Il n'y a **aucun" . ($this->feminin($c['type']) ? 'e' : '') . '** ' . $this->libelleType($c['type'], 1, $c['filtres']) . $this->descQualif($c['filtres'], $c['type'], 1) . $this->descMots($mots) . $this->descLieu($c['filtres']) . '.' . $this->noteBatimentInconnu($c['filtres']) . $this->ailleurs($c)
+                : 'Il y a **' . $n . '** ' . $this->libelleType($c['type'], $n, $c['filtres']) . $this->descQualif($c['filtres'], $c['type'], $n) . $this->descMots($mots) . $this->descLieu($c['filtres']) . '.';
             if ($n >= 1 && $n <= 5) $txt .= "\n" . $this->liste($c['type'], $r['lignes']);
             $txt .= $this->noteIgnores($r['ignores'], $c['type']);
-            return ['texte' => $this->prefixeCorrections($r['corrections'] ?? []) . $txt, 'trouve' => $n > 0 || !$mots];
+            return ['texte' => $this->prefixeCorrections($r['corrections'] ?? []) . $txt, 'trouve' => $n > 0 || !$mots || str_contains($txt, "\nAilleurs : ")];
         }
         // Sans type : chaque type où l'objet apparaît, le plus probable d'abord.
         $trouves = [];
@@ -491,7 +507,7 @@ final class AssistantMoteur
             if ($r['total'] > 0) $trouves[$type] = $r;
         }
         if (!$trouves) {
-            return ['texte' => 'Il n\'y a **aucun** élément' . $this->descMots($mots) . $this->descFiltres($c['filtres'], null, 1) . ' dans Larka.', 'trouve' => false];
+            return ['texte' => 'Il n\'y a **aucun** élément' . $this->descMots($mots) . $this->descFiltres($c['filtres'], null, 1) . ' dans Larka.' . $this->noteBatimentInconnu($c['filtres']), 'trouve' => false];
         }
         $type = array_key_first($trouves);
         $r = $trouves[$type];
@@ -520,6 +536,7 @@ final class AssistantMoteur
                 if ($n === 0) return ['texte' => 'Aucun' . ($this->feminin($c['type']) ? 'e ' : ' ') . AssistantLangue::LIBELLES[$c['type']][0] . $this->descFiltres($c['filtres'], $c['type'], 1) . '.' . $this->noteIgnores($r['ignores'], $c['type']), 'trouve' => true];
                 $k = count($r['lignes']);
                 $fem = $this->feminin($c['type']);
+                if (in_array($tri, ['cher', 'pas_cher', 'ancien'], true)) return $this->listeSuperlatif($c, $r, $tri);
                 if (!empty($c['limite']) && $tri) {
                     // « les 3 dernières demandes », « la prochaine intervention »
                     $adj = $tri === 'avenir' ? ($k > 1 ? ($fem ? 'prochaines' : 'prochains') : ($fem ? 'prochaine' : 'prochain'))
@@ -540,6 +557,15 @@ final class AssistantMoteur
             if (($c['tri'] || $c['limite']) && $mots) {
                 // « la prochaine intervention sur la chaudière » : filtre exact + tri par date.
                 $r = $this->lignesTrace($c['type'], $c['filtres'], $mots, ['limite' => $c['limite'] ?? self::MAX_LISTE, 'tri' => $c['tri'] ?? 'recent']);
+                if ($r['total'] > 0 && in_array($c['tri'], ['cher', 'pas_cher', 'ancien'], true)) return $this->listeSuperlatif($c, $r, $c['tri'], $mots);
+                if ($r['total'] === 0 && ($c['tri'] ?? '') === 'avenir' && $c['type'] === 'interventions') {
+                    // « la prochaine maintenance de l'ascenseur » : rien de prévu → le dire, et la dernière.
+                    $der = $this->lignesTrace('interventions', $c['filtres'], $mots, ['limite' => 1, 'tri' => 'recent']);
+                    if ($der['total'] > 0) {
+                        return ['texte' => 'Aucune intervention à venir' . $this->descMots($mots) . $this->descFiltres($c['filtres'], 'interventions', 1) . ".\nLa plus récente : "
+                            . $this->ligneListe('interventions', $der['lignes'][0]), 'trouve' => true];
+                    }
+                }
                 if ($r['total'] > 0) {
                     if (($c['limite'] ?? 0) === 1) {
                         $fem = $this->feminin($c['type']);
@@ -551,17 +577,28 @@ final class AssistantMoteur
                         . $this->descMots($mots) . $this->descLieu($c['filtres']) . (($c['tri'] ?? '') === 'avenir' ? ' à venir' : '') . " :\n" . $this->liste($c['type'], $r['lignes'], $r['total']), 'trouve' => true];
                 }
             }
+            if (!$mots && count($c['numeros']) === 1 && in_array($c['type'], self::NUMEROTES, true)) {
+                $ok = $this->parNumero($c['type'], (int)$c['numeros'][0], $c['filtres']);
+                if (count($ok) === 1) return ['texte' => $this->ficheTexte($c['type'], $ok[0]), 'trouve' => true];
+                if ($ok) {
+                    $k = count($ok);
+                    return ['texte' => "**$k** " . $this->libelleType($c['type'], $k) . ' ' . AssistantLangue::pluriel($k, 'porte', 'portent') . ' le numéro ' . (int)$c['numeros'][0]
+                        . ($c['type'] === 'interventions' ? ' (une série par mois, les plus récentes d\'abord)' : '') . " :\n" . $this->liste($c['type'], $ok, $k)
+                        . "\nPrécisez le numéro complet (ex. « " . AssistantLangue::texte((string)($ok[0]['Numero'] ?? '')) . " »).", 'trouve' => true];
+                }
+            }
             $res = $this->precisionType($this->rechercheClassee($c['type'], $this->requete($c), $c['filtres']));
             if ($res['total'] === 0) {
                 // Le moteur de recherche plein texte n'a rien : on tente le filtre exact (famille, désignation…)
                 $r = $this->lignesTrace($c['type'], $c['filtres'], $mots, ['limite' => self::MAX_LISTE, 'tri' => $c['tri']]);
-                if ($r['total'] === 0) return $this->demandesDe($c) ?? $this->rienTrouve($c, $res['corrections']);
+                if ($r['total'] === 0) return $this->demandesDe($c) ?? $this->interventionsDe($c) ?? $this->rienTrouve($c, $res['corrections']);
                 $res = ['total' => $r['total'], 'lignes' => $r['lignes'], 'corrections' => $r['corrections'] ?? [], 'ignores' => $r['ignores']];
             }
             $n = $res['total'];
             // « intervention 5 », « demande 12 » : un seul élément désigné par son numéro → sa fiche.
             if ($n === 1 && !$c['mots'] && ($c['numeros'] || $c['codes'])) return ['texte' => $this->ficheTexte($c['type'], $res['lignes'][0]), 'trouve' => true];
-            $txt = $this->prefixeCorrections($res['corrections']) . '**' . $n . '** ' . $this->libelleType($c['type'], $n)
+            // La recherche plein texte s'arrête à 200 lignes : au-delà, le nombre est un minimum.
+            $txt = $this->prefixeCorrections($res['corrections']) . (!empty($res['minimum']) && $n >= 200 ? 'Plus de **' . $n . '** ' : '**' . $n . '** ') . $this->libelleType($c['type'], $n)
                  . $this->descQualif($c['filtres'], $c['type'], $n) . $this->descMots($mots) . $this->descLieu($c['filtres']) . " :\n"
                  . $this->liste($c['type'], array_slice($res['lignes'], 0, self::MAX_LISTE), $n) . $this->noteIgnores($res['ignores'] ?? [], $c['type']);
             return ['texte' => $txt, 'trouve' => true];
@@ -618,6 +655,51 @@ final class AssistantMoteur
         $txt = $this->prefixeCorrections($res['corrections']) . "Résultats pour « $objet »" . $this->descFiltres($c['filtres'], null) . " :\n" . implode("\n", $parts);
         if ($autres) $txt .= "\n*(aussi : " . implode(', ', array_map(fn($b) => $b['type'] === 'module' ? $b['total'] . ' dans ' . AssistantLangue::texte($b['libelle']) : AssistantLangue::nombre($b['total'], $b['type']), $autres)) . ')*';
         return ['texte' => $txt, 'trouve' => true];
+    }
+
+    /** « l'intervention la plus chère », « les 3 demandes les plus anciennes en attente ». */
+    private function listeSuperlatif(array $c, array $r, string $tri, array $mots = []): array
+    {
+        $type = $c['type'];
+        $fem = $this->feminin($type);
+        $k = count($r['lignes']);
+        $adj = fn(int $n) => ($n > 1 ? 'les' : ($fem ? 'la' : 'le')) . ' ' . ($tri === 'pas_cher' ? 'moins' : 'plus') . ' '
+            . ($tri === 'ancien' ? ($fem ? 'ancienne' : 'ancien') : ($fem ? 'chère' : 'cher')) . ($n > 1 ? 's' : '');
+        $montant = in_array($tri, ['cher', 'pas_cher'], true);
+        if ($k === 0 || ($montant && AssistantTools::montantLigne($type, $r['lignes'][0]) <= 0)) {
+            return ['texte' => 'Aucun' . ($fem ? 'e ' : ' ') . AssistantLangue::LIBELLES[$type][0] . ($montant ? ' avec un montant renseigné' : ' datée')
+                . $this->descMots($mots) . $this->descFiltres($c['filtres'], $type, 1) . '.', 'trouve' => true];
+        }
+        $ligne = function (array $x) use ($type, $montant): string {
+            $l = $this->ligneListe($type, $x);
+            $mt = AssistantTools::montantLigne($type, $x);
+            return $l . ($montant && $mt > 0 && $type === 'stock' ? ' — **' . AssistantLangue::montant($mt) . "** l'unité" : '');
+        };
+        if ($k === 1) {
+            $nom = $this->libelleType($type, 1, $c['filtres']);
+            $tete = (preg_match('/^[aeiouyhéèê]/iu', $nom) ? "L'" : ($fem ? 'La ' : 'Le ')) . $nom . ' ' . $adj(1);
+            return ['texte' => $tete . $this->descMots($mots) . $this->descFiltres($c['filtres'], $type, 1) . ' : ' . $ligne($r['lignes'][0]) . $this->noteIgnores($r['ignores'], $type), 'trouve' => true];
+        }
+        $tete = "Les **$k** " . $this->libelleType($type, $k, $c['filtres']) . ' ' . $adj($k) . $this->descMots($mots)
+              . $this->descFiltres($c['filtres'], $type, $k) . ($r['total'] > $k ? ' (sur ' . $r['total'] . ')' : '') . ' :';
+        return ['texte' => $tete . "\n" . implode("\n", array_map(fn($x) => '- ' . $ligne($x), $r['lignes'])) . $this->noteIgnores($r['ignores'], $type), 'trouve' => true];
+    }
+
+    /**
+     * « interventions de Dupont », « interventions assignées à Martin » : l'agent ou la
+     * personne qui les a saisies. Le nom n'est pas montré (données personnelles masquées),
+     * il ne sert qu'à filtrer : celui qui pose la question le connaît déjà.
+     */
+    private function interventionsDe(array $c): ?array
+    {
+        if ($c['type'] !== 'interventions' || !$c['mots'] || count($c['mots']) > 3 || $c['codes']) return null;
+        $ids = $this->tools->interventionsDePersonne($c['mots']);
+        if (!$ids) return null;
+        $r = $this->lignesTrace('interventions', $c['filtres'] + ['ids' => $ids], [], ['limite' => self::MAX_LISTE, 'tri' => $c['tri'] ?? 'recent']);
+        if (!$r['total']) return null;
+        $n = $r['total'];
+        return ['texte' => '**' . $n . '** ' . $this->libelleType('interventions', $n, $c['filtres']) . $this->descQualif($c['filtres'], 'interventions', $n)
+            . ' liée' . ($n > 1 ? 's' : '') . ' à « ' . $this->affichageMots($c['mots']) . ' » (agent ou auteur)' . $this->descLieu($c['filtres']) . " :\n" . $this->liste('interventions', $r['lignes'], $n), 'trouve' => true];
     }
 
     /** « les demandes de Paul Durand » : les mots désignent une seule personne de l'annuaire → ses demandes. */
@@ -679,6 +761,17 @@ final class AssistantMoteur
         }
         $mots = array_merge($c['mots'], $c['codes']);
         if (!$mots && !$c['numeros']) return [null, null, []];
+        // Code exact (« INT-202612-0015 ») : lecture directe.
+        if (count($c['codes']) === 1 && !$c['mots']) {
+            $pc = $this->tools->ligneParCode($c['codes'][0], $types ?? ($c['type'] ? [$c['type']] : null));
+            if ($pc && ($row = $this->ligneParId($pc[0], $pc[1]))) return [$pc[0], $row, []];
+        }
+        // « intervention 45 », « où en est l'intervention 45 ? » : le numéro, pas tout ce qui contient « 45 ».
+        if (!$mots && count($c['numeros']) === 1 && in_array($c['type'], self::NUMEROTES, true) && (!$types || in_array($c['type'], $types, true))) {
+            $ok = $this->parNumero($c['type'], (int)$c['numeros'][0], $c['filtres']);
+            if (count($ok) === 1) return [$c['type'], $ok[0], []];
+            if ($ok) return [null, null, array_map(fn($r) => [$c['type'], $r], $ok)];
+        }
         $types ??= $c['type'] ? [$c['type']] : ['equipements', 'biens', 'interventions', 'contrats', 'demandes', 'stock', 'documents', 'plans', 'archives'];
         $res = $this->rechercheGlobale($this->requete($c), $types, $c['filtres'], false);
         if (!$res['blocs']) return [null, null, []];
@@ -695,6 +788,22 @@ final class AssistantMoteur
         $cands = array_values(array_filter($cands, fn($x) => !str_starts_with($x[0], 'module:')));
         if (count($cands) === 1) return [$cands[0][0], $cands[0][1], []];
         return [null, null, $cands];
+    }
+
+    /** Types dont les fiches portent un numéro (« INT-202612-0015 », « EXT-002 »). */
+    private const NUMEROTES = ['interventions', 'contrats', 'equipements', 'biens'];
+
+    /**
+     * Lignes dont le numéro se termine par ce nombre (« 45 » → « INT-202611-0045 »), les plus
+     * récentes d'abord ; à défaut, l'identifiant interne.
+     */
+    private function parNumero(string $type, int $n, array $filtres): array
+    {
+        $r = $this->tools->lignes($type, $filtres, [], ['brut' => true, 'tri' => in_array($type, ['interventions', 'contrats'], true) ? 'recent' : null]);
+        $ok = array_values(array_filter($r['lignes'], fn($x) => preg_match('/(\d+)\D*$/', (string)($x['Numero'] ?? ''), $m) && (int)$m[1] === $n));
+        if (!$ok) $ok = array_values(array_filter($r['lignes'], fn($x) => (int)($x['Id'] ?? 0) === $n));
+        $this->tracer('numero', ['type' => $type, 'numero' => $n], count($ok));
+        return array_slice($ok, 0, self::MAX_LISTE);
     }
 
     private function fiche(array $c): array
@@ -822,6 +931,22 @@ final class AssistantMoteur
                 }
             }
             if ($garde) [$type, $row] = ['interventions', $garde];
+            elseif ($c['tri'] === 'avenir') {
+                // Rien de prévu : on le dit, avec la dernière réalisée.
+                $der = null; $dDer = null;
+                foreach ($r['lignes'] as $l) {
+                    $dt = substr((string)(($l['DateRealisation'] ?? '') ?: ($l['DateIntervention'] ?? '')), 0, 10);
+                    if ($dt !== '' && $dt <= $auj && ($dDer === null || $dt > $dDer)) { $der = $l; $dDer = $dt; }
+                }
+                $objet = $this->affichageMots(array_merge($c['mots'], $c['codes']));
+                return ['texte' => "Aucune intervention à venir pour « $objet »" . $this->descFiltres($c['filtres'], 'interventions', 1) . '.'
+                    . ($der ? "\nLa dernière date du **" . AssistantLangue::date($dDer) . '** : ' . $this->ligneListe('interventions', $der) : ''), 'trouve' => true];
+            }
+        }
+        if (!$row && $cands && $c['type'] === 'contrats') {
+            // « quand expire le contrat des ascenseurs ? » : l'ancien contrat expiré et le nouveau → le contrat actif.
+            $actifs = array_values(array_filter($cands, fn($x) => $x[0] === 'contrats' && $this->tools->correspond('contrats', $x[1], ['statut' => 'actif'])));
+            if (count($actifs) === 1) [$type, $row] = $actifs[0];
         }
         if (!$row && !$cands && $c['type'] && !$c['mots'] && !$c['codes']) {
             // « quand est la prochaine intervention ? » : la plus proche dans le temps.
@@ -849,6 +974,17 @@ final class AssistantMoteur
                 if (!empty($f['DateRealisation'])) $parts[] = 'a été réalisée le **' . $d($f['DateRealisation']) . '**';
                 if (!empty($f['DateProchaine'])) $parts[] = 'prochaine occurrence le **' . $d($f['DateProchaine']) . '**';
                 return ['texte' => "L'intervention $nom " . ($parts ? implode(', ', $parts) : "n'a pas de date renseignée") . '.' . ($this->statutAffiche($type, (string)($f['Statut'] ?? '')) ? ' Statut : **' . AssistantLangue::texte($this->statutAffiche($type, (string)$f['Statut'])) . '**.' : ''), 'trouve' => true];
+            case 'equipements':
+            case 'biens':
+                // « quand a-t-elle été installée / livrée / commandée ? »
+                foreach ([['/\b(?:install\w*|mise? en service|pose\w*)\b/', 'DateInstallation', 'installé'], ['/\blivr\w*\b/', 'DateLivraison', 'livré'],
+                          ['/\b(?:command\w*|achet\w*|achat)\b/', 'DateCommande', 'commandé'], ['/\b(?:sorti\w*|reform\w*|jete\w*|retire\w*)\b/', 'DateSortie', 'sorti']] as [$re, $champ, $verbe]) {
+                    if (!preg_match($re, $q)) continue;
+                    $dt = (string)($f[$champ] ?? '');
+                    $e = $type === 'biens' ? '' : '';
+                    return ['texte' => AssistantLangue::capitale(($type === 'biens' ? 'le bien ' : "l'équipement ") . $nom) . ($dt !== '' ? " a été $verbe le **" . $d($dt) . '**.' : " : date non renseignée ($verbe le …)."), 'trouve' => true];
+                }
+                return ['texte' => $this->ficheTexte($type, $f), 'trouve' => true];
             case 'demandes':
                 return ['texte' => "La demande $nom a été créée le **" . $d($f['DateCreation'] ?? '') . '** (statut **' . AssistantLangue::texte($f['Statut'] ?? '?') . '**).', 'trouve' => true];
             default:
@@ -863,11 +999,13 @@ final class AssistantMoteur
     private function alertes(array $c): array
     {
         $q = ' ' . AssistantLangue::preparer($c['question']) . ' ';
+        // Le type cité décide d'abord : « demandes en retard » sont des demandes, pas des interventions.
         $cat = match (true) {
-            $c['type'] === 'contrats' || (bool)preg_match('/\b(?:expir\w*|echeance\w*|echu\w*|renouvel\w*|fin de contrat)\b/', $q) => 'contrats',
-            $c['type'] === 'stock' || (bool)preg_match('/\b(?:seuil|rupture\w*|stock|manqu\w*|a commander|reappro\w*)\b/', $q) => 'stock',
-            $c['type'] === 'interventions' || (bool)preg_match('/\bretard\w*\b/', $q) => 'interventions',
-            $c['type'] === 'demandes' || (bool)preg_match('/\b(?:non trait\w*|a traiter)\b/', $q) && (bool)preg_match('/\bdemandes?\b/', $q) => 'demandes',
+            in_array($c['type'], ['contrats', 'stock', 'interventions', 'demandes'], true) => $c['type'],
+            (bool)preg_match('/\b(?:expir\w*|echeance\w*|echu\w*|renouvel\w*|fin de contrat)\b/', $q) => 'contrats',
+            (bool)preg_match('/\b(?:seuil|rupture\w*|stock|manqu\w*|commander|racheter|recommander|reappro\w*)\b/', $q) => 'stock',
+            (bool)preg_match('/\bretard\w*\b/', $q) => 'interventions',
+            (bool)preg_match('/\b(?:non trait\w*|a traiter)\b/', $q) && (bool)preg_match('/\bdemandes?\b/', $q) => 'demandes',
             default => 'toutes',
         };
         // Horizon : celui de la question s'il est dit, sinon la fenêtre d'alerte propre à chaque contrat.
@@ -918,9 +1056,24 @@ final class AssistantMoteur
             $it = $filtre($r['contrats_expirent']['items_complets'] ?? $r['contrats_expirent']['items'] ?? []);
             $n = count($it); $total += $n;
             if ($n || $cat === 'contrats') {
-                $l = array_map(fn($x) => $this->lien('contrats', ['Id' => $x['id'], 'Numero' => $x['numero'] ?? '', 'Societe' => $x['societe'] ?? ''])
-                    . ' — fin le ' . $d($x['date_fin'] ?? '') . $this->dansJours((string)($x['date_fin'] ?? '')), array_slice($it, 0, self::MAX_LISTE));
-                $blocs[] = '**' . $n . '** ' . AssistantLangue::pluriel($n, 'contrat') . ' ' . AssistantLangue::pluriel($n, 'arrive', 'arrivent') . ' à échéance' . ($jours ? " d'ici $jours jours" : '') . ($n ? " :\n" . implode("\n", array_map(fn($s) => "- $s", $l)) : '.');
+                // Déjà échus (date de fin passée, statut resté actif) et à venir : deux listes, pas « arrivent » pour le passé.
+                $auj = date('Y-m-d');
+                $echus = array_values(array_filter($it, fn($x) => substr((string)($x['date_fin'] ?? ''), 0, 10) < $auj));
+                $avenir = array_values(array_filter($it, fn($x) => substr((string)($x['date_fin'] ?? ''), 0, 10) >= $auj));
+                $fmt = fn(array $xs) => implode("\n", array_map(fn($x) => '- ' . $this->lien('contrats', ['Id' => $x['id'], 'Numero' => $x['numero'] ?? '', 'Societe' => $x['societe'] ?? ''])
+                    . ' — fin le ' . $d($x['date_fin'] ?? '') . $this->dansJours((string)($x['date_fin'] ?? '')), array_slice($xs, 0, self::MAX_LISTE)));
+                $na = count($avenir); $ne = count($echus);
+                // « contrats échus », « contrats expirés » : le passé seulement (et ceux déjà passés au statut expiré).
+                if ($cat === 'contrats' && preg_match('/\b(?:echus?|echues?|expirees?|expires|perimee?s?|perimes?|depassee?s?)\b/', $q) && !preg_match('/\b(?:bientot|prochain\w*|vont|va|a venir|d ici|dans les)\b/', $q)) {
+                    $exp = $this->lignesTrace('contrats', ['statut' => 'expire'], [], ['limite' => self::MAX_LISTE, 'tri' => 'recent']);
+                    $total -= $na; $na = -1;
+                    $blocs[] = $ne ? '**' . $ne . '** ' . AssistantLangue::pluriel($ne, 'contrat') . ' ' . AssistantLangue::pluriel($ne, 'échu', 'échus') . ' encore ' . AssistantLangue::pluriel($ne, 'actif', 'actifs') . " (à renouveler ou à clore) :\n" . $fmt($echus)
+                                   : 'Aucun contrat échu encore actif.';
+                    if ($exp['total']) $blocs[] = '**' . $exp['total'] . '** ' . AssistantLangue::pluriel($exp['total'], 'contrat') . ' au statut expiré' . " :\n" . $this->liste('contrats', $exp['lignes'], $exp['total']);
+                    $ne = 0;
+                }
+                if ($na > 0 || ($na === 0 && !$ne)) $blocs[] = '**' . $na . '** ' . AssistantLangue::pluriel($na, 'contrat') . ' ' . AssistantLangue::pluriel($na, 'arrive', 'arrivent') . ' à échéance' . ($jours ? " d'ici $jours jours" : '') . ($na ? " :\n" . $fmt($avenir) : '.');
+                if ($ne) $blocs[] = '**' . $ne . '** ' . AssistantLangue::pluriel($ne, 'contrat') . ' ' . AssistantLangue::pluriel($ne, 'échu', 'échus') . ' encore ' . AssistantLangue::pluriel($ne, 'actif', 'actifs') . " (à renouveler ou à clore) :\n" . $fmt($echus);
             }
         }
         if (isset($r['stock_en_alerte']) && !$sansLieu) {
@@ -980,6 +1133,33 @@ final class AssistantMoteur
         return AssistantSupervision::repondre($c, $lire);
     }
 
+    // ════════════════════════════════════════════════════════════════
+    //  Module Énergie (relevés, factures) — voir AssistantEnergie
+    // ════════════════════════════════════════════════════════════════
+
+    private function energie(array $c): array
+    {
+        $quoi = (string)($c['en']['quoi'] ?? 'conso');
+        // Pas de compteur dans le module Énergie : les consommations viennent peut-être de la supervision.
+        if ($quoi === 'conso' && !$this->tools->energieAUnCompteur() && $this->tools->supervisionDisponible()) {
+            $c['sup'] = ['quoi' => 'conso'] + (array)($c['sup_param'] ?? []);
+            $r = $this->supervision($c);
+            // La supervision n'a pas de compteur non plus : le dire pour les deux.
+            if (!str_starts_with((string)$r['texte'], 'Aucun compteur raccordé')) return $r;
+            return ['texte' => "Aucun compteur dans le module Énergie, ni de compteur raccordé à la supervision : les consommations se lisent sur les relevés et factures du module Énergie, ou sur les compteurs de Larka Connect.\n[PAGE:energie:Ouvrir le module Énergie]", 'trouve' => true];
+        }
+        $r = $this->tools->energieRepondre($c);
+        // Un nom qu'aucun compteur ne porte (« powerelec 6 ») : peut-être un point de la supervision.
+        if (!empty($r['nom_inconnu']) && $this->tools->supervisionDisponible()) {
+            $c['sup'] = ['quoi' => 'valeur'] + (array)($c['sup_param'] ?? []);
+            $rs = $this->supervision($c);
+            if (!empty($rs['trouve']) && !str_starts_with((string)$rs['texte'], 'Aucun point')) return $rs;
+        }
+        unset($r['nom_inconnu']);
+        $this->tracer('energie', ['quoi' => $quoi] + array_filter((array)($c['en'] ?? []), 'is_scalar'), empty($r['trouve']) ? 0 : 1);
+        return $r;
+    }
+
     private function stock(array $c): array
     {
         $mots = array_merge($c['mots'], $c['codes']);
@@ -1009,9 +1189,38 @@ final class AssistantMoteur
 
     private function somme(array $c): array
     {
-        $type = $c['type'] ?? 'contrats';
-        if (!in_array($type, ['contrats', 'interventions', 'stock'], true)) $type = 'contrats';
+        $q = ' ' . AssistantLangue::preparer($c['question']) . ' ';
         $mots = array_merge($c['mots'], $c['codes']);
+        // « total des factures 2025 », « montant facturé par Dalkia » : le module de suivi des factures.
+        if (preg_match('/\bfactur\w*\b/', $q) && !in_array($c['type'], ['contrats', 'stock', 'interventions'], true)) {
+            $fx = $this->tools->facturesTotal($c['filtres'], $mots);
+            $this->tracer('factures', array_filter(['mots' => implode(' ', $mots)]), (int)($fx['n'] ?? 0));
+            if ($fx !== null) {
+                if (!$fx['n']) return ['texte' => 'Aucune facture' . $this->descMots($mots) . $this->descLieu($c['filtres']) . '.', 'trouve' => true];
+                $four = array_map(fn($k, $v) => AssistantLangue::texte($k) . ' (' . AssistantLangue::montant($v) . ')', array_keys($fx['fournisseurs']), $fx['fournisseurs']);
+                $voirDern = $mots || ($c['tri'] ?? null) === 'recent';
+                if (($c['tri'] ?? null) === 'recent' && ($c['limite'] ?? null) === 1 && $fx['dernieres']) {
+                    $x = $fx['dernieres'][0];
+                    return ['texte' => 'Dernière facture' . $this->descMots($mots) . $this->descLieu($c['filtres']) . ' : **' . AssistantLangue::texte(trim(($x['Numero'] ?? '') . ' · ' . ($x['Fournisseur'] ?? ''), ' ·'))
+                        . '** du ' . AssistantLangue::date((string)($x['DateFacture'] ?? '')) . ' — **' . AssistantLangue::montant((float)($x['MontantTTC'] ?? 0)) . ' TTC**.', 'trouve' => true];
+                }
+                $dern = !$voirDern ? [] : array_map(fn($x) => '- ' . AssistantLangue::texte(trim(($x['Numero'] ?? '') . ' · ' . ($x['Fournisseur'] ?? ''), ' ·'))
+                    . ' — ' . AssistantLangue::date((string)($x['DateFacture'] ?? '')) . ' — **' . AssistantLangue::montant((float)($x['MontantTTC'] ?? 0)) . ' TTC**', $fx['dernieres']);
+                return ['texte' => '**' . $fx['n'] . '** ' . AssistantLangue::pluriel($fx['n'], 'facture') . $this->descMots($mots) . $this->descLieu($c['filtres'])
+                    . ' : **' . AssistantLangue::montant($fx['ht']) . ' HT** (' . AssistantLangue::montant($fx['ttc']) . ' TTC).'
+                    . ($four && count($fx['fournisseurs']) > 1 ? "\nPrincipaux fournisseurs : " . implode(', ', $four) . '.' : '')
+                    . ($dern ? "\nDernières factures :\n" . implode("\n", $dern) : ''), 'trouve' => true];
+            }
+        }
+        $type = $c['type'];
+        $deduit = !in_array($type, ['contrats', 'interventions', 'stock'], true);
+        if ($deduit) {
+            // « combien on a dépensé en maintenance » : ce qui a été payé, donc les interventions ;
+            // « budget annuel » : les contrats.
+            $type = preg_match('/\b(?:depense\w*|paye\w*|facture\w*|coute\w*|cout\w*|travaux|depannages?|reparations?)\b/', $q)
+                && !preg_match('/\b(?:annuel\w*|par an|contrats?)\b/', $q) ? 'interventions' : 'contrats';
+            $mots = array_values(array_diff($mots, ['maintenance', 'maintenances', 'travaux', 'total', 'totale', 'depense', 'depenses', 'paye', 'payes', 'facture', 'factures', 'cout', 'couts', 'on', 'nous']));
+        }
         $filtres = $c['filtres'];
         $defaut = '';
         if ($type === 'contrats' && !isset($filtres['statut'])) { $filtres['statut'] = 'actif'; $defaut = ' actifs'; }
@@ -1020,7 +1229,7 @@ final class AssistantMoteur
         foreach ($r['lignes'] as $x) {
             $s += match ($type) {
                 'contrats'      => (float)($x['MontantAnnuel'] ?? 0),
-                'interventions' => (float)($x['Montant'] ?? 0) + (float)($x['MontantHT'] ?? 0) + (float)($x['MontantPieces'] ?? 0) + (float)($x['MontantMainOeuvre'] ?? 0),
+                'interventions' => AssistantTools::montantLigne('interventions', $x),
                 'stock'         => (float)($x['Quantite'] ?? 0) * (float)($x['PrixUnitaire'] ?? 0),
             };
         }
@@ -1028,10 +1237,132 @@ final class AssistantMoteur
         $txt = match (true) {
             $type === 'contrats' && $n === 1 => 'Montant annuel du contrat ' . $this->lien('contrats', $r['lignes'][0]) . ' : **' . AssistantLangue::montant($s) . '**.',
             $type === 'contrats' => "Montant annuel des **$n** contrats$defaut" . $this->descMots($mots) . $this->descFiltres(array_diff_key($c['filtres'], ['statut' => 1]), $type) . ' : **' . AssistantLangue::montant($s) . '**.',
-            $type === 'interventions' => "Montant total des **$n** interventions" . $this->descMots($mots) . $this->descFiltres($c['filtres'], $type) . ' : **' . AssistantLangue::montant($s) . '**.',
+            $type === 'interventions' => "Montant total des **$n** interventions" . $this->descMots($mots) . $this->descFiltres($c['filtres'], $type) . ' : **' . AssistantLangue::montant($s) . '**.'
+                . ($deduit && !$mots ? "\n*(coût des interventions : pièces, main-d'œuvre et montants saisis ; « montant des contrats » donne le budget annuel des contrats)*" : ''),
             default => "Valeur du stock (**$n** articles" . $this->descMots($mots) . ') : **' . AssistantLangue::montant($s) . '**.',
         };
         return ['texte' => $txt . $this->noteIgnores($r['ignores'], $type), 'trouve' => true];
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    //  Statistiques : délais, durées, coûts moyens, taux, répartitions
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private function stat(array $c): array
+    {
+        $q = ' ' . AssistantLangue::preparer($c['question']) . ' ';
+        $type = in_array($c['type'], ['interventions', 'demandes', 'contrats', 'equipements', 'biens', 'stock', 'documents'], true) ? $c['type']
+              : (preg_match('/\b(?:demandes?|tickets?|signalements?)\b/', $q) ? 'demandes' : 'interventions');
+        // Les mots de la mesure (« par prestataire », « de résolution ») ne filtrent pas les fiches.
+        preg_match_all('/\bpar (\w+)/', $q, $pm);
+        $mots = array_values(array_diff(array_merge($c['mots'], $c['codes']), array_merge($pm[1], ['resolution', 'traitement', 'realisation', 'reponse', 'prise', 'charge',
+            'intervention', 'cloture', 'retard', 'urgence', 'urgentes', 'type', 'statut', 'batiment', 'categorie', 'mois', 'annee', 'refus', 'refusees',
+            'prestataire', 'prestataires', 'societe', 'fournisseur', 'entreprise', 'site', 'lieu', 'priorite', 'nature', 'famille', 'part', 'realisees', 'realises'])));
+        $f = $c['filtres'];
+        $lib = fn(int $n) => $this->libelleType($type, $n, $f) . $this->descQualif($f, $type, $n) . $this->descMots($mots) . $this->descLieu($f);
+        $jours = fn(?float $x) => $x === null ? '—' : ($x < 1 ? "moins d'un jour" : str_replace('.', ',', (string)round($x, 1)) . ' ' . ($x >= 2 ? 'jours' : 'jour'));
+        $pc = fn(int $a, int $b) => $b ? str_replace('.', ',', (string)round(100 * $a / $b, 1)) . ' %' : '—';
+
+        // Délai moyen de traitement / résolution
+        if (preg_match('/\b(?:temps|delais?|durees?) moyen\w*\b|\bmoyenne (?:de|des|du) (?:temps|delais?|durees?)\b|\b(?:temps|delais?) (?:de|d) (?:resolution|traitement|reponse|realisation|prise en charge)\b/', $q)) {
+            if ($type === 'interventions' && preg_match('/\bdurees?\b/', $q) && !preg_match('/\b(?:resolution|traitement|realisation|reponse|prise en charge)\b/', $q)) {
+                $d = $this->tools->dureesInterventions($f, $mots);
+                $this->tracer('statistiques', ['quoi' => 'duree'], $d['n']);
+                if (!$d['n']) return ['texte' => "Aucune durée saisie sur les " . $d['retenues'] . ' ' . $lib($d['retenues']) . '.', 'trouve' => true];
+                return ['texte' => 'Durée moyenne des ' . $lib($d['n']) . ' : **' . str_replace('.', ',', (string)round($d['moyenne'], 1)) . ' h** (sur ' . $d['n'] . ' avec une durée saisie, ' . str_replace('.', ',', (string)round($d['total'], 1)) . ' h en tout).', 'trouve' => true];
+            }
+            if (!in_array($type, ['demandes', 'interventions'], true)) $type = 'interventions';
+            $d = $this->tools->delais($type, $f, $mots);
+            $this->tracer('statistiques', ['quoi' => 'delai', 'type' => $type], $d['n']);
+            $quoi = $type === 'demandes' ? 'de traitement des demandes (création → traitement)' : 'de réalisation des interventions (demande ou saisie → réalisation)';
+            if (!$d['n']) return ['texte' => "Pas de délai calculable $quoi" . $this->descMots($mots) . $this->descFiltres($f, $type) . ' : aucune n\'a ses deux dates.', 'trouve' => true];
+            return ['texte' => "Délai moyen $quoi" . $this->descQualif($f, $type) . $this->descMots($mots) . $this->descLieu($f) . ' : **' . $jours($d['moyenne']) . '**'
+                . "\n- Médiane : " . $jours($d['mediane']) . "\n- 9 sur 10 en moins de " . $jours($d['p90']) . "\n- Calculé sur **" . $d['n'] . '** ' . AssistantLangue::pluriel($d['n'], $type === 'demandes' ? 'demande traitée' : 'intervention réalisée', $type === 'demandes' ? 'demandes traitées' : 'interventions réalisées'), 'trouve' => true];
+        }
+        $r = $this->lignesTrace($type, $f, $mots, ['brut' => true]);
+        $rows = $r['lignes']; $n = $r['total'];
+        // Coût moyen
+        if (preg_match('/\b(?:cout|montant|prix|budget)s? moyen\w*\b|\bmoyenne des (?:couts|montants|prix)\b/', $q)) {
+            $m = array_values(array_filter(array_map(fn($x) => AssistantTools::montantLigne($type, $x), $rows), fn($v) => $v > 0));
+            if (!$m) return ['texte' => 'Aucun montant renseigné sur les ' . $n . ' ' . $lib($n) . '.', 'trouve' => true];
+            return ['texte' => 'Coût moyen ' . ($type === 'contrats' ? 'annuel ' : '') . 'des ' . $lib(count($m)) . ' : **' . AssistantLangue::montant(array_sum($m) / count($m)) . '** (sur ' . count($m) . ' avec un montant, total ' . AssistantLangue::montant(array_sum($m)) . ').', 'trouve' => true];
+        }
+        // Taux
+        if (preg_match('/\b(?:taux|pourcentage|proportion|part)\b/', $q)) {
+            if (preg_match('/\bretard\w*\b/', $q) && $type === 'interventions') {
+                $al = $this->outilBrut('alertes', ['categorie' => 'interventions']);
+                $ret = count($al['interventions_en_retard']['items_complets'] ?? $al['interventions_en_retard']['items'] ?? []);
+                $ouv = $this->lignesTrace('interventions', ['statut' => 'ouvert'], [], ['brut' => true])['total'];
+                return ['texte' => "Taux d'interventions en retard : **" . $pc($ret, $ouv) . "** — **$ret** en retard sur **$ouv** non terminées.", 'trouve' => true];
+            }
+            $cle = match (true) {
+                (bool)preg_match('/\b(?:refus\w*|rejet\w*)\b/', $q) => 'refuse',
+                (bool)preg_match('/\burgen\w*\b/', $q) => 'urgence',
+                (bool)preg_match('/\b(?:realis\w*|termin\w*|cloture\w*|resolu\w*|traite\w*|reussite|achev\w*)\b/', $q) => 'termine',
+                default => null,
+            };
+            if ($cle !== null) {
+                // Le critère mesuré ne filtre pas la base : « taux de refus » = refusées / toutes.
+                $fBase = $f;
+                unset($fBase[$cle === 'urgence' ? 'urgence' : 'statut']);
+                $rb = $this->lignesTrace($type, $fBase, $mots, ['brut' => true]);
+                $rows = $rb['lignes']; $n = $rb['total'];
+                if (!$n) return ['texte' => 'Aucun' . ($this->feminin($type) ? 'e ' : ' ') . AssistantLangue::LIBELLES[$type][0] . $this->descMots($mots) . $this->descFiltres($fBase, $type, 1) . '.', 'trouve' => true];
+                $f = $fBase;
+                $k = count(array_filter($rows, fn($x) => match ($cle) {
+                    'urgence' => str_contains(AssistantLangue::preparer((string)($x['Urgence'] ?? $x['Priorite'] ?? '')), 'urgent'),
+                    // Réalisée = tout ce qui n'est plus ouvert (réalisée, validée, archivée) ; une demande : traitée.
+                    'termine' => $type === 'interventions' ? !$this->tools->correspond($type, $x, ['statut' => 'ouvert']) : $this->tools->correspond($type, $x, ['statut' => 'traite']),
+                    default   => $this->tools->correspond($type, $x, ['statut' => $cle]),
+                }));
+                $de = $this->libelleType($type, $n, $fBase) . $this->descQualif($fBase, $type, $n) . $this->descMots($mots) . $this->descLieu($fBase);
+                $tete = match ($cle) {
+                    'urgence' => 'Part des ' . $this->libelleType($type, $n, $fBase) . ' urgentes' . $this->descQualif($fBase, $type, $n) . $this->descMots($mots) . $this->descLieu($fBase),
+                    'refuse'  => "Taux de refus des $de",
+                    default   => 'Taux de ' . ($type === 'demandes' ? 'traitement' : 'réalisation') . " des $de",
+                };
+                return ['texte' => "$tete : **" . $pc($k, $n) . "** ($k sur $n).", 'trouve' => true];
+            }
+        }
+        // Répartition (par défaut : par statut)
+        $dim = match (true) {
+            (bool)preg_match('/\bpar (?:type|nature)\b/', $q) => 'type',
+            (bool)preg_match('/\bpar (?:batiment|site|lieu)\b/', $q) => 'batiment',
+            (bool)preg_match('/\bpar (?:urgence|priorite)\b/', $q) => 'urgence',
+            (bool)preg_match('/\bpar mois\b/', $q) => 'mois',
+            (bool)preg_match('/\bpar an(?:nee)?\b/', $q) => 'annee',
+            (bool)preg_match('/\bpar (?:categorie|famille)\b/', $q) => 'categorie',
+            (bool)preg_match('/\bpar (?:prestataire|societe|fournisseur|entreprise)\b/', $q) => 'societe',
+            default => 'statut',
+        };
+        $val = function (array $x) use ($dim, $type): array {
+            $v = match ($dim) {
+                'type' => (string)($x['Type'] ?? ''),
+                'batiment' => (string)($x['Batiment'] ?? $x['BatimentNom'] ?? ''),
+                'urgence' => (string)($x['Urgence'] ?? $x['Priorite'] ?? ''),
+                'mois' => substr(AssistantTools::dateLigne($type, $x), 0, 7),
+                'annee' => substr(AssistantTools::dateLigne($type, $x), 0, 4),
+                'categorie' => (string)($x['Categorie'] ?? $x['Famille'] ?? ''),
+                'societe' => (string)($x['SocieteManuelle'] ?? $x['Societe'] ?? $x['Fournisseur'] ?? ''),
+                default => $type === 'interventions' ? $this->statutAffiche($type, (string)($x['Statut'] ?? '')) : (string)($x['Statut'] ?? $x['Etat'] ?? ''),
+            };
+            return array_values(array_unique(array_filter(array_map('trim', explode('|', $v)), fn($s) => $s !== ''))) ?: ['(non renseigné)'];
+        };
+        $g = [];
+        foreach ($rows as $x) foreach ($val($x) as $v) $g[$v] = ($g[$v] ?? 0) + 1;
+        $this->tracer('statistiques', ['quoi' => 'repartition', 'type' => $type, 'par' => $dim], count($g));
+        if (!$g) return ['texte' => 'Aucun' . ($this->feminin($type) ? 'e ' : ' ') . AssistantLangue::LIBELLES[$type][0] . $this->descMots($mots) . $this->descFiltres($f, $type, 1) . ' : rien à répartir.', 'trouve' => true];
+        if (in_array($dim, ['mois', 'annee'], true)) krsort($g); else arsort($g);
+        $max = in_array($dim, ['mois'], true) ? 12 : 10;
+        $L = [];
+        foreach (array_slice($g, 0, $max, true) as $k => $v) {
+            $nomV = $dim === 'mois' && preg_match('/^\d{4}-\d{2}$/', $k) ? self::libelleMois($k) : AssistantLangue::texte((string)$k);
+            $L[] = "- $nomV : **$v** (" . $pc($v, $n) . ')';
+        }
+        if (count($g) > $max) $L[] = '… et ' . (count($g) - $max) . ' autres valeurs.';
+        $par = ['statut' => 'statut', 'type' => 'type', 'batiment' => 'bâtiment', 'urgence' => 'urgence', 'mois' => 'mois', 'annee' => 'année', 'categorie' => 'catégorie', 'societe' => 'prestataire'][$dim];
+        return ['texte' => "Répartition des **$n** " . $lib($n) . " par $par :\n" . implode("\n", $L)
+            . ($dim === 'statut' ? "\n*(autres vues : « par type », « par bâtiment », « par mois », « délai moyen », « taux de réalisation »)*" : ''), 'trouve' => true];
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1051,14 +1382,35 @@ final class AssistantMoteur
                     . ($p ? $this->personneTexte($p) : 'un utilisateur qui n\'est plus dans l\'annuaire') . '.', 'trouve' => true];
             }
         }
+        // « qui a créé l'intervention 12 ? » : l'utilisateur Larka qui l'a saisie (pas l'intervenant).
+        if ($c['auteur'] && $c['type'] === 'interventions') {
+            [$type, $row, $cands] = $this->cible($c, ['interventions']);
+            if (!$row && $cands) return $this->choix($c, $cands);
+            if ($row && $type === 'interventions') {
+                $uid = $this->tools->auteurIntervention((int)$row['Id']);
+                $u = $uid ? $this->outil('qui_est', ['id' => $uid]) : [];
+                $p = $u['result'] ?? null;
+                return ['texte' => "L'intervention " . $this->lien('interventions', $row) . ' a été saisie par '
+                    . ($p ? $this->personneTexte($p) : 'un utilisateur qui n\'est plus dans l\'annuaire') . '.', 'trouve' => true];
+            }
+        }
         // Intervention, contrat : l'intervenant et le contact sont masqués (RGPD) —
         // y compris « qui est le technicien de l'intervention INT-2026-003 ? ».
-        if (in_array($c['type'], ['interventions', 'contrats'], true)
+        $typeRef = $c['reference']['type'] ?? $c['type'];
+        if (in_array($typeRef, ['interventions', 'contrats'], true)
             && ($c['codes'] || $c['id'] || $c['reference'] || (!$c['personne'] && !$c['role']))) {
             [$type, $row] = $this->cible($c);
             if ($row) {
-                $qui = $type === 'contrats' ? 'Le contact du contrat' : "L'intervenant";
-                return ['texte' => "$qui n'est pas communiqué à l'assistant (données personnelles masquées). Consultez la fiche : " . $this->lien($type, $row), 'trouve' => true];
+                // La société (prestataire) se dit ; la personne (agent, contact) reste masquée.
+                $f = $this->tools->fiche($type, (int)$row['Id']) ?? $row; $f += $row;
+                $soc = trim((string)($type === 'contrats' ? ($f['Societe'] ?? '') : ($f['SocieteManuelle'] ?? '')));
+                if ($soc === '' && $type === 'interventions' && !empty($f['ContratId']) && ($ct = $this->ligneParId('contrats', (int)$f['ContratId']))) {
+                    $soc = trim((string)($ct['Societe'] ?? ''));
+                }
+                $qui = $type === 'contrats' ? 'le contact du contrat' : "l'agent qui intervient";
+                return ['texte' => ($soc !== '' ? ($type === 'contrats' ? 'Le contrat ' : "L'intervention ") . $this->lien($type, $f) . ' est assuré' . ($type === 'contrats' ? '' : 'e') . ' par **' . AssistantLangue::texte($soc) . '**. ' . AssistantLangue::capitale($qui)
+                                       : AssistantLangue::capitale($qui) . ' (aucun prestataire renseigné sur ' . $this->lien($type, $f) . ')')
+                    . " n'est pas communiqué à l'assistant (données personnelles masquées).", 'trouve' => true];
             }
         }
         $query = implode(' ', $c['personne']);
@@ -1066,13 +1418,51 @@ final class AssistantMoteur
         $r = $this->outil('qui_est', $args);
         $res = $r['results'] ?? [];
         if (!$res) {
-            return ['texte' => 'Personne ne correspond' . ($query !== '' ? ' à « ' . AssistantLangue::texte($query) . ' »' : '') . ($c['role'] ? ' (rôle ' . $c['role'] . ')' : '') . " dans l'annuaire.", 'trouve' => $query === '' && !$c['role'] ? false : false];
+            // « qui s'occupe du chauffage ? », « technicien du gymnase » : personne de l'annuaire n'y est
+            // rattaché — les prestataires (contrats, interventions) répondent à la question.
+            if ($p = $this->prestatairesDe($c)) return $p;
+            if ($c['role'] && $query === '') {
+                $roles = $this->tools->rolesAnnuaire();
+                return ['texte' => "Aucun utilisateur avec le rôle **" . $c['role'] . "** dans l'annuaire." . ($roles ? ' Rôles présents : ' . implode(', ', array_map(fn($k, $v) => "$k ($v)", array_keys($roles), $roles)) . '.' : ''), 'trouve' => true];
+            }
+            return ['texte' => 'Personne ne correspond' . ($query !== '' ? ' à « ' . AssistantLangue::texte($query) . ' »' : '') . ($c['role'] ? ' (rôle ' . $c['role'] . ')' : '') . " dans l'annuaire.", 'trouve' => false];
         }
         if (count($res) === 1) return ['texte' => $this->personneTexte($res[0]) . '.', 'trouve' => true];
         $n = (int)($r['count'] ?? count($res));
         $L = array_map(fn($p) => '- ' . $this->personneTexte($p), $res);
         if ($n > count($res)) $L[] = '… et ' . ($n - count($res)) . ' autres.';
         return ['texte' => "**$n** " . AssistantLangue::pluriel($n, 'personne') . ($c['role'] ? ' (' . mb_strtolower($c['role']) . ')' : '') . " :\n" . implode("\n", $L), 'trouve' => true];
+    }
+
+    /** Prestataires d'un domaine ou d'un lieu : sociétés des contrats actifs et des interventions récentes. */
+    private function prestatairesDe(array $c): ?array
+    {
+        $mots = array_values(array_filter($c['personne'] ?: $c['mots'], fn($w) => !in_array($w, ['technicien', 'techniciens', 'gestionnaire', 'prestataire', 'prestataires', 'societe', 'entreprise', 'charge', 'soccupe', 'occupe', 'gere', 'intervient',
+            'entretien', 'entretiens', 'maintenance', 'maintenances', 'controle', 'controles', 'verification', 'verifications', 'visite', 'visites', 'reparation', 'reparations', 'depannage', 'depannages', 'suivi', 'installation'], true)));
+        $lieu = array_intersect_key($c['filtres'], array_flip(['batiment', 'etage']));
+        if (!$mots && !$lieu) return null;
+        $L = [];
+        if ($mots) {
+            $ct = $this->lignesTrace('contrats', ['statut' => 'actif'], $mots, ['limite' => 5]);
+            foreach ($ct['lignes'] as $x) $L[] = '- ' . $this->lien('contrats', $x) . ' — contrat ' . AssistantLangue::texte(implode(' · ', array_filter([(string)($x['Type'] ?? ''), (string)($x['Statut'] ?? '')])));
+        }
+        $iv = $this->lignesTrace('interventions', $lieu, $mots, ['brut' => true, 'tri' => 'recent']);
+        $soc = [];
+        foreach (array_slice($iv['lignes'], 0, 200) as $x) {
+            $s = trim((string)($x['SocieteManuelle'] ?? ''));
+            if ($s !== '') $soc[$s] = ($soc[$s] ?? 0) + 1;
+        }
+        arsort($soc);
+        $objet = trim($this->affichageMots($mots) . ($lieu ? ' ' . trim($this->descLieu($lieu)) : ''));
+        if (!$L && !$soc && !$iv['total']) return null;
+        $txt = "L'annuaire ne rattache personne à « $objet »" . ($c['role'] ? ' (rôle ' . mb_strtolower($c['role']) . ')' : '') . '. ';
+        if ($L) $txt .= "Contrats actifs concernés :\n" . implode("\n", $L) . "\n";
+        if ($soc) $txt .= 'Prestataires des interventions : ' . implode(', ', array_map(fn($s, $n) => '**' . AssistantLangue::texte($s) . "** ($n)", array_keys(array_slice($soc, 0, 5, true)), array_slice($soc, 0, 5, true))) . ".\n";
+        if ($iv['total']) {
+            $r = $this->lignesTrace('interventions', $lieu, $mots, ['limite' => 3, 'tri' => 'recent']);
+            $txt .= 'Dernières interventions (' . $iv['total'] . " en tout) :\n" . $this->liste('interventions', $r['lignes'], $iv['total']);
+        }
+        return ['texte' => rtrim($txt), 'trouve' => true];
     }
 
     private function personneTexte(array $p): string
@@ -1086,13 +1476,39 @@ final class AssistantMoteur
     //  Rien trouvé
     // ═══════════════════════════════════════════════════════════════════════
 
+    /** Rien à ce lieu, mais ailleurs : le dire (« pas de chaudière à l'hôtel de ville ; il y en a au gymnase »). */
+    private function ailleurs(array $c): string
+    {
+        $lieu = array_intersect_key($c['filtres'], array_flip(['batiment', 'etage', 'bureau']));
+        if (!$lieu || !$c['mots']) return '';
+        $sans = array_diff_key($c['filtres'], $lieu);
+        foreach ($c['type'] ? [$c['type']] : ['equipements', 'biens'] as $ty) {
+            $r = $this->tools->lignes($ty, $sans, $c['mots'], ['limite' => 3]);
+            if ($r['total'] > 0) return "\nAilleurs : **" . $r['total'] . '** ' . $this->libelleType($ty, $r['total']) . $this->descMots($c['mots']) . " :\n" . $this->liste($ty, $r['lignes'], $r['total']);
+        }
+        return '';
+    }
+
+    /** « bâtiment A » alors que le site n'a pas de bâtiment A : le dire, avec les noms connus. */
+    private function noteBatimentInconnu(array $f): string
+    {
+        if (empty($f['batiment'])) return '';
+        $connus = $this->tools->batimentsSite();
+        if (!$connus) return '';
+        foreach ($connus as $b) if (AssistantTools::memeBatiment($b, (string)$f['batiment'])) return '';
+        return "\n*(aucun bâtiment « " . AssistantLangue::texte((string)$f['batiment']) . " » sur le site — bâtiments connus : " . AssistantLangue::texte(implode(', ', array_slice($connus, 0, 8)), 400) . (count($connus) > 8 ? '…' : '') . ')*';
+    }
+
     private function rienTrouve(array $c, array $corrections): array
     {
         $objet = $this->affichageMots(array_merge($c['mots'], $c['codes'], $c['numeros']));
         $ou = $this->descFiltres($c['filtres'], $c['type'], 1);
         $quoi = $c['type'] ? AssistantLangue::LIBELLES[$c['type']][0] : 'élément';
         $aucun = $c['type'] && $this->feminin($c['type']) ? 'aucune' : 'aucun';
-        $txt = $this->prefixeCorrections($corrections) . "Je n'ai trouvé $aucun $quoi" . ($objet !== '' ? " correspondant à « $objet »" : '') . "$ou dans Larka.\n"
+        $ailleurs = $this->ailleurs($c);
+        $txt = $this->prefixeCorrections($corrections) . "Je n'ai trouvé $aucun $quoi" . ($objet !== '' ? " correspondant à « $objet »" : '') . "$ou dans Larka." . $this->noteBatimentInconnu($c['filtres']) . $ailleurs;
+        if ($ailleurs !== '') return ['texte' => $txt, 'trouve' => true];
+        $txt .= "\n"
              . "Essayez un autre mot (famille, numéro, bâtiment) — par exemple « extincteur », « EXT-002 » ou « bâtiment A ».";
         return ['texte' => $txt, 'trouve' => false];
     }
@@ -1226,12 +1642,16 @@ final class AssistantMoteur
             $p[] = preg_match('/^(?:batiment|bat)\b/', AssistantLangue::preparer($b)) ? "au **$b**" : "au bâtiment **$b**";
         }
         if (isset($f['etage']) && $f['etage'] !== '') $p[] = 'au **' . AssistantLangue::libelleNiveau((int)$f['etage']) . '**';
-        if (!empty($f['bureau'])) $p[] = 'bureau **' . AssistantLangue::texte($f['bureau']) . '**';
+        if (!empty($f['bureau'])) $p[] = 'au bureau **' . AssistantLangue::texte($f['bureau']) . '**';
         if (!empty($f['famille'])) $p[] = 'famille ' . AssistantLangue::texte($f['famille']);
         if (!empty($f['annee'])) $p[] = 'en **' . $f['annee'] . '**';
         if (!empty($f['mois'])) $p[] = 'en **' . self::libelleMois((string)$f['mois']) . '**';
         if (!empty($f['semaine'])) $p[] = self::libelleSemaine((string)$f['semaine']);
         if (!empty($f['jour'])) $p[] = self::libelleJour((string)$f['jour']);
+        if (!empty($f['periode']['libelle'])) $p[] = (string)$f['periode']['libelle'];
+        if (!empty($f['montant'])) $p[] = isset($f['montant']['min']) ? 'de plus de **' . AssistantLangue::montant($f['montant']['min']) . '**' : 'de moins de **' . AssistantLangue::montant($f['montant']['max']) . '**';
+        if (!empty($f['moi'])) $p[] = 'à votre nom';
+        if (array_key_exists('assigne', $f) && $f['assigne'] === false) $p[] = 'sans prestataire ni agent affecté';
         return $p ? ' ' . implode(', ', $p) : '';
     }
 
@@ -1281,6 +1701,7 @@ final class AssistantMoteur
             'traite' => 'traité' . $e, 'refuse' => 'refusé' . $e, 'relance' => 'relancé' . $e,
             'actif' => ($fem ? 'active' : 'actif') . ($pl ? 's' : ''), 'expire' => 'expiré' . $e, 'resilie' => 'résilié' . $e,
             'hors_service' => 'hors service', 'utilise' => 'en service', 'stock' => 'en stock', 'jete' => "sorti$e de l'inventaire",
+            'ouvert' => 'ouvert' . $e . ' (non terminé' . $e . ')',
             default => $k,
         };
     }
@@ -1291,7 +1712,8 @@ final class AssistantMoteur
         if (!$ignores) return '';
         $noms = ['batiment' => 'le bâtiment', 'etage' => "l'étage", 'bureau' => 'le bureau', 'statut' => 'le statut',
                  'etat' => "l'état", 'type_interv' => "le type d'intervention", 'urgence' => "l'urgence",
-                 'annee' => "l'année", 'mois' => 'le mois', 'type_element' => "le type d'élément", 'famille' => 'la famille'];
+                 'annee' => "l'année", 'mois' => 'le mois', 'type_element' => "le type d'élément", 'famille' => 'la famille',
+                 'periode' => 'la période', 'montant' => 'le montant', 'moi' => '« mes »', 'assigne' => "l'affectation"];
         $l = array_map(fn($k) => $noms[$k] ?? $k, array_keys($ignores));
         return "\n*(" . AssistantLangue::capitale(AssistantLangue::enumeration($l)) . ' ne ' . (count($l) > 1 ? "s'appliquent" : "s'applique") . ' pas aux ' . AssistantLangue::LIBELLES[$type][1] . ')*';
     }
@@ -1383,8 +1805,8 @@ final class AssistantMoteur
             'biens', 'equipements' => trim($v('Numero') . ' · ' . ($v('InfoProduit') ?: trim($v('Famille') . ' ' . $v('SousFamille'))), ' ·'),
             'interventions' => $v('Numero') ?: 'Intervention #' . $id,
             'contrats' => trim($v('Numero') . ' · ' . $v('Societe'), ' ·'),
-            'demandes' => '#' . $id . ' · ' . $v('Titre'),
-            'stock' => $v('Designation') ?: $v('Reference'),
+            'demandes' => '#' . $id . (($t = $v('Titre') ?: $v('Categorie') ?: AssistantLangue::texte($v('Description'), 40)) !== '' ? ' · ' . $t : ''),
+            'stock' => $v('Designation') ?: $v('Reference') ?: 'Article #' . $id,
             default => '#' . $id,
         };
         $ft = AssistantLangue::TYPE_FICHE[$type] ?? null;
@@ -1409,7 +1831,8 @@ final class AssistantMoteur
             'biens', 'equipements' => $this->lieu($row),
             'interventions' => implode(' · ', array_filter([$v('Type'), $this->statutAffiche('interventions', $v('Statut')),
                 $v('DateIntervention') !== '' ? $d($v('DateIntervention')) : ($v('DateRealisation') !== '' ? $d($v('DateRealisation')) : ''),
-                AssistantLangue::texte($v('Description'), 70)])),
+                AssistantLangue::texte($v('Description'), 70),
+                AssistantTools::montantLigne('interventions', $row) > 0 ? AssistantLangue::montant(AssistantTools::montantLigne('interventions', $row)) : ''])),
             'contrats' => implode(' · ', array_filter([$v('Type'), $v('Statut'), $v('DateFin') !== '' ? 'fin ' . $d($v('DateFin')) : '',
                 (float)($row['MontantAnnuel'] ?? 0) > 0 ? AssistantLangue::montant($row['MontantAnnuel']) . '/an' : ''])),
             'demandes' => implode(' · ', array_filter([$v('Statut'), $this->urgenceTexte($v('Urgence')), $v('Batiment'), $v('DateCreation') !== '' ? $d($v('DateCreation')) : ''])),
@@ -1440,6 +1863,18 @@ final class AssistantMoteur
             if (count($p) >= 4) break;
         }
         return implode(' · ', $p);
+    }
+
+    /** Équipements et biens d'une intervention, avec leur lieu. */
+    private function lieuxIntervention(array $row): array
+    {
+        $f = $this->tools->fiche('interventions', (int)$row['Id']) ?? $row;
+        $out = [];
+        foreach (array_slice(preg_split('/[\s,;]+/', (string)($f['EquipementsIds'] ?? ''), -1, PREG_SPLIT_NO_EMPTY), 0, 5) as $id) {
+            if ($e = $this->tools->fiche('equipements', (int)$id)) $out[] = $this->lien('equipements', $e) . (($l = $this->lieu($e)) !== '' ? " — **$l**" : '');
+        }
+        if (!empty($f['BienId']) && ($b = $this->tools->fiche('biens', (int)$f['BienId']))) $out[] = $this->lien('biens', $b) . (($l = $this->lieu($b)) !== '' ? " — **$l**" : '');
+        return $out;
     }
 
     private function elementsIntervention(array $f): array

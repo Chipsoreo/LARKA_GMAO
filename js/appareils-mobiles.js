@@ -25,12 +25,14 @@ function ouvrirMesAppareils() {
   openModal('Mes appareils mobiles', `<div id="appMob">
       <p style="margin-top:0">L'app mobile Larka fonctionne hors ligne. Reliée à ce serveur, elle se synchronise dès que le réseau le permet.
         Un appareil relié ici utilise <b>votre compte (${escHtml(u.Login || '')})</b> : il pourra modifier sur le serveur ce que vous avez le droit de modifier.</p>
+      <div id="appMobAndroid"></div>
       <button class="btn btn-primary" data-lk-click="${_lkN}appMobInviter()">Relier un de mes appareils</button>
       <div id="appMobInvit" style="margin-top:12px"></div>
       <h4 style="margin:18px 0 6px">Mes appareils reliés</h4>
       <div id="appMobListe">Chargement…</div>
     </div>`, null, null, 'Fermer', '680px');
   appMobListe();
+  appAndroidInfo().then((app) => { const z = document.getElementById('appMobAndroid'); if (z && app) z.appendChild(appAndroidBloc(app, true)); });
 }
 
 function ouvrirAppareilsEtablissement() {
@@ -172,3 +174,87 @@ async function appMobDecider(accepter) {
     appMobSuivre();
   } catch (e) { toast(e.message, 'error'); if (mdp) { mdp.value = ''; mdp.focus(); } }
 }
+
+
+// ── App Android : téléchargement direct ──────────────────────────────────────
+//
+// L'APK est un fichier statique du serveur (telechargements/larka.apk, déposé par « npm run apk ») :
+// le téléphone le télécharge depuis le réseau local, sans passer par Internet ni par un magasin
+// d'applications. Proposé sur l'écran de connexion (sans compte : l'app n'est pas un secret, elle
+// demande ses identifiants une fois installée) et dans « Mes appareils mobiles ».
+// Sur un téléphone Android : lien direct. Ailleurs : lien + QR code à scanner avec le téléphone.
+
+let _appAndroid;   // undefined : pas encore lu ; null : pas d'app sur ce serveur
+function appAndroidInfo() {
+  if (_appAndroid !== undefined) return Promise.resolve(_appAndroid);
+  return fetch('telechargements/larka.json', { cache: 'no-store', credentials: 'same-origin' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => (_appAndroid = j && j.versionCode ? j : null))
+    .catch(() => (_appAndroid = null));
+}
+const _appAndroidUrl = () => new URL('telechargements/larka.apk', document.baseURI).href;
+const _estAndroid = () => /Android/i.test(navigator.userAgent || '');
+
+function _appAndroidAide() {
+  const p = document.createElement('p');
+  p.className = 'app-android-aide';
+  p.textContent = 'Android demande d\'autoriser l\'installation depuis le navigateur ; Play Protect peut avertir (app hors Play Store) : « Plus de détails » → « Installer quand même ».';
+  return p;
+}
+/** Bloc « Installer l'app Android » : lien direct, taille, et QR code hors téléphone. */
+function appAndroidBloc(app, clair) {
+  const d = document.createElement('div');
+  d.className = 'app-android' + (clair ? ' app-android-clair' : '');
+  const lien = document.createElement('a');
+  lien.className = 'app-android-lien';
+  lien.href = 'telechargements/larka.apk';
+  lien.setAttribute('download', 'larka.apk');
+  lien.innerHTML = `${lk('smartphone')} <span>Installer l'app Android</span> <small>${escHtml(app.versionName || app.version || '')} · ${Math.max(1, Math.round((app.taille || 0) / 1048576))} Mo</small>`;
+  d.appendChild(lien);
+  if (!_estAndroid()) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'app-android-qr-btn';
+    b.innerHTML = `${lk('camera')} QR code pour le téléphone`;
+    const zone = document.createElement('div'); zone.className = 'app-android-qr'; zone.hidden = true;
+    b.addEventListener('click', async () => {
+      zone.hidden = !zone.hidden;
+      if (zone.hidden || zone.firstChild) return;
+      try {
+        await _appMobZxing();
+        // Adresse vue par le téléphone : celle du navigateur, sauf « localhost » (injoignable depuis le téléphone).
+        let url = _appAndroidUrl();
+        if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) {
+          zone.innerHTML = `<p>Ce navigateur utilise ${escHtml(location.host)}, que le téléphone ne peut pas joindre : ouvrez Larka avec l'adresse du serveur sur le réseau local, puis réaffichez ce QR code.</p>`;
+          return;
+        }
+        zone.appendChild(new ZXingBrowser.BrowserQRCodeSvgWriter().write(url, 150, 150));
+        const p = document.createElement('p'); p.textContent = 'Scannez avec l\'appareil photo du téléphone (même réseau que ce serveur, Internet inutile).'; zone.appendChild(p);
+        if (!clair) zone.appendChild(_appAndroidAide());
+      } catch (e) { zone.textContent = e.message; }
+    });
+    d.appendChild(b); d.appendChild(zone);
+  }
+  // Conseil d'installation : là où il sert (sur le téléphone, ou dans la fenêtre des appareils) ;
+  // sur l'écran de connexion d'un PC, il vient avec le QR code.
+  if (clair || _estAndroid()) d.appendChild(_appAndroidAide());
+  return d;
+}
+
+function _appAndroidConnexion() {
+  const z = document.getElementById('loginAppAndroid');
+  // Dans l'app elle-même, rien à proposer.
+  if (!z || document.documentElement.classList.contains('larka-mobile')) return;
+  appAndroidInfo().then((app) => {
+    // Masquée par le Super Admin (Personnalisation) : rien sur l'écran de connexion. Le réglage arrive
+    // avec l'apparence de la connexion, parfois après ce bloc : le cache local fait foi en attendant.
+    let masquee = window._larkaAppConnexion === false;
+    if (window._larkaAppConnexion === undefined) {
+      try { masquee = (JSON.parse(localStorage.getItem('gmao_login_branding') || 'null') || {}).app_android === false; } catch (_) {}
+    }
+    if (!app || masquee) return;
+    z.innerHTML = '';
+    z.appendChild(appAndroidBloc(app, false));
+    z.hidden = false;
+  });
+}
+document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', _appAndroidConnexion) : _appAndroidConnexion();

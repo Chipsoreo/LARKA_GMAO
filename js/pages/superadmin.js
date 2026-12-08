@@ -92,6 +92,14 @@ async function renderSuperAdminBranding() {
       </div>
 
       <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+          <input type="checkbox" id="saBrandApp" checked>
+          Proposer l'app Android sur l'écran de connexion (lien de téléchargement et QR code)
+        </label>
+        <div style="font-size:12px;color:var(--gray-text);margin:4px 0 0 24px">Décoché : le bloc disparaît de l'écran de connexion. L'app reste présentée aux administrateurs (Appareils mobiles) ; pour ne plus la servir du tout, retirez <code>telechargements/larka.apk</code>.</div>
+      </div>
+
+      <div class="form-group">
         <label class="form-label">Logo</label>
         <select class="form-control" id="saBrandMode" data-lk-change="${_lkN}saBrandingUpdateMode()">
           <option value="default">Sans logo (texte seul)</option>
@@ -211,6 +219,7 @@ async function saBrandingSave() {
     custom_css:   document.getElementById('saBrandCss')?.value || '',
     // Lien de soutien Ko-fi affiché (ou non) sur l'écran de connexion.
     kofi_enabled: !!document.getElementById('saBrandKofi')?.checked,
+    app_android: !!document.getElementById('saBrandApp')?.checked,
   };
   try {
     const res = await fetch('api/index.php?action=superadmin_branding_save', {
@@ -1395,6 +1404,7 @@ function saBrandingPrefill(b) {
   set('saBrandTitle', b && b.title);
   set('saBrandSubtitle', b && b.subtitle);
   { const kf = document.getElementById('saBrandKofi'); if (kf) kf.checked = !(b && b.kofi_enabled === false); }
+  { const ap = document.getElementById('saBrandApp'); if (ap) ap.checked = !(b && b.app_android === false); }
   set('saBrandImageData', b && b.logo_image);
   set('saBrandCss', (b && b.custom_css) || '');
   set('saBrandBgMode', (b && b.bg_mode) || 'animated');

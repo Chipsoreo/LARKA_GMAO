@@ -154,7 +154,7 @@ class Database {
             $this->pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
         } else {
-            throw new \RuntimeException("Driver DB inconnu : $driver. Valeurs : sqlite, pgsql, mariadb, mysql.");
+            throw new \RuntimeException("Driver DB inconnu : $driver. Valeurs : sqlite, pgsql, mariadb.");
         }
 
         // FIX PERFS : ne rejouer les migrations + DDL d'index QUE si le schéma
@@ -3221,16 +3221,23 @@ private function mapGestionMateriel(array $c): array {
         return $out ? json_encode($out, JSON_UNESCAPED_UNICODE) : null;
     }
     public function updateDemande(int $id, array $d): void {
-        $delai = min(730, max(1, (int)($d['delaiRelanceJours'] ?? 7)));
-        $sets = "Statut=:statut, CommentaireAdmin=:commentaire, Urgence=:urgence, DelaiRelanceJours=:delai, DateTraitement=:date";
+        $sets = "Statut=:statut, CommentaireAdmin=:commentaire, DateTraitement=:date";
         $params = [
             'statut'      => $d['statut']      ?? 'Nouveau',
             'commentaire' => $d['commentaire'] ?? '',
-            'urgence'     => self::urgenceValide($d['urgence'] ?? null),
-            'delai'       => $delai,
             'date'        => date('Y-m-d H:i:s'),
             'id'          => $id,
         ];
+        // Urgence et délai de relance : seulement s'ils sont envoyés. L'archivage d'une demande
+        // n'envoie que statut et commentaire : il remettait l'urgence à « Normale » et le délai à 7 jours.
+        if (array_key_exists('urgence', $d)) {
+            $sets .= ", Urgence=:urgence";
+            $params['urgence'] = self::urgenceValide($d['urgence']);
+        }
+        if (array_key_exists('delaiRelanceJours', $d)) {
+            $sets .= ", DelaiRelanceJours=:delai";
+            $params['delai'] = min(730, max(1, (int)$d['delaiRelanceJours']));
+        }
         // Catégorie (admin/gestionnaire)
         if (isset($d['categorie'])) {
             $sets .= ", Categorie=:categorie";
@@ -4955,7 +4962,7 @@ public function getArchivesBordereauData(int $id): ?array {
                     if (is_string($v) && (stripos($k, 'email') !== false || stripos($k, 'mail') !== false) && !in_array($k, ['DateEnvoiMail'])) {
                         if (preg_match('/[a-z0-9._%+-]+@[a-z0-9.-]+/i', $v)) $v = '[email]';
                     }
-                    if (is_string($v) && stripos($k, 'tel') !== false && preg_match('/\d{8,}/', preg_replace('/\s/', '', $v))) {
+                    if (is_string($v) && preg_match('/^tel|^Tel|Tel(?=[A-Z]|ephone|$)|[Pp]hone/', (string)$k) && preg_match('/\d{8,}/', preg_replace('/\s/', '', $v))) {
                         $v = '[téléphone]';
                     }
                 }

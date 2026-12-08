@@ -17,7 +17,6 @@
  */
 
 require_once __DIR__ . '/Chemins.php';
-require_once __DIR__ . '/DialecteMysql.php';   // schéma : tournures MariaDB refusées par MySQL
 
 class TenantResolver {
 
@@ -165,13 +164,13 @@ class TenantResolver {
         $isMy = ($realDriver === 'mysql');
         $AI = $isPg ? 'SERIAL PRIMARY KEY' : ($isMy ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT');
 
-        self::$pdo->exec(DialecteMysql::traduire(self::$pdo, "CREATE TABLE IF NOT EXISTS sa_config (
+        self::$pdo->exec("CREATE TABLE IF NOT EXISTS sa_config (
             id $AI,
             cle TEXT NOT NULL UNIQUE,
             valeur TEXT DEFAULT ''
-        )"));
+        )");
 
-        self::$pdo->exec(DialecteMysql::traduire(self::$pdo, "CREATE TABLE IF NOT EXISTS sa_tenants (
+        self::$pdo->exec("CREATE TABLE IF NOT EXISTS sa_tenants (
             id $AI,
             cle TEXT NOT NULL UNIQUE,
             nom TEXT NOT NULL,
@@ -191,7 +190,7 @@ class TenantResolver {
             sauvegarde TEXT DEFAULT '{}',
             date_creation TEXT,
             date_modification TEXT
-        )"));
+        )");
 
         // Migration: ajouter la colonne "sauvegarde" pour les bases créées avant
         // l'introduction de la config de sauvegarde par tenant.
@@ -229,12 +228,12 @@ class TenantResolver {
             }
         } catch (\Throwable $e) { /* colonne déjà présente ou erreur non bloquante */ }
 
-        self::$pdo->exec(DialecteMysql::traduire(self::$pdo, "CREATE TABLE IF NOT EXISTS sa_comptes_locaux (
+        self::$pdo->exec("CREATE TABLE IF NOT EXISTS sa_comptes_locaux (
             id $AI,
             login TEXT NOT NULL UNIQUE,
             tenant_cle TEXT NOT NULL,
             date_creation TEXT
-        )"));
+        )");
     }
 
     // ── Mots de passe des bases de tenants : chiffrés au repos ──────────────
@@ -510,6 +509,11 @@ class TenantResolver {
         // Sa politique RGPD personnalisée part avec elle (une organisation
         // recréée sous la même clé repart du modèle commun).
         self::db()->prepare("DELETE FROM sa_config WHERE cle=?")->execute(['rgpd_org_' . $key]);
+        // Ses réglages d'API (liste blanche réseau, Chorus Pro) aussi : une organisation
+        // recréée sous la même clé ne doit pas hériter des ouvertures de l'ancienne.
+        foreach (self::API_FAMILLES as $f) {
+            self::db()->prepare("DELETE FROM sa_config WHERE cle=?")->execute(['api_' . $f . '_org_' . $key]);
+        }
         self::$resolvedTenantKey = null;
         return true;
     }
@@ -541,6 +545,35 @@ class TenantResolver {
             return;
         }
         self::setConfig('rgpd_' . $portee, json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * Réglages d'API par organisation (Super Admin → API & intégrations).
+     *   $famille : « reseau » (liste blanche Larka Connect), « chorus » (Chorus Pro)
+     *   $portee  : « defaut » ou « org_<clé> »
+     * Rangés dans le registre (sa_config), jamais dans la base d'une organisation :
+     * un gestionnaire ne peut ni les lire ni les modifier.
+     */
+    public const API_FAMILLES = ['reseau', 'chorus', 'legifrance', 'perso', 'acces', 'domaines', 'catalogue', 'sources', 'demandes'];
+
+    public static function getApiConfig(string $famille, string $portee): ?array {
+        if (!in_array($famille, self::API_FAMILLES, true) || !preg_match('/^(defaut|org_[A-Za-z0-9_.-]{1,64})$/', $portee)) return null;
+        $v = self::getConfig('api_' . $famille . '_' . $portee);
+        $d = $v !== null ? json_decode($v, true) : null;
+        return is_array($d) ? $d : null;
+    }
+
+    /** null : supprime (l'organisation hérite alors du réglage par défaut). */
+    public static function setApiConfig(string $famille, string $portee, ?array $donnees): void {
+        if (!in_array($famille, self::API_FAMILLES, true) || !preg_match('/^(defaut|org_[A-Za-z0-9_.-]{1,64})$/', $portee)) {
+            throw new \InvalidArgumentException('Portée de réglage d\'API invalide.');
+        }
+        $cle = 'api_' . $famille . '_' . $portee;
+        if ($donnees === null) {
+            self::db()->prepare("DELETE FROM sa_config WHERE cle=?")->execute([$cle]);
+            return;
+        }
+        self::setConfig($cle, json_encode($donnees, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /**
@@ -1184,6 +1217,8 @@ class TenantResolver {
             'custom_mode'  => 'classic',
             'custom_css'   => '',
             'kofi_enabled' => true,
+            // Lien de téléchargement de l'app Android sur l'écran de connexion (si une APK est déposée).
+            'app_android'  => true,
         ];
         $data = $defaults;
         $json = self::getConfig('sa_branding');
@@ -1202,6 +1237,7 @@ class TenantResolver {
         if (!in_array($data['bg_mode'], ['animated', 'gradient'], true)) $data['bg_mode'] = 'animated';
         if (!in_array($data['custom_mode'], ['classic', 'css'], true)) $data['custom_mode'] = 'classic';
         $data['kofi_enabled'] = !empty($data['kofi_enabled']);
+        $data['app_android'] = !empty($data['app_android']);
         return $data;
     }
 
@@ -1233,6 +1269,7 @@ class TenantResolver {
             'custom_mode'  => $customMode,
             'custom_css'   => $css,
             'kofi_enabled' => !empty($b['kofi_enabled']),
+            'app_android'  => !array_key_exists('app_android', $b) || !empty($b['app_android']),
         ];
         self::setConfig('sa_branding', json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         return true;

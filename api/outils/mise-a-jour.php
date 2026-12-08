@@ -16,6 +16,12 @@
  *       « ./start.sh maj <zip> » : mêmes protections que la mise à jour en ligne,
  *       config.json, .env, data/ et réglages des modules jamais écrasés,
  *       sauvegarde avant écriture ; signature vérifiée si <zip>.sig est là)
+ *   php api/outils/mise-a-jour.php --dossier <dossier> [--oui]
+ *      (nouvelle version DÉCOMPRESSÉE dans un dossier : mêmes protections que
+ *       --archive ; c'est ce que fait « ./start.sh maj » lancé depuis ce dossier)
+ *   La même version peut être réappliquée (correctifs livrés sous le même
+ *   numéro) : demandé en interactif, fait avec --oui. Une version plus
+ *   ancienne reste refusée (--restaurer).
  *   php api/outils/mise-a-jour.php --restaurer <id>
  *      (seule voie pour une sauvegarde antérieure à la signature obligatoire ;
  *       les fichiers de la chaîne de confiance des mises à jour ne sont jamais
@@ -69,17 +75,74 @@ try {
         $r = $maj->restaurer((string)($args[$i + 1] ?? ''), 'cli', true);
         echo "Restauré : {$r['fichiers']} fichier(s) — version {$r['version']['libelle']}\n"; exit(0);
     }
-    if (($i = array_search('--archive', $args, true)) !== false) {
-        $zipLocal = (string)($args[$i + 1] ?? '');
-        if ($zipLocal === '' || str_starts_with($zipLocal, '--')) { fwrite(STDERR, "--archive attend le chemin du zip.\n"); exit(2); }
-        $vLoc = $maj->locale();
-        echo "Installée : {$vLoc['libelle']}\nArchive   : $zipLocal\n";
-        if (!in_array('--oui', $args, true)) {
-            echo "\nAppliquer cette archive ? config.json, .env, data/ et les réglages des modules ne sont pas modifiés ;\n"
-               . "les fichiers remplacés et les bases sont sauvegardés avant. [o/N] ";
-            if (strtolower(trim((string)fgets(STDIN))) !== 'o') { echo "Annulé.\n"; exit(1); }
+    $iDossier = array_search('--dossier', $args, true);
+    if (($i = array_search('--archive', $args, true)) !== false || $iDossier !== false) {
+        $oui = in_array('--oui', $args, true);
+        $interactif = !$oui && function_exists('stream_isatty') && @stream_isatty(STDIN);
+        $question = function (string $q, bool $defautOui = false) use ($oui, $interactif): bool {
+            if ($oui) return true;
+            if (!$interactif) return false;
+            echo $q . ($defautOui ? ' [O/n] ' : ' [o/N] ');
+            $r = strtolower(trim((string)fgets(STDIN)));
+            return $r === '' ? $defautOui : in_array($r, ['o', 'oui', 'y', 'yes'], true);
+        };
+        $sansSignature = in_array('--sans-signature', $args, true);
+        $temporaire = null;
+        if ($iDossier !== false) {
+            // Dossier décompressé : mis en archive le temps de l'installation (mêmes contrôles,
+            // même sauvegarde, même retour arrière). Une source locale n'a pas de signature.
+            $src = realpath((string)($args[$iDossier + 1] ?? ''));
+            if ($src === false || !is_file("$src/api/index.php") || !is_file("$src/version.json")) {
+                fwrite(STDERR, "--dossier : ce n'est pas un dossier de Larka.\n"); exit(2);
+            }
+            if ($src === realpath($racine)) { fwrite(STDERR, "--dossier : c'est l'installation elle-même — rien à appliquer.\n"); exit(2); }
+            $zipLocal = $temporaire = sys_get_temp_dir() . '/larka-dossier-' . bin2hex(random_bytes(6)) . '.zip';
+            $z = new ZipArchive();
+            if ($z->open($zipLocal, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) throw new RuntimeException('Archive temporaire impossible.');
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if (!$f->isFile() || $f->isLink()) continue;
+                $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($src) + 1));
+                // Jamais : réglages et données de ce dossier, dépendances, projet mobile, PHP Windows.
+                if (preg_match('#^(data|php|mobile|\.git|\.github)(/|$)|(^|/)node_modules/|^(\.env|config\.json|config\.key)#', $rel)) continue;
+                $z->addFile($f->getPathname(), 'larka/' . $rel);
+            }
+            $z->close();
+            register_shutdown_function(fn() => @unlink($zipLocal));
+            $sansSignature = true;
+            $libSource = "Dossier   : $src";
+        } else {
+            $zipLocal = (string)($args[$i + 1] ?? '');
+            if ($zipLocal === '' || str_starts_with($zipLocal, '--')) { fwrite(STDERR, "--archive attend le chemin du zip.\n"); exit(2); }
+            $libSource = "Archive   : $zipLocal";
         }
-        $r = $maj->installerArchive($zipLocal, 'cli', in_array('--sans-signature', $args, true), in_array('--reinstaller', $args, true));
+        $vLoc = $maj->locale();
+        $za = new ZipArchive();
+        $vArch = null;
+        if ($za->open($zipLocal) === true) {
+            for ($k = 0; $k < $za->numFiles; $k++) {
+                $n = (string)$za->getNameIndex($k);
+                if (preg_match('#^(?:[^/]+/)?version\.json$#', $n)) { $vArch = json_decode((string)$za->getFromIndex($k), true); break; }
+            }
+            $za->close();
+        }
+        echo "Installée : {$vLoc['libelle']}\n$libSource" . (is_array($vArch) ? "\nVersion   : " . ($vArch['version'] ?? '?') : '') . "\n";
+        // Même numéro de version (correctifs livrés sans changer de numéro) : on le dit, et on réapplique.
+        $reinstaller = in_array('--reinstaller', $args, true);
+        if (!$reinstaller && is_array($vArch) && (string)($vArch['version'] ?? '') === (string)$vLoc['version']) {
+            if (!$question("\nLa version {$vLoc['version']} est déjà installée : réappliquer ces fichiers (correctifs de la même version) ?", true)) {
+                echo "Rien n'a été modifié." . ($interactif ? '' : " (sans terminal : ajoutez --oui ou --reinstaller)") . "\n"; exit(1);
+            }
+            $reinstaller = true;
+        }
+        if (!$sansSignature && !is_file($zipLocal . '.sig')) {
+            if (!$interactif) { fwrite(STDERR, "Archive sans signature (" . basename($zipLocal) . ".sig absent). Si vous êtes sûr de sa provenance : --sans-signature.\n"); exit(1); }
+            if (!$question("\nCette archive n'est pas signée par l'éditeur. Vous êtes sûr de sa provenance ?")) { echo "Annulé.\n"; exit(1); }
+            $sansSignature = true;
+        }
+        if (!$oui && !$question("\nAppliquer ? config.json, .env, data/ et les réglages des modules ne sont pas modifiés ;\n"
+               . "les fichiers remplacés et les bases sont sauvegardés avant.", true)) { echo "Annulé.\n"; exit(1); }
+        $r = $maj->installerArchive($zipLocal, 'cli', $sansSignature, $reinstaller);
         echo "\n✓ {$r['libelle']} installée depuis l'archive : {$r['fichiers']} fichiers ({$r['nouveaux']} nouveaux)"
            . ($r['signee'] ? ', signature vérifiée' : ', sans signature') . ".\nSauvegarde : {$r['sauvegarde']}"
            . " (retour arrière : php api/outils/mise-a-jour.php --restaurer {$r['sauvegarde']})\n";
@@ -97,7 +160,7 @@ try {
         echo "\n✓ {$r['libelle']} installée : {$r['fichiers']} fichiers ({$r['nouveaux']} nouveaux). Sauvegarde : {$r['sauvegarde']}\n";
         exit(0);
     }
-    fwrite(STDERR, "Usage : --verifier | --installer [--oui] | --archive <zip> [--sans-signature] [--reinstaller] [--oui] | --historique | --restaurer <id>\n"); exit(2);
+    fwrite(STDERR, "Usage : --verifier | --installer [--oui] | --archive <zip> [--sans-signature] [--reinstaller] [--oui] | --dossier <dossier> [--oui] | --historique | --restaurer <id>\n"); exit(2);
 } catch (\Throwable $e) {
     fwrite(STDERR, "Erreur : " . $e->getMessage() . "\n"); exit(1);
 }

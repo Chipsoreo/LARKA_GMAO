@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<!--
+  SPDX-FileCopyrightText: © 2025-2026 Mickaël Larcin (Chipsoreo)
+  SPDX-License-Identifier: LicenseRef-Larka-Proprietary
+
+  This file is part of Larka, proprietary software by Mickaël Larcin.
+  All rights reserved. Use is subject to the license terms; copying,
+  distribution, modification or reverse-engineering without the author's
+  prior written permission is prohibited. See the LICENSE file for details.
+-->
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+
+  <title>Larka</title>
+
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="180x180" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Larka">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0a1628">
+
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+
+  <!-- ⚠️ « ?v= » EST À BUMPER À CHAQUE LIVRAISON.
+       Ces paramètres figeaient une date du 4 août : le navigateur servait donc
+       les fichiers en cache, et des corrections livrées depuis n'atteignaient
+       jamais l'utilisateur. On croyait le code inchangé alors qu'il l'était
+       — sur le serveur, pas dans le navigateur.
+       Toutes les ressources partagent la même valeur : une seule à changer. -->
+  <link rel="stylesheet" href="css/base.css?v=202612071722">
+  <link rel="stylesheet" href="css/lucide.css?v=202612071722">
+  <link rel="stylesheet" href="css/lucide-pictos.css?v=202612071722">
+  <!-- Icônes Lucide : lk('nom'). Sans « defer » : les pages s'en servent dès leur chargement. -->
+  <!-- Gestionnaires déclaratifs data-lk-… (sans JavaScript inline) : chargés en premier. -->
+  <script src="js/boot/00-actions.js?v=202612071722"></script>
+  <script src="js/boot/00-actions-registre.js?v=202612071722"></script>
+  <script src="js/icones.js?v=202612071722"></script>
+  <link rel="stylesheet" href="css/login.css?v=202612071722">
+  <link rel="stylesheet" href="css/layout.css?v=202612071722">
+  <link rel="stylesheet" href="css/components.css?v=202612071722">
+  <link rel="stylesheet" href="css/responsive.css?v=202612071722">
+  <!-- En DERNIER : ce fichier branche les variables qu'un module de thème
+       pose. Chargé plus tôt, les règles existantes l'emporteraient et le
+       thème resterait sans effet visible. -->
+  <link rel="stylesheet" href="css/apparence.css?v=202612071722">
+  <!-- Chargée en dernier : ses règles @media print doivent primer sur celles
+       des feuilles précédentes, à spécificité égale. -->
+  <link rel="stylesheet" href="css/declaratif-liste.css?v=202612071722">
+  <link rel="stylesheet" href="css/graphiques.css?v=202612071722">
+  <link rel="stylesheet" href="css/impression.css?v=202612071722">
+  <link rel="stylesheet" href="css/dark-mode.css?v=202612071722">
+  <link rel="stylesheet" href="css/assistant.css?v=202612071722">
+</head>
+<body>
+
+<!-- ════════════════════════════════════
+     CANVAS RIVER BACKGROUND
+════════════════════════════════════ -->
+<canvas class="river-canvas" id="riverCanvas"></canvas>
+<script src="js/boot/01-fond-riviere.js?v=202612071722"></script>
+
+<!-- ════════════════════════════════════
+     ÉCRAN DE CONNEXION
+════════════════════════════════════ -->
+<div id="loginScreen">
+  <div id="loginFx" aria-hidden="true"></div>
+  <div class="login-card">
+    <div class="login-logo" id="loginBranding">
+      <div class="login-logo-mark"><svg viewBox="0 0 120 120" role="img" aria-label="Larka" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" rx="27" fill="#2B7BE6"/><g transform="translate(-9.5,5.5)"><rect x="40" y="28" width="15" height="56" rx="7" fill="#FFFFFF"/><rect x="40" y="69" width="44" height="15" rx="7" fill="#FFFFFF"/><rect x="63" y="25" width="30" height="30" rx="9" fill="#FFFFFF"/><rect x="63" y="25" width="30" height="30" rx="9" fill="#FFFFFF" transform="rotate(45 78 40)"/><circle cx="78" cy="40" r="8" fill="#2B7BE6"/></g></svg></div>
+      <h1>Larka</h1>
+      <p>GMAO</p>
+    </div>
+    <div id="demoAcces" style="display:none" aria-live="polite"></div>
+    <div class="login-field">
+      <label>Identifiant ou email</label>
+      <input type="text" id="loginInput" placeholder="prenom.nom@entreprise.fr" autocomplete="username">
+    </div>
+    <div class="login-field">
+      <label>Mot de passe</label>
+      <input type="password" id="passwordInput" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <div id="loginError"></div>
+    <div id="tenantBadge" style="display:none;text-align:center;margin-bottom:10px"></div>
+    <button class="btn-login" data-lk-click="doLogin()">Se connecter</button>
+    <div class="login-spinner"></div>
+    <div style="text-align:center;margin-top:8px">
+      <a href="#" data-lk-click="showForgotPassword();return false" style="color:rgba(255,255,255,.5);font-size:12px;text-decoration:none" data-lk-mouseover="this.style.color='rgba(255,255,255,.8)'" data-lk-mouseout="this.style.color='rgba(255,255,255,.5)'"><i class="lk lk-key-round" aria-hidden="true"></i> Mot de passe oublié ?</a>
+    </div>
+
+<div id="ssoButtons"></div>
+
+    <div class="login-hint">Contactez votre administrateur en cas de problème de connexion.</div>
+    <!-- App Android proposée par ce serveur (telechargements/larka.apk) : lien direct, et QR depuis un PC. -->
+    <div id="loginAppAndroid" hidden></div>
+
+    <!-- Super Admin : accessible uniquement via ?superadmin dans l'URL -->
+  </div>
+  <!-- Mention légale en dur (auteur / copyright — cf. fichier AUTHORS). Non
+       modifiable depuis l'interface ; le CSS perso (scopé à #loginFx) ne peut
+       pas la cibler. -->
+  <!-- ▼ Lien GitHub : remplace l'URL du href ci-dessous par celle de ton dépôt. ▼ -->
+  <div id="loginLegal"><span id="loginVersion">V.Beta 4.0.0</span> · © 2025-2026 Mickaël Larcin (Chipsoreo) · <a id="loginGithub" href="https://github.com/Chipsoreo/LARKA_GMAO" target="_blank" rel="noopener noreferrer">Tous droits réservés</a> · <a id="loginTerms" href="LICENSE">Conditions d'utilisation</a> · <a id="loginRgpd" href="#">Protection des données</a></div>
+  <a id="loginSupport" href="https://ko-fi.com/chipsoreo" target="_blank" rel="noopener noreferrer"><i class="lk lk-heart lk-p lk-rouge" aria-hidden="true"></i> Soutenir le développement</a>
+</div>
+
+<!-- ════════════════════════════════════
+     APPLICATION PRINCIPALE
+════════════════════════════════════ -->
+<div id="app">
+  <div class="layout">
+
+    <nav class="sidebar">
+      <!-- Handle de redimensionnement -->
+      <div id="sidebarResizeHandle"></div>
+      <!-- Logo et bouton collapse supprimés -->
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sidebarAvatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sidebarName">—</div>
+          <div class="user-role" id="sidebarRole">—</div>
+        </div>
+      </div>
+      <div class="sidebar-nav" id="sidebarNav"></div>
+<div style="padding-bottom:12px">
+        <!-- Bouton "Changer mon mdp" retiré : redondant avec « Mon profil »
+             (icône en haut à droite), qui propose déjà le changement de mot
+             de passe pour les comptes locaux. -->
+        <div class="nav-item" data-page="aide" data-lk-click="navigate('aide')" id="btnAide" title="Aide adaptée à votre installation et à votre rôle">
+          <span class="icon"><i class="lk lk-circle-question-mark" aria-hidden="true"></i></span><span class="nav-label">Aide</span>
+        </div>
+        <div class="nav-item" data-lk-click="LarkaRgpd.afficher()" id="btnRgpd" title="Comment vos données personnelles sont traitées">
+          <span class="icon"><i class="lk lk-shield" aria-hidden="true"></i></span><span class="nav-label">Protection des données</span>
+        </div>
+        <div class="nav-item" data-lk-click="toggleDarkMode()" id="btnDarkMode">
+          <span class="icon"><i class="lk lk-moon" aria-hidden="true"></i></span><span class="nav-label">Mode sombre</span>
+        </div>
+        <div class="nav-item danger" data-lk-click="doLogout()">
+          <span class="icon"><i class="lk lk-door-open" aria-hidden="true"></i></span><span class="nav-label">Déconnexion</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Overlay sidebar (tablette) -->
+    <div class="sidebar-overlay" id="sidebarOverlay" data-lk-click="closeSidebar()"></div>
+
+    <!-- Barre navigation bas (mobile) -->
+    <nav class="bottom-nav" id="bottomNav"></nav>
+
+    <!-- Menu plein écran mobile -->
+    <div class="mobile-menu-overlay" id="mobileMenuOverlay"></div>
+
+    <div class="main">
+      <div class="topbar">
+        <button class="hamburger-btn" id="hamburgerBtn" data-lk-click="toggleSidebar()" aria-label="Menu">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="topbar-title" id="pageTitle">Tableau de bord</div>
+
+        <!-- 🎨 Préférences interface -->
+        <button id="uiPrefsBtnTopbar" data-lk-click="openUiPrefsPanel()" title="Préférences d'interface">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M12 2v2M12 20v2M20 12h2M2 12h2M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41"/>
+          </svg>
+          <span class="hide-sm">Interface</span>
+        </button>
+
+        <!-- 👤 Mon profil — édition libre des infos perso + changement de mot de passe -->
+        <button id="myProfileBtnTopbar" data-lk-click="openMyProfile()" title="Mon profil">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span class="hide-sm">Mon profil</span>
+        </button>
+
+        <!-- 💬 Feedback — Un problème ? Une suggestion ? -->
+        <button id="feedbackBtnTopbar" data-lk-click="openFeedbackModal()" title="Un problème ? Une suggestion ?" style="display:none">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span class="hide-sm">Feedback</span>
+        </button>
+
+        <!-- 🔔 Cloche de notifications -->
+        <div id="notifBellWrap" style="display:none;position:relative">
+          <button id="notifBellBtn" data-lk-click="toggleNotifPanel()"
+            style="position:relative;background:none;border:none;cursor:pointer;padding:6px;border-radius:8px;display:flex;align-items:center;justify-content:center;transition:background .15s"
+            data-lk-mouseover="this.style.background='rgba(0,0,0,.06)'" data-lk-mouseout="this.style.background='none'"
+            title="Notifications">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--navy)">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notifBadge" style="display:none;position:absolute;top:2px;right:2px;background:#e74c3c;color:#fff;border-radius:10px;padding:1px 5px;font-size:10px;font-weight:700;min-width:16px;text-align:center;line-height:16px">0</span>
+          </button>
+          <div id="notifPanel" style="display:none;position:absolute;top:calc(100% + 10px);right:0;width:340px;background:var(--white, #fff);border:1px solid var(--gray-border);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.15);z-index:9999;overflow:hidden">
+            <div style="padding:14px 16px;border-bottom:1px solid var(--gray-border);display:flex;align-items:center;justify-content:space-between">
+              <span style="font-weight:700;font-size:14px"><i class="lk lk-bell" aria-hidden="true"></i> Notifications</span>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button data-lk-click="marquerToutLu()" style="font-size:11px;color:var(--blue);background:none;border:none;cursor:pointer;padding:2px 6px">Tout marquer lu</button>
+                <button data-lk-click="toggleNotifSettings()" style="background:none;border:1px solid var(--gray-border);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:11px;color:var(--gray-text)" title="Paramètres"><i class="lk lk-settings" aria-hidden="true"></i> Paramètres</button>
+              </div>
+            </div>
+            <div id="notifList" style="max-height:300px;overflow-y:auto"></div>
+            <div id="notifSettings" style="display:none;border-top:1px solid var(--gray-border);padding:14px 16px">
+              <div style="font-size:12px;font-weight:700;color:var(--gray-text);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px">Recevoir des notifications pour…</div>
+              <div id="notifSettingsItems" style="display:flex;flex-direction:column;gap:8px"></div>
+              <button data-lk-click="sauvegarderPrefsNotif()" class="btn btn-primary" style="width:100%;margin-top:12px;font-size:12px">Enregistrer</button>
+            </div>
+            <div style="padding:10px 16px;border-top:1px solid var(--gray-border);text-align:center">
+              <button data-lk-click="toggleNotifPanel()" style="font-size:12px;color:var(--gray-text);background:none;border:none;cursor:pointer">Fermer</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <!-- Sous-bandeau de la page : ses boutons (Détecter, Nouvelle connexion…).
+           Le bandeau principal ne garde que Interface, Mon profil et la cloche.
+           Masqué tant que la page n'y pose rien (js/ui.js observe #topbarActions). -->
+      <div class="sous-bandeau" id="sousBandeau" hidden>
+        <div class="topbar-actions" id="topbarActions"></div>
+      </div>
+      <div class="content" id="mainContent">
+        <div class="loading-spinner"><div class="spinner"></div></div>
+      </div>
+      <!-- Barre d'actions de page (Annuler / Enregistrer…).
+           Frère de #mainContent, donc DERNIER élément flex de .main : elle
+           occupe une vraie place dans la colonne au lieu de flotter au-dessus
+           du contenu. Elle reste visible sans dépendre de position:sticky, et
+           suit automatiquement la largeur de la zone de contenu quelle que
+           soit la position de la sidebar (gauche, droite, haut, bas).
+           Remplie via setPageActionBar(), vidée à chaque navigation. -->
+      <div class="page-action-bar" id="pageActionBar" hidden></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     MODAL ÉDITION
+════════════════════════════════════ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Formulaire</div>
+      <button class="modal-close" data-lk-click="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="modalCancelBtn" data-lk-click="closeModal()">Annuler</button>
+      <button class="btn btn-primary" id="modalSaveBtn" data-lk-click="saveModal()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     MODAL CONFIRMATION
+════════════════════════════════════ -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <div class="modal-title">Confirmation</div>
+      <button class="modal-close" data-lk-click="closeConfirm()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMsg" style="font-size:14px;color:var(--text-mid)">Confirmer la suppression ?</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost"  data-lk-click="closeConfirm()">Annuler</button>
+      <button class="btn btn-danger" id="confirmOkBtn">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notifications toast -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ════════════════════════════════════
+     ANIMATION DE CONNEXION
+════════════════════════════════════ -->
+<script src="js/boot/02-animation-connexion.js?v=202612071722"></script>
+<script src="js/boot/03-mode-sombre.js?v=202612071722"></script>
+
+<!-- ════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════ -->
+<!-- documents.js : utilisé transversalement (modales documents partout) -->
+<script defer src="js/pages/documents.js?v=202612071722"></script>
+
+<!-- Filtres : moteurs partagés par plusieurs pages, chargés au boot -->
+<script defer src="js/filtres/filtres-engine.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-biens.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-equipements.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-interventions.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-demandes.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-stock.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-contrats.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-gestion-materiel.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-utilisateurs.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-historique.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-energie.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-mobilite.js?v=202612071722"></script>
+<script defer src="js/filtres/filtres-bilan-carbone.js?v=202612071722"></script>
+
+<!-- ⚡ Lazy-loader : les pages js/pages/*.js sont désormais chargées à la demande
+     par navigate() via window.PageLoader.ensure(). Voir js/page-loader.js. -->
+<script defer src="js/page-loader.js?v=202612071722"></script>
+<!-- JS principal — découpé en 3 fichiers thématiques (ordre important) -->
+<script defer src="js/journal-client.js?v=202612071722"></script> <!-- Erreurs JS → journal -->
+<script defer src="js/journal-interactions.js?v=202612071722"></script> <!-- Clics/saisies (désactivé par défaut) --> <!-- Capture des erreurs JS → journal serveur -->
+<script defer src="js/api.js?v=202612071722"></script>     <!-- Client API (apiRequest, Auth, toutes les Api*) -->
+<script defer src="js/required-fields.js?v=202612071722"></script> <!-- Helpers globaux getRequiredFields/reqLabel/reqAttr (cache 30s) -->
+<script defer src="js/ui.js?v=202612071722"></script>      <!-- Helpers UI (fmt, badge, toast, modal, renderTable) -->
+<script defer src="js/pictos.js?v=202612071722"></script>        <!-- Catalogue des pictogrammes Lucide proposés au choix (généré) -->
+<script defer src="js/icone-picker.js?v=202612071722"></script>  <!-- Sélecteur d'icône : Lucide ou emoji (Plans, Urgences) -->
+<script defer src="js/codes-erreur.js?v=202612071722"></script> <!-- Codes d'erreur : fiche, marche à suivre, « Que faire ? » des toasts -->
+<script defer src="js/rgpd.js?v=202612071722"></script>    <!-- Protection des données : politique RGPD (connexion, menu, assistant) -->
+<script defer src="js/components/person-autocomplete.js?v=202612071722"></script>  <!-- [PHASE 1] PersonPicker (autocomplétion + avatar) -->
+<script defer src="js/auth.js?v=202612071722"></script>    <!-- Authentification (doLogin, OAuth Google/Microsoft) -->
+<script defer src="js/profile.js?v=202612071722"></script> <!-- Modal "Mon profil" (édition libre des infos perso + MDP) -->
+<script defer src="js/appareils-mobiles.js?v=202612071722"></script> <!-- Mes appareils mobiles (QR code), appareils de l'établissement -->
+<script defer src="js/feedback.js?v=202612071722"></script> <!-- Modal "Un problème ? Une suggestion ?" + envoi SMTP -->
+<!-- superadmin-auth.js : chargé à la demande par init.js uniquement sur ?superadmin -->
+<script defer src="js/ui-prefs.js?v=202612071722"></script>
+<script defer src="js/maj.js?v=202612071722"></script>          <!-- Mises à jour (détection auto, installation validée) -->    <!-- Préférences interface (position sidebar, onglets) -->
+    <script defer src="js/nav.js?v=202612071722"></script>     <!-- Navigation (PAGES, navigate, buildSidebar, badge demandes) -->
+<script defer src="js/push.js?v=202612071722"></script>     <!-- Push notifications (SW, VAPID, soft-prompt) -->
+<script defer src="js/graphiques.js?v=202612071722"></script>  <!-- Graphiques et statistiques (SVG) -->
+<script defer src="js/declaratif.js?v=202612071722"></script>  <!-- Rendu des modules déclaratifs -->
+<script defer src="js/extensions.js?v=202612071722"></script>
+<script defer src="js/api-pages.js?v=202612071722"></script> <!-- Pages des API de l'organisation (Configuration → API) --> <!-- Extensions communautaires (chargement des pages tierces) -->
+<script defer src="js/init.js?v=202612071722"></script>    <!-- Contrôleur App, initApp, helpers rôles, boot -->
+<!-- assistant.js : chargé à la demande par initApp(), uniquement si l'assistant IA est activé -->
+
+<script src="js/boot/04-navigation-mobile.js?v=202612071722"></script>
+
+<!-- Modale « Conditions d'utilisation » (ouverte depuis le lien en bas à droite) -->
+<div id="termsModal" role="dialog" aria-modal="true" aria-label="Conditions d'utilisation">
+  <div class="terms-card">
+    <div class="terms-head"><strong>Conditions d'utilisation</strong><button type="button" id="termsClose" aria-label="Fermer">&times;</button></div>
+    <pre id="termsBody">Larka — Conditions d'utilisation (résumé)
+
+Logiciel propriétaire. © 2025-2026 Mickaël Larcin — tous droits réservés.
+Ce n'est pas un logiciel libre / open source.
+
+• L'usage personnel et interne à l'organisation est gratuit.
+• Le code source est lisible : cela permet de l'auditer et de l'adapter à ses
+  besoins internes, mais ne confère aucun droit de le republier ou de le diffuser.
+• Sont interdits sans autorisation écrite de l'auteur : la reproduction au-delà
+  de l'installation, la distribution, la republication du code, la fourniture du
+  logiciel comme service à des tiers, et son usage comme données d'entraînement
+  d'une intelligence artificielle.
+• En entreprise, l'acceptation est donnée pour le compte de l'organisation, qui
+  informe, forme et supervise ses utilisateurs et répond des comptes qu'elle
+  crée et des actes de ses utilisateurs autorisés.
+• Le logiciel est fourni « en l'état », sans aucune garantie ; la responsabilité
+  de l'auteur est limitée.
+
+Texte intégral : voir le fichier LICENSE fourni avec le logiciel.</pre>
+  </div>
+</div>
+<script src="js/boot/05-conditions-utilisation.js?v=202612071722"></script>
+</body>
+</html>

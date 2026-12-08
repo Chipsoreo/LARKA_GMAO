@@ -6,7 +6,7 @@
 Backend PHP sans framework, base PostgreSQL par client, frontend JavaScript sans build, installable en PWA.
 **Extensible par des modules qui ne contiennent aucun code.**
 
-[![Version](https://img.shields.io/badge/version-3.1.0%20(stable)-0a1628.svg)](Documentations/)
+[![Version](https://img.shields.io/badge/version-4.0.0%20(b%C3%AAta)-0a1628.svg)](Documentations/)
 [![Licence](https://img.shields.io/badge/licence-propri%C3%A9taire-red.svg)](LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-soutenir%20le%20projet-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/chipsoreo)
 [![PHP](https://img.shields.io/badge/PHP-8.3-777BB4.svg?logo=php&logoColor=white)](https://www.php.net/)
@@ -26,6 +26,10 @@ Backend PHP sans framework, base PostgreSQL par client, frontend JavaScript sans
 (_tenants_) sur une même installation, **chaque client disposant de sa propre base de données** (isolation
 physique, pas seulement logique). Elle couvre le parc de biens et d'équipements, les demandes et
 interventions, les contrats, le stock, le suivi énergétique et carbone, l'archivage et les plans de bâtiments.
+
+Depuis la 4.0.0, Larka existe aussi en **application Android** qui fonctionne hors ligne et se synchronise
+avec le serveur, et chaque organisation peut brancher **ses propres API** (Chorus Pro, Légifrance, ou tout
+service en HTTPS) sans écrire de code.
 
 Le projet fait des choix volontairement **sobres et robustes** : aucun framework PHP ni Composer requis,
 aucune étape de build côté frontend (JavaScript natif), quatre composants tiers embarqués (lecture de
@@ -59,7 +63,7 @@ public, et l'ergonomie s'en ressent.
 
 ### Version
 
-**Version 3.1.0 (V3.1.0) — version stable : correctifs de sécurité et prise en charge de MySQL 8.** Larka s'installe sur un serveur Linux comme sur un poste
+**Version 4.0.0 bêta (V.Beta 4.0.0), du 8 décembre 2026 — application Android, API de chaque organisation, sécurité renforcée, Larka Connect et assistant étendus** (voir [ses nouveautés](#-larka-vbeta-400--app-android-sécurité-et-assistant)). Elle suit de huit jours la **3.0.2** : les versions 3 et 4 ont été travaillées presque en même temps. **La 3.0.1** corrigeait la 3.0.0 (voir [ses nouveautés](#-larka-vbeta-301--correctifs-et-retours-dusage)). **La 3.0.0** succède à la 2.1.1 : Larka Connect (bâtiments connectés), préventif et contrôles réglementaires par plans, import d'interventions, confirmation d'identité, codes d'erreur — résumés dans la [présentation des nouveautés](#-larka-vbeta-300--la-mise-à-jour-connectée). Larka s'installe sur un serveur Linux comme sur un poste
 Windows (d'un double-clic), avec une démonstration complète ; sauvegardes automatiques, politique de protection
 des données personnalisable par organisation, prérequis vérifiés avant toute installation ou mise à jour, aide
 intégrée propre à chaque rôle, interface en français et en anglais. Les nouveautés de chaque version sont
@@ -68,16 +72,248 @@ de Larka les affiche aussi.
 
 | Élément | Valeur | Où |
 |---|---|---|
-| Version applicative | `3.1.0` | `version.json` — source unique, lue par `api/Version.php` |
-| Libellé affiché | `V3.1.0` (une préversion : `V.Beta x.y.z`) | `LARKA_VERSION_LABEL`, bas de la page de connexion |
-| Service Worker | `3.1.0` | `SW_VERSION` (`sw.js`) |
-| Manifeste PWA | `3.1.0` | `manifest.webmanifest` |
-| Format des modules | `declaratif/1` · API d'extensions `1` | `ExtCapacites::VERSION_API` (révision interne `1.4`) |
-| Documentation | manuels v3.0 · DAT 3.0 · référence du format 3.0 | `Documentations/` ; l'écran **Aide** de l'application en reprend l'essentiel pour chaque rôle |
+| Version applicative | `4.0.0` (canal `Beta`) | `version.json` — source unique, lue par `api/Version.php` |
+| Libellé affiché | `V.Beta 4.0.0` (une version stable : `Vx.y.z`) | `LARKA_VERSION_LABEL`, bas de la page de connexion |
+| Service Worker | `4.0.0` | `SW_VERSION` (`sw.js`) |
+| Manifeste PWA | `4.0.0` | `manifest.webmanifest` |
+| App Android | `4.0.0-rN` : suit la version du serveur (N = construction) | `telechargements/larka.json`, `mobile/outils/apk.mjs` |
+| Format des modules | `declaratif/1` · API d'extensions `1` | `ExtCapacites::VERSION_API` (révision interne `1.6` : graphiques, pages d'API) |
+| Documentation | notes de version 4.0.0 · manuels v3.0 · DAT 3.0 · référence du format 3.0 | `Documentations/` ; l'écran **Aide** de l'application en reprend l'essentiel pour chaque rôle |
 
 > Le paramètre `?v=` d'`index.html` n'est **pas** un numéro de version : c'est un
 > horodatage de cache navigateur, régénéré automatiquement à chaque déploiement
 > par `start.sh`. Ne le modifiez pas à la main.
+
+---
+
+## 🆕 Larka V.Beta 4.0.0 — App Android, sécurité et assistant
+
+Publiée le 8 décembre 2026, huit jours après la 3.0.2 : les versions 3 et 4 ont été travaillées presque en même temps.
+**Recommandée à toutes les installations** (sauvegarde d'abord). Résumé : [note de mise à jour](Documentations/NOTES-MAJ-4.0.0.md) ;
+détail : [notes de version](Documentations/NOTES-VERSION-4.0.0.md).
+Mise à jour : décompressez la 4.0.0 dans un dossier à part, puis `sudo ./start.sh maj` depuis ce dossier.
+
+- **App Android** (`mobile/`) : Larka hors ligne sur le téléphone, synchronisée avec le serveur. Sa version suit celle du serveur
+  (app `4.0.0-rN` pour un serveur 4.0.0) ; l'APK est publié sur GitHub et livré dans `telechargements/` (proposé sur la page de connexion).
+- **API de l'organisation** (Configuration → API) : Chorus Pro, Légifrance et API ajoutées à la main, réglés par organisation ; une page
+  par API (tableaux, graphiques, carte), décrite en JSON sans code ; module Météo comparée.
+- **Sécurité** : trois passes complètes sur le serveur et l'app (politique réseau par organisation, CSP sans script en ligne, audit de
+  l'affichage, réglages du serveur hors de portée des organisations, production durcie).
+- **Fiabilité** : plus aucune « erreur serveur » sur une requête mal formée (400 explicites) ; factures de la fiche d'intervention et
+  demandes corrigées.
+- **Assistant** : répond sur le module Énergie (relevés, factures, consommations, coûts, comparaisons) et affiche s'il utilise une IA ou non ;
+  comprend bien plus de tournures (périodes, montants, statistiques, « mes demandes », prestataires, suites de conversation).
+- **Larka Connect** : équipements lus par leur interface web (CTA, Swegon GOLD), SNMP v1/v2c/v3 (onduleurs), exploration d'un appareil
+  et capture du navigateur (.har), détection SNMP et BACnet d'un site distant, diagnostic par adresse ; réseau interne ouvert par le Super Admin.
+- **Mise à jour sans réinstaller** : `sudo ./start.sh maj` depuis le dossier de la nouvelle version (voir *Installation en production*).
+- **Super Admin** : le lien de l'app Android peut être retiré de l'écran de connexion.
+
+## 🆕 Larka V.Beta 3.0.1 — Correctifs et retours d'usage
+
+Version corrective de la 3.0.0, **recommandée à toutes les installations en 3.0.0 bêta** : elle corrige des failles
+de sécurité.
+
+- **Sécurité** — application mobile : chaque compte ne synchronise que ce que son rôle permet de voir et de modifier
+  (correctif critique) ; un appareil ne reçoit que les fichiers de son organisation ; changer de mot de passe ferme les
+  autres sessions, un compte Super Admin supprimé perd aussitôt l'accès ; une image SVG déposée sur un plan ne peut plus
+  exécuter de script.
+- **Tableau de bord** — les interventions s'affichent en onglets par type, chacun avec son nombre.
+- **Interventions** — fiche rangée par sections avec un sommaire ; « Date d'intervention » devient « Date prévue » ;
+  « Code / n° de demande » rejoint les informations générales ; options d'affichage propres à chacun : fond coloré
+  selon l'état (vert fait, orange en cours, rouge en retard) et délai demande → réalisation calculé ; cases
+  complémentaires, créées à la main ou par l'import.
+- **Stock** — import Excel / CSV : article reconnu à sa référence, quantités remplacées (inventaire) ou ajoutées
+  (livraison) ; cases complémentaires.
+- **Énergie** — import depuis la supervision : l'index précédent est de nouveau celui du dernier relevé du compteur ;
+  bouton « Vérifier » (index qui reculent, doublons, consommations incohérentes) ; un index ou un montant à 0 est
+  conservé.
+- **Mises à jour** — le Super Admin choisit s'il veut se voir proposer les versions bêta (bouton « Mises à jour »,
+  case « Proposer les versions bêta ») ; décochée, seules les versions stables sont proposées.
+- **Installation** — la base se met à jour d'elle-même au premier démarrage. L'archive publiée ne contient plus ce
+  qui ne sert qu'à développer Larka (outils et épreuves, exemples de modules, sources de la documentation) : ils restent
+  dans le dépôt.
+
+---
+
+## 🆕 Larka V.Beta 3.0.0 — La mise à jour connectée
+
+La version 3.0.0 marque une évolution importante de Larka avec l'arrivée de **Larka Connect**, une nouvelle fonctionnalité dédiée à la connexion des bâtiments et de leurs équipements techniques.
+
+Cette version apporte également des évolutions à la maintenance, à la gestion des données, aux modules, à l'interface et à la sécurité.
+
+### 1. Larka Connect : connecter les bâtiments à la GMAO
+
+Larka Connect est une nouvelle brique de Larka qui permet de récupérer et d'exploiter les données provenant des équipements techniques des bâtiments.
+
+L'objectif est de faire communiquer la GMAO avec les installations du bâtiment : compteurs, capteurs, automates, systèmes de chauffage, GTB, bornes de recharge, etc.
+
+Larka ne sert alors plus uniquement à gérer les équipements et les interventions : il peut également exploiter les informations remontées directement par les installations.
+
+#### Quels équipements peut-on connecter ?
+
+Larka Connect prend en charge plusieurs types de connexions et de protocoles :
+
+- **Modbus TCP** : communication avec les compteurs, automates et équipements techniques.
+- **BACnet/IP** : récupération des informations et des points exposés par les automates de bâtiment.
+- **MQTT** : réception des données transmises par des capteurs et équipements connectés.
+- **API REST et fichiers CSV** : récupération de données depuis des équipements ou des sources externes.
+- **OCPP** : connexion aux bornes de recharge électrique.
+- **LoRaWAN** : réception des données des capteurs radio, avec un serveur LoRaWAN directement intégré à Larka.
+- **wM-Bus** : récupération des données des compteurs radio d'eau, de chaleur et de gaz à l'aide d'une clé USB compatible.
+
+Les équipements peuvent être raccordés directement au serveur de supervision ou être interrogés par un PC releveur lorsque leur accès nécessite une présence sur le réseau local ou une connexion spécifique.
+
+#### Collecter et exploiter les données
+
+Une fois les équipements connectés, Larka récupère les points disponibles : température, humidité, CO₂, index de compteur, puissance, débit, état de marche, consigne, etc.
+
+Chaque point peut être suivi dans le temps et présenter :
+- Sa dernière valeur et son unité.
+- Son état de fonctionnement.
+- Ses éventuelles alarmes.
+- Son historique de mesures.
+- Ses tendances et ses consommations.
+
+La supervision propose un mode simple pour consulter les informations principales et un mode avancé avec les tendances des dernières 24 heures et les graphiques de consommation des 12 derniers mois.
+
+Les données peuvent également être exportées en Excel ou CSV. Les courbes peuvent être exportées en PDF.
+
+#### Un lien direct avec le module Énergie
+
+L'un des apports concrets de Larka Connect est la possibilité de réutiliser les relevés des compteurs connectés dans le module **Énergie**.
+
+Il est possible de sélectionner un compteur ou plusieurs compteurs depuis la supervision et de transférer leurs relevés vers le module Énergie.
+
+Le relevé est alors prérempli et reste ajustable : compteur cible, coefficient, index, période et date. Larka contrôle également le relevé par rapport au dernier index connu.
+
+Il est aussi possible de configurer un relevé automatique mensuel pour alimenter le module Énergie à l'avenir.
+
+Un autre fonctionnement permet de transmettre les relevés à chaque passage d'un PC releveur, avec la date et l'heure réelles de lecture.
+
+Cela évite de ressaisir manuellement les index déjà récupérés par les équipements connectés et permet de centraliser les consommations dans le suivi énergétique habituel de Larka.
+
+#### Des alarmes techniques qui peuvent déclencher des interventions
+
+Larka Connect permet de détecter des anomalies sur les équipements raccordés : dépassement de seuil, perte de communication, capteur silencieux ou défaut technique.
+
+Ces événements sont historisés et peuvent être exploités par la GMAO.
+
+Les alarmes peuvent notamment être transformées en demandes d'intervention, ce qui crée un lien direct entre la détection d'un problème technique et son traitement par les équipes de maintenance.
+
+Un journal dédié permet également de retrouver les pannes, les rétablissements, les tests de connexion et les erreurs de collecte, avec des codes facilitant leur diagnostic.
+
+#### Une architecture technique indépendante et sécurisée
+
+Larka Connect peut fonctionner sur un serveur de supervision distinct du serveur principal de Larka.
+
+Ce serveur est installé sur le réseau technique du bâtiment et communique directement avec les équipements. Il possède sa propre base de données et gère la collecte, les mesures et les alarmes.
+
+Le serveur principal conserve la GMAO et les données de gestion. Les deux serveurs échangent leurs informations par une liaison chiffrée intégrée à Larka, avec appairage sécurisé et protection contre le rejeu des messages.
+
+Le mode de communication recommandé utilise un pont sortant : le serveur de supervision contacte le serveur principal, sans nécessiter d'ouverture de port entrant vers le réseau technique.
+
+Une synchronisation automatique permet de partager les bâtiments, les équipements et les compteurs, mais aussi de transmettre les demandes d'intervention, les relevés énergétiques et les notifications.
+
+#### Des modules qui peuvent désormais exploiter Larka Connect
+
+Larka Connect ouvre également de nouvelles possibilités pour les modules déclaratifs.
+
+Les modules peuvent désormais s'appuyer sur les données de supervision pour créer leurs propres fonctionnalités, sans avoir à accéder directement aux équipements ni aux tables internes de Larka Connect.
+
+Ils peuvent notamment :
+- Associer une fiche à un bâtiment, un équipement raccordé ou un point de mesure.
+- Afficher des valeurs en direct et leur état.
+- Exploiter les consommations journalières ou mensuelles.
+- Afficher des indicateurs, des jauges et des tuiles dans la supervision.
+- Enregistrer les alarmes techniques dans leurs propres registres.
+- Utiliser les mesures dans des formules et des conditions d'affichage.
+
+Deux emplacements sont prévus pour intégrer ces fonctionnalités : des tuiles en tête de l'écran de supervision et des listes de fiches directement sous la courbe d'un point.
+
+Deux exemples de modules illustrent ces possibilités :
+
+- **Qualité de l'air intérieur** : suivi du CO₂ et de la température des salles, seuils de vigilance et d'alerte, historique des dépassements.
+- **Compteurs et santé des installations** : suivi des consommations, des objectifs, de l'état des automates et passerelles, des pannes de communication et des défauts d'équipement.
+
+Larka Connect ne constitue donc pas seulement un nouvel écran : il fournit une base technique sur laquelle il devient possible de développer de nouveaux modules métier connectés aux bâtiments.
+
+#### Un assistant capable d'interroger la supervision
+
+L'assistant peut également exploiter les données de Larka Connect pour répondre à des questions sur les consommations, les mesures et les alarmes.
+
+Par exemple :
+- « Combien a consommé l'Hôtel de Ville en octobre ? »
+- « Quelle est la température du bureau R+1 ? »
+- « Combien d'alarmes critiques sont actives ? »
+- « Est-ce que la GTB fonctionne ? »
+
+Il sait identifier les bâtiments, interpréter différentes périodes et conserver le contexte entre plusieurs questions.
+
+
+### 2. Les autres nouveautés de Larka V3.0.0
+
+En complément de Larka Connect, cette version apporte plusieurs évolutions importantes.
+
+#### Maintenance : préventif et contrôles réglementaires
+
+- Création de plans de maintenance préventive et de contrôles réglementaires.
+- Génération automatique des passages selon une fréquence définie.
+- Gestion des dates, des coûts et des reconductions annuelles.
+- Suivi des passages à venir, en cours et terminés.
+- Ajout d'un lieu ou bâtiment sur les plans et les interventions.
+- Import des historiques d'interventions depuis Excel et CSV.
+- Fiche d'intervention réorganisée par sections, avec un sommaire ; « Date d'intervention » devient « Date prévue ».
+- Délai demande → réalisation calculé, et liste au fond coloré selon l'état (options d'affichage de chacun).
+- Cases complémentaires sur les interventions et le stock, créées à la main ou par l'import.
+
+#### Gestion des biens et équipements
+
+- Champs complémentaires des fiches : détection des champs en doublon ou trop similaires.
+- Conservation et restauration des champs retirés.
+- Import Excel et CSV : tableaux présentés en lignes ou en colonnes, dates comme « 21-janv » lues avec leur année.
+- Import du stock depuis Excel et CSV : inventaire (quantités remplacées) ou livraison (quantités ajoutées).
+
+#### Énergie
+
+- Import depuis la supervision : l'index précédent est bien celui du dernier relevé du compteur Énergie.
+- Bouton « Vérifier » : contrôle des relevés (index qui reculent, doublons, consommations incohérentes, index précédent qui ne suit pas le relevé d'avant).
+
+#### Modules et extensions
+
+- Évolution du format déclaratif pour permettre aux modules d'exploiter Larka Connect.
+- Nouvelles possibilités d'affichage avec des jauges, des tuiles et des données liées.
+- Six modules d'exemple réorganisés pour illustrer les possibilités du système.
+- Fusion des modules Prestataires et Habilitations.
+
+#### Interface et navigation
+
+- Nouvelle présentation du tableau de bord, interventions en onglets par type.
+- Navigation par groupes de sections repliables.
+- Possibilité de masquer et réorganiser les onglets.
+- Remplacement des emojis par des icônes Lucide, avec plusieurs styles d'affichage.
+- Amélioration de l'affichage sur les petits écrans.
+
+#### Sécurité et fiabilité
+
+- Correction d'une faille de sécurité liée à l'affichage de contenus HTML non sécurisés.
+- Confirmation d'identité renforcée, avec une durée configurable.
+- Amélioration des journaux et ajout de 85 codes d'erreur documentés, avec les causes possibles et les solutions.
+- Amélioration de la gestion des connexions Microsoft et Google.
+- Vérification du fonctionnement avec PostgreSQL et MariaDB.
+
+#### Performances
+
+- Optimisation de plusieurs traitements et des échanges de données.
+- Temps de chargement mesuré réduit de 23,5 à 9,4 secondes sur les essais réalisés.
+
+
+### En conclusion
+
+Larka V3.0.0 apporte une évolution majeure avec Larka Connect, qui ouvre la GMAO aux données réelles des bâtiments et de leurs équipements.
+
+La connexion aux installations, la récupération automatique des consommations, la détection des anomalies et la création de modules exploitant ces données permettent d'aller plus loin dans le suivi énergétique et la maintenance des bâtiments.
+
+Le reste de cette version vient compléter cette évolution avec une gestion de maintenance plus structurée, des imports améliorés, une interface modernisée et un renforcement général de la sécurité et de la fiabilité.
 
 ---
 
@@ -88,45 +324,68 @@ de Larka les affiche aussi.
 - 🏢 **Multi-tenant** — une base PostgreSQL par client, routage automatique selon le domaine (web ou e-mail).
 - 🧰 **Parc** — biens, équipements, parc matériel, déclarations d'inventaire ; suppression groupée (cases à cocher,
   Maj+clic pour une plage, « tous les résultats filtrés »).
-- 🗂️ **Cases complémentaires des fiches** — informations que Larka ne prévoit pas (date de sortie administrative,
-  code analytique…) : créées à l'import depuis les colonnes du fichier, ou à la main ; section « Informations
-  complémentaires » des fiches, prises en compte par la recherche.
+- 🗂️ **Cases complémentaires des fiches** (biens, équipements, interventions, stock) — informations que Larka ne
+  prévoit pas (date de sortie administrative, code analytique, n° de marché…) : créées à l'import depuis les colonnes
+  du fichier, ou à la main ; section « Informations complémentaires » des fiches, prises en compte par la recherche.
 - 📥 **Import Excel / CSV** — colonnes reconnues par libellé et contenu (en-tête détecté, mémoire du dernier import,
   proposition de l'IA si l'assistant est configuré), puis **une case par ligne** : tout, rien, par famille, seuil de
   prix, sans les biens sortis ; contrôle ligne par ligne (dates, montants « 1.234,56 », doublons, lignes de total)
   et rapport d'erreurs téléchargeable.
-- 🛠️ **Maintenance** — interventions préventives et correctives, devis, lignes de stock liées, demandes d'intervention.
+- 🛠️ **Maintenance** — interventions curatives, devis, lignes de stock liées, demandes d'intervention, lieu / bâtiment.
+  **Préventif et contrôles réglementaires** par plans annuels : passages générés, prix par passage, réparti ou au
+  forfait, reconduction, onglet *Hors plan* pour l'historique (recherche, filtres, vue par matériel, export CSV).
+  **Import d'interventions** depuis Excel / CSV (historique d'une autre GMAO : préventif, curatif, contrôles), avec
+  aperçu ligne par ligne, noms usuels reconnus (« correctif », « VGP », « Terminée »…) et sans doublon au réimport.
+  Fiche rangée par sections (général, dates et délais, liaisons, compléments, notes, devis, suivi administratif,
+  pièces, documents) avec un sommaire ; **date prévue** ; délai demande → réalisation calculé ; liste au **fond coloré
+  selon l'état** (vert fait, orange en cours, rouge en retard) — deux options d'affichage propres à chacun.
 - 📄 **Contrats** de maintenance et listes de référence.
-- 📦 **Stock** avec seuils et mouvements.
+- 📦 **Stock** avec seuils et mouvements ; **import Excel / CSV** comme les biens et les interventions (article
+  reconnu à sa référence, quantités remplacées pour un inventaire ou ajoutées pour une livraison).
 - ⚡ **Énergie & carbone** — compteurs, relevés, réseaux de chaleur, bilan carbone (facteurs d'émission).
-- 🗺️ **Plans** de bâtiments (étages, éléments, liens cartographiques).
+- 🗺️ **Bâtiments** — plans d'étages (éléments, liens cartographiques) et, avec Larka Connect, les équipements raccordés.
+- 📡 **Larka Connect** — GTB/GTC (BACnet/IP, Modbus TCP, API REST, interfaces web d'équipements, exports CSV), onduleurs
+  et PDU (SNMP v1/v2c/v3), capteurs MQTT, capteurs LoRaWAN (serveur
+  intégré : les passerelles parlent directement à Larka), compteurs radio wM-Bus (clé USB), bornes de recharge OCPP 1.6J : supervision et courbes, alarmes techniques qui ouvrent des demandes d'intervention, relevés automatiques vers
+  le module Énergie (« chaque jour à 23 h 55, cet index va dans ce compteur »), consignes modifiables avec confirmation
+  d'identité. Collecte faite par le serveur, pare-feu vérifié par le test de connexion ; supervision possible sur un
+  **serveur séparé** du réseau technique, relié par un lien chiffré par Larka — voir la section dédiée.
 - 🗃️ **Archives** physiques (dossiers, boîtes, bordereaux) et **documents** (PDF/images, déduplication SHA-256).
-- 📊 **Tableau de bord** et statistiques avancées.
+- 📊 **Tableau de bord** (interventions prévues, en retard, en cours, en onglets par type) et statistiques avancées.
 - 🇫🇷 **Connecteurs réglementaires** — Légifrance et Chorus Pro via la plateforme PISTE ; SharePoint/OneDrive.
+- 🔌 **API de l'organisation** — chaque organisation ajoute ses API (clé, jeton, OAuth 2) dans *Configuration → API* ;
+  une page par API, décrite en JSON sans code (tableaux, graphiques, carte) ; HTTPS seul, liste blanche, clé jamais
+  exposée ([`SECURITE-API.md`](Documentations/SECURITE-API.md)).
 - 🚨 **Procédures d'urgence** — fiches de conduite à tenir, avec photos et vidéos servies sous contrôle d'accès.
 - 🧭 **Annuaire cartographié** — localiser une personne ou un service sur un plan d'étage (consentement individuel).
-- 🤖 **Assistant conversationnel** — questions en langage naturel sur les données du tenant et de ses modules installés.
+- 🤖 **Assistant conversationnel** — questions en langage naturel sur les données du tenant et de ses modules installés,
+  y compris l'énergie (relevés, factures, consommations) et des statistiques (délais, taux, répartitions). Il répond
+  **sans IA** par défaut, et affiche toujours si une IA a servi.
   IA **locale** (Ollama/LM Studio, aucune donnée ne sort du serveur, optimisée pour CPU) ou fournisseur distant
   (Anthropic, OpenAI, Mistral, Google Gemini).
 - 🔔 **Notifications push** (Web Push natif, RFC 8030/8291/8292).
 - 🛡️ **Protection des données** — politique RGPD intégrée, adaptée à l'installation et personnalisable par organisation, avec la mention « Personnalisé par l'entreprise ».
 - ❓ **Aide intégrée** — fiches pratiques propres à chaque rôle, avec recherche ; pour l'exploitant, procédures propres au système détecté.
 - 🌐 **Français et anglais** — interface et écran de connexion, au choix de chaque utilisateur ; autres langues par pack.
-- 🧩 **Modules déclaratifs** — ajouter un registre métier, un formulaire de demande, un thème ou une traduction en déposant un fichier `.larka`. Aucun code n'est exécuté ; voir la section dédiée.
+- 🧩 **Modules déclaratifs** — ajouter un registre métier, un formulaire de demande, un thème ou une traduction en déposant un fichier `.larka`. Aucun code n'est exécuté ; voir la section dédiée. Un module peut aussi lire les mesures de Larka Connect et recevoir ses alarmes techniques.
 
 **Technique**
 
 - 🔐 **Sécurité par défaut** — HTTPS/HSTS, CSP, chiffrement AES-256-GCM des secrets, RBAC, journal de sécurité.
 - 🔑 **Authentification fédérée** — OAuth 2.0 / OpenID Connect (Microsoft Entra ID, Google) + comptes locaux (bcrypt).
-- 📱 **PWA** installable (poste et mobile), notifications push iOS 16.4+ en mode écran d'accueil.
+- 🔏 **Confirmation d'identité** — avant un geste sensible, mot de passe redemandé (compte local, ou fenêtre Microsoft /
+  Google), pour une durée réglée par le gestionnaire.
+- 🧾 **Codes d'erreur** — 86 codes, chacun avec sa marche à suivre, à l'écran (« Que faire ? ») et dans les journaux.
+- 📱 **Application Android** — Larka hors ligne sur le téléphone, synchronisée avec le serveur (liaison par QR code),
+  proposée sur l'écran de connexion ; et **PWA** installable (poste et mobile), notifications push iOS 16.4+.
 - ⚡ **Chargement paresseux** du frontend (lazy-loading) avec préchargement intelligent selon le rôle.
 - 🎨 **Écran de connexion personnalisable** par le super-administrateur (couleurs, fond animé, CSS filtré — voir plus bas).
 - 💾 **Sauvegardes automatiques** — base et fichiers, déclenchées par Larka lui-même (production, Linux autonome, Windows), état visible à l'écran.
 - ✅ **Prérequis vérifiés** avant l'installation, au démarrage et avant chaque mise à jour : une version incompatible ne s'installe pas.
 - 🪟 **Linux ou Windows** — serveur de production Nginx + PHP-FPM, ou poste autonome d'un double-clic (`Larka.cmd`).
-- ⬆️ **Mises à jour depuis l'interface** — nouvelle version détectée, installation validée à la main, archive signée (Ed25519), sauvegarde avant d'écrire et retour arrière ; ou depuis une archive (`./start.sh maj`, `Larka.cmd maj`), sans jamais réécrire `config.json` ni `.env`.
+- ⬆️ **Mises à jour depuis l'interface** — nouvelle version détectée, installation validée à la main, archive signée (Ed25519), sauvegarde avant d'écrire et retour arrière ; ou depuis le dossier décompressé d'une nouvelle version ou son archive (`./start.sh maj`, `Larka.cmd maj`), sans jamais réécrire `config.json` ni `.env`, puis redémarrage automatique de la production.
 - 🎬 **Démonstration « Ville de Larkaville »** — cinq ans d'activité fictive dans tous les modules, livrée dans `demo/` et proposée à l'installation.
-- 🧪 **39 épreuves automatisées** (≈ 2 500 contrôles, volets PostgreSQL, MariaDB et MySQL compris) ; les plus rapides tournent avant chaque mise en production et refusent le déploiement si une protection tombe.
+- 🧪 **39 épreuves automatisées** (≈ 2 500 contrôles, volets PostgreSQL et MariaDB compris) ; les plus rapides tournent avant chaque mise en production et refusent le déploiement si une protection tombe.
 
 ---
 
@@ -167,11 +426,12 @@ est un problème qu'on perd ; ne jamais en accepter est un problème qu'on n'a p
 
 | | |
 |---|---|
-| **15 types de champ** | texte, texte long, entier, décimal, pourcentage, note, durée, date, horodatage, heure, booléen, choix, choix multiple, couleur, lien |
+| **16 types de champ** | texte, texte long, entier, décimal, pourcentage, note, durée, date, horodatage, heure, booléen, choix, choix multiple, couleur, lien, **mesure** (lue en direct sur le bâtiment connecté) |
 | **16 formats de saisie** | immatriculation, SIRET, IBAN, code postal, téléphone… vérifiés à l'écriture |
 | **91 fonctions de formule** | champs calculés, qui n'atteignent jamais PHP |
 | **33 opérateurs de condition** | une grammaire unique, partagée par l'affichage conditionnel, le surlignage et les filtres |
-| **5 ancrages** | compteur et jauge au tableau de bord, liste liée sur une fiche, marqueurs sur un plan, formulaire de demande |
+| **5 ancrages, 7 emplacements** | compteur et jauge au tableau de bord ou dans la supervision des bâtiments, liste liée sur une fiche ou sous la courbe d'un point, marqueurs sur un plan, formulaire de demande |
+| **Bâtiment connecté** | liens vers les points, équipements raccordés et bâtiments de Larka Connect ; mesures en direct (valeur, état, alarmes, min/max/moyenne 24 h, consommations) ; registre alimenté par les alarmes techniques — lecture seule, jamais d'écriture vers un équipement |
 | **Mise en page** | grille de 1 à 24 colonnes, sections en carte ou panneau, images, responsive par palier |
 | **Habillage** | thèmes et packs de langue, choisis par chaque utilisateur |
 
@@ -188,21 +448,33 @@ chaque appel.
 
 ### Ce qui est livré
 
-`extensions/` contient **6 modules**, 2 thèmes et le pack de langue anglais,
-prêts à installer : gestion des clés, compteurs et santé des installations,
-prestataires et habilitations, qualité de l'air intérieur, bornes de recharge et
-moteur d'apparence. Ils servent autant d'exemples que d'outils.
+L'archive publiée contient, dans `extensions/`, **4 modules**, 2 thèmes et le pack de langue anglais, sous
+forme de **paquets prêts à installer** (`.larka`, `.larka_thematique`) — c'est la seule forme que Larka
+installe. Deux d'entre eux sont aussi fournis **lisibles**, comme exemples d'écriture, dans
+`Documentations/exemples/modules/`.
+
+| Module | Ce qu'il montre |
+|---|---|
+| **Moteur d'apparence** | Le vocabulaire des thèmes : variables, bornes, aperçu — sans lui, pas de thème |
+| **Prestataires et habilitations** *(exemple lisible)* | **Deux jeux** de données et deux écrans, une **image**, trois **langues**, des **réglages** (dont la couleur de l'écran), des **formules** qui lisent un réglage, des champs **conditionnels**, choix multiples, couleurs par valeur, totaux, listes liées aux fiches **équipement et bien**, tuiles et **jauge** au tableau de bord |
+| **Qualité de l'air intérieur** | **Larka Connect** : CO₂ lu en direct sur les sondes, registre des dépassements tenu par les **alarmes techniques**, tuiles en tête de la supervision |
+| **Météo comparée** *(exemple lisible)* | Une page **« api »** qui appelle deux API de l'organisation (OpenWeatherMap, Open-Meteo), variables saisies, requêtes enchaînées, **graphique** à deux séries sur le même axe |
+
+Les autres modules d'exemple (Gestion des clés, Bornes de recharge, Compteurs et santé des installations,
+Transports en Île-de-France) ne sont plus livrés dans l'archive : ils reviendront avec la **V5**. Un module
+déjà installé n'est pas touché par la mise à jour.
 
 ### Écrire le sien
 
 ```bash
-php api/extensions/outils/construire-paquet.php --nouveau acme.mon-module
-php outils/verifier-module.php extensions/modules/acme.mon-module --detail
-php api/extensions/outils/construire-paquet.php extensions/modules/acme.mon-module
+php api/extensions/outils/construire-paquet.php --nouveau acme.mon-module            # squelette
+php api/extensions/outils/construire-paquet.php extensions/modules/acme.mon-module   # valide, puis fabrique le .larka
+php api/extensions/outils/construire-paquet.php --info acme.mon-module-1.0.0.larka   # inspecte un paquet
 ```
 
-Le vérificateur valide la déclaration contre le **schéma réel du serveur** et
-annonce ce qu'elle produira. Aucune base n'est nécessaire, rien n'est exécuté.
+La fabrication valide la déclaration contre le **schéma réel du serveur** avant
+d'écrire le paquet. Aucune base n'est nécessaire, rien n'est exécuté. Le paquet
+s'installe ensuite depuis l'écran **Modules**.
 
 > 📜 **Votre module vous appartient.** Écrire un `.larka` n'est pas modifier
 > Larka : c'est produire un fichier de données que Larka lit. Vous n'avez donc
@@ -210,30 +482,29 @@ annonce ce qu'elle produira. Aucune base n'est nécessaire, rien n'est exécuté
 > diffusez sous la licence de votre choix — y compris commercialement
 > ([`LICENSE`](LICENSE), §5 bis).
 
-- **Référence du format** : [`Documentations/FORMAT-DECLARATIF-REFERENCE.md`](Documentations/FORMAT-DECLARATIF-REFERENCE.md)
-  — spécification écrite à la main, complétée par les catalogues extraits du
-  code ; une épreuve vérifie que les deux ne divergent pas.
-- **Exemples** : [`Documentations/exemples-declaratifs/`](Documentations/exemples-declaratifs/)
-  — 9 modules complets, du registre le plus simple à l'interface entièrement
-  mise en page, revalidés à chaque passage de la suite d'épreuves.
+- **Référence du format** : [`Documentations/FORMAT-DECLARATIF-REFERENCE.docx`](Documentations/FORMAT-DECLARATIF-REFERENCE.docx).
+- **Graphiques et statistiques** : [`Documentations/GRAPHIQUES-STATISTIQUES.md`](Documentations/GRAPHIQUES-STATISTIQUES.md).
+- **Exemples** : `Documentations/exemples/` — deux modules lisibles (Prestataires
+  et habilitations, Météo comparée) et une page d'API (`page-meteo.json`).
 
 ### Traduire l'interface
 
-Les libellés français sont recensés dans **`lang/fr.json`** (le catalogue, extrait du code) ; **`lang/en.json`**
-porte la traduction anglaise : mêmes clés, même ordre, donc exactement le même nombre de lignes — un écart se
-voit d'un coup d'œil. On traduit les valeurs, jamais les clés.
+Toutes les traductions de l'interface tiennent dans **un seul fichier, `lang/traductions.json`** : une ligne par
+libellé, la clé est le texte français affiché (extrait du code, jamais modifié), la valeur porte une traduction par
+langue — `"Enregistrer": {"en": "Save"}`. Une langue absente d'une ligne = pas encore traduite ; `"fr"` corrige un
+libellé sans toucher au code. Seuls les packs de langue (`extensions/langues/`) sont des fichiers à part.
 
 ```bash
-php outils/langues/extraire-libelles.php      # met lang/fr.json à jour depuis le code (+ lang/complements.json)
-php outils/langues/construire-pack.php en     # aligne lang/en.json (nouvelles clés en attente), construit le pack
+php outils/langues/extraire-libelles.php      # met lang/traductions.json à jour depuis le code (nouvelles lignes à traduire)
+php outils/langues/construire-pack.php en     # construit le pack anglais depuis lang/traductions.json
 php outils/langues/verifier-traduction.php extensions/langues/larka.langue-en/extension.json
 ```
 
 `construire-pack.php` signale les libellés restés en français (code de sortie 1) ; `--version=X.Y.Z` fixe la
-version du pack. `lang/complements.json` recense les libellés que le code assemble ou reçoit du serveur, et que
+version du pack. La liste `complements` du fichier recense les libellés que le code assemble ou reçoit du serveur, et que
 l'extraction ne peut pas voir.
 
-Le pack anglais (`extensions/langues/larka.langue-en`, 4.3.4) est **livré et proposé à tous** : chaque utilisateur
+Le pack anglais (`extensions/langues/larka.langue-en`, 4.3.2) est **livré et proposé à tous** : chaque utilisateur
 le choisit (*Interface → Langue*), il s'applique aussi à l'écran de connexion, et il ne demande pas d'activer la
 couche de modules — ce ne sont que des libellés. Une version plus récente remplace d'elle-même un pack déjà installé.
 
@@ -262,7 +533,7 @@ s'installent un par un depuis l'écran **Modules**, capacité par capacité.
 | Serveur applicatif | PHP-FPM | 8.3 |
 | Serveur web | Nginx (reverse proxy, TLS, fichiers statiques) | ≥ 1.18 |
 | Base de données | PostgreSQL (une base par tenant) | ≥ 14 |
-| BDD (alternatives) | SQLite (poste autonome, Windows, démonstration) / MariaDB / MySQL | ≥ 3.24 / ≥ 10.4.3 / ≥ 8.0.13 |
+| BDD (alternatives) | SQLite (poste autonome, Windows, démonstration) / MariaDB | ≥ 3.24 / ≥ 10.3 |
 | TLS | Let's Encrypt (Certbot) — optionnel | — |
 | OS | Ubuntu / Debian — ou Windows 10/11 (poste autonome) | 22.04+ / 12+ |
 
@@ -458,6 +729,23 @@ L'installation **manuelle** pas-à-pas est décrite en tête de [`deploy/install
 > ⚠️ **Erreur classique** : `cd deploy && ./install.sh` échoue (mauvais dossier, root requis).
 > Restez à la **racine** et utilisez `./start.sh prod`.
 
+### Mettre à jour une production
+
+Ne réinstallez pas, et ne décompressez pas une nouvelle version par-dessus l'ancienne. Décompressez-la dans un
+dossier à part, puis, **depuis ce dossier** :
+
+```bash
+sudo ./start.sh maj                          # applique ce dossier à la production, puis la redémarre
+sudo ./start.sh maj LARKA_GMAO-x.y.z-web.zip   # ou directement depuis l'archive
+```
+
+config.json, .env, data/, l'URL et les réglages des modules sont conservés ; fichiers et bases sont sauvegardés
+avant, avec retour arrière automatique. Une version au même numéro (correctifs) est réappliquée après
+confirmation. `./start.sh` (menu) propose la mise à jour en première ligne quand ce dossier contient une autre
+version que celle en service. `sudo ./start.sh restart` relance la production (et propose d'abord d'appliquer
+la nouvelle version si on le lance depuis son dossier). Retour arrière :
+`php api/outils/mise-a-jour.php --restaurer <sauvegarde>`.
+
 ---
 
 ## ⚙️ Configuration & secrets
@@ -648,71 +936,32 @@ Le port du moteur local (`11434`) **ne doit jamais être exposé** au réseau.
 
 ---
 
-## ⬆️ Mises à jour
+## 📡 Larka Connect — équipements du bâtiment raccordés
 
-La version installée est dans `version.json` (affichée sur la page de connexion : « V3.1.0 »).
+Larka Connect relie la GMAO à la GTB/GTC, aux compteurs, aux capteurs et aux bornes de recharge, **en usage
+interne** : Larka interroge des équipements du réseau de l'organisation, rien n'est ouvert vers l'extérieur (seules
+les bornes OCPP et les passerelles LoRaWAN du bâtiment appellent Larka, sur un port choisi). Guide complet : `Documentations/LARKA-CONNECT.md`.
 
-**Détection automatique, installation validée.** Larka vérifie la source des versions (GitHub Releases de
-`mises_a_jour.depot`, ou un manifeste `latest.json`) au plus toutes les 12 h. Quand une version plus récente existe,
-un bandeau la propose à l'administrateur du serveur (Super Admin ; Admin/Gestionnaire en mono-tenant), qui lit les
-nouveautés et coche une confirmation avant d'installer. Aussi : *Configuration → Version et mises à jour*.
+| | |
+| --- | --- |
+| **Protocoles** | Modbus TCP · BACnet/IP · MQTT 3.1.1 · API REST JSON / pages web (CTA, CGI) · SNMP v1/v2c/v3 · exports CSV · OCPP 1.6J · LoRaWAN (serveur intégré, Semtech UDP 1700, OTAA/ABP) · wM-Bus OMS (clé USB IMST iM871A, Amber AMB8465, CUL — sur le serveur ou un PC releveur) |
+| **Courbes** | période au choix, style (ligne, aire, barres, points, escalier, consommation), export PDF des courbes choisies — sans bibliothèque |
+| **Écrans** | menu **Bâtiments** (dépliable) : *Supervision* (valeurs, courbes), *Alarmes techniques*, *Connexions* (connexions, points, règles d'alarme, relevés automatiques, bornes de recharge, journal) |
+| **Collecte** | par le **serveur**, jamais par le navigateur : cron chaque minute (production), `larka-connect.timer` (`./start.sh autostart on`), planificateur de `./start.sh start`, lanceur Windows ; chaque connexion à son rythme |
+| **Bornes** | service OCPP permanent (`larka-ocpp.service`, ou lancé par start.sh / Larka.cmd) ; `ws://<serveur>:9000/ocpp/<borne>`, ou `wss://` derrière Nginx (`location ^~ /ocpp/` de `deploy/nginx.conf`) |
+| **Sécurité** | lecture sans identité ; écriture (consigne, commande de borne) réservée aux gestionnaires, sur un point déclaré inscriptible, dans sa plage, après **confirmation d'identité** (5 min) — chaque tentative va au journal de sécurité ; identifiants des équipements chiffrés (AES-256-GCM) ; dossiers CSV bornés par `connect.csv_racines` |
+| **Pare-feu** | le bouton *🧪 Tester la connexion* distingue « refusé » de « sans réponse » et rédige le message pour le service informatique |
+| **Réseau** | réseau interne et détection **fermés par défaut** : le Super Admin liste les plages de chaque organisation (Super Admin → API & intégrations → Larka Connect) |
 
-**Compatibilité vérifiée d'abord.** Chaque version déclare ses prérequis (bloc `prerequis` de son `version.json`,
-repris dans `latest.json`) : PHP, extensions, SQLite, PostgreSQL / MariaDB / MySQL. Larka les compare au serveur avant
-tout téléchargement, puis sur l'archive avant d'écrire ; une version incompatible est présentée avec la raison
-(version de PHP trop ancienne, extension manquante…) mais ne s'installe pas. Hors interface :
-`php api/outils/prerequis.php --paquet=<dossier décompressé>`.
-
-**Les données ne sont jamais touchées** : `data/` (base SQLite, plans, médias, modules installés, sauvegardes),
-`config.json`, `.env`, `config.key` (comme tout fichier `.key`) et les réglages de modules existants restent tels
-quels ; aucun fichier n'est supprimé.
-Avant d'écrire, les fichiers remplacés (et la base SQLite) sont sauvegardés dans `data/maj/sauvegardes/` ; une erreur en
-cours d'installation restaure automatiquement la version précédente, et l'historique permet de revenir en arrière.
-
-**Intégrité** : HTTPS uniquement, empreinte SHA-256 obligatoire, et **signature Ed25519 toujours exigée**,
-vérifiée avec la clé publique de l'éditeur livrée dans le code (`api/CleEditeur.php`). Une version non signée,
-signée par une autre clé, ou modifiée après signature est refusée avant toute écriture. La clé n'est plus lue
-dans `config.json` (`mises_a_jour.cle_publique` est ignorée) : ce fichier se modifie depuis l'interface, et un
-compte capable de le modifier ne doit pas pouvoir désigner qui a le droit d'envoyer du code au serveur. Pour la
-même raison, un retour arrière ne remet jamais l'outil de mise à jour ni la clé (`api/MiseAJour.php`,
-`api/CleEditeur.php`…), et une sauvegarde antérieure à la signature obligatoire ne se restaure qu'en ligne de
-commande sur le serveur. L'extension PHP **sodium** est requise.
+Activation : *Configuration → 🖥️ Serveur → 📡 Larka Connect* (en multi-tenant, le Super Admin l'active puis l'ouvre
+par organisation, 🧩 modules). Fermé par défaut.
 
 ```bash
-# Serveur — sans interface (ou si les fichiers ne sont pas inscriptibles par PHP)
-sudo -u www-data php /var/www/gmao/api/outils/mise-a-jour.php --verifier
-sudo -u www-data php /var/www/gmao/api/outils/mise-a-jour.php --installer
+php api/outils/connect-collecte.php --etat      # dernier passage, état des connexions, alarmes
+php api/outils/connect-ocpp.php --etat          # service permanent : bornes OCPP, passerelles et capteurs LoRaWAN
+./start.sh connect-demo --activer                # bâtiments simulés : 60 jours de courbes, alarmes et relevés, en quelques secondes
+cd outils/simulateurs && ./installer.sh && ./lancer.sh start   # (dépôt de développement) équipements simulés, vrais protocoles réseau
 ```
-
-**Mettre à jour depuis une archive** (zip d'une version reçu ou téléchargé) : ne la décompressez plus par-dessus
-l'installation — cela remplaçait aussi les réglages des modules (`extensions/config/`) et toute copie de
-`config.json` ou de `.env` présente dans l'archive. Utilisez :
-
-```bash
-./start.sh maj LARKA_GMAO-3.1.0.zip            # Linux (dev ou production : écrit avec le propriétaire des fichiers)
-Larka.cmd maj LARKA_GMAO-3.1.0.zip             # Windows
-php api/outils/mise-a-jour.php --archive LARKA_GMAO-3.1.0.zip   # directement
-```
-
-Mêmes protections que la mise à jour en ligne (config.json, `.env`, `config.key`, `data/`, `php/` et les réglages
-de modules existants ne sont jamais écrits ; fichiers et bases sauvegardés avant ; retour arrière automatique en cas
-d'échec ; `--restaurer <sauvegarde>` ensuite). Sans le fichier `<zip>.sig`, l'archive doit être acceptée
-explicitement : `--sans-signature`. Sans argument, `maj` prend la plus récente `LARKA_GMAO-*.zip` posée dans le
-dossier de Larka, son dossier parent ou Téléchargements.
-
-> **Depuis une 2.1.0** (son outil ne sait pas encore lire une archive) : décompressez la nouvelle version **à côté**,
-> puis, depuis ce nouveau dossier, désignez l'installation à mettre à jour :
-> `./start.sh maj --cible /chemin/de/larka LARKA_GMAO-3.1.0.zip --sans-signature`
-> (Windows : `Larka.cmd maj --cible C:\chemin\de\Larka LARKA_GMAO-3.1.0.zip --sans-signature`).
-> Le dossier décompressé peut ensuite être supprimé. Les versions suivantes : `./start.sh maj` dans l'installation.
-
-**Les scripts ne réécrivent plus la configuration.** `./start.sh` (setup, start, sharepoint, --host/--port) et
-`deploy/install.sh` (relancé pour une mise à jour) modifient `config.json` clé par clé, en place (propriétaire et
-droits conservés), après une copie horodatée dans `data/backups/config/` (10 dernières), et seulement si une
-valeur change ; `.env` est complété sans être remplacé. Un choix SharePoint n'est plus jamais inscrit sans
-réponse : sur une configuration existante qui ne le précise pas, SharePoint reste actif (avec Microsoft). Les
-fichiers système régénérés par `deploy/install.sh` (vhost Nginx, pool PHP-FPM, cron) gardent leur version
-précédente en `*.bak-larka`.
 
 ---
 
@@ -759,6 +1008,23 @@ penser à lancer n'est jamais lancée.
 
 Repartir de zéro (**destructif**) : `./start.sh reset && ./start.sh start`.
 
+### Codes d'erreur de l'application
+
+Les codes `GMAO-Exx` ci-dessus sont ceux du lanceur. **Dans l'application**, chaque incident porte un code de
+la forme `CXR-002` (trois lettres de domaine, trois chiffres) — erreur renvoyée à l'écran, entrée du **Journal**,
+évènement de la supervision (**Connexions → Journal**), ligne des fichiers `data/logs/activite-*.txt`. Un clic sur
+le code (ou « Que faire ? » dans le message d'erreur) ouvre sa fiche : ce que cela veut dire, les causes probables,
+**comment y remédier** dans l'ordre, et qui peut agir ; *Copier pour le support* prépare le message à transmettre.
+
+```bash
+php api/outils/codes-erreur.php                  # tous les codes
+php api/outils/codes-erreur.php CXR-002          # la fiche d'un code
+php api/outils/codes-erreur.php --message="database is locked"   # le code d'un message reçu
+php api/outils/codes-erreur.php --journal=7      # incidents des 7 derniers jours, par code
+```
+
+Référence complète : `Documentations/CODES-ERREUR.md` (générée depuis `api/CodesErreur.php`).
+
 ---
 
 ## 📁 Structure du projet
@@ -767,7 +1033,7 @@ Repartir de zéro (**destructif**) : `./start.sh reset && ./start.sh start`.
 larka/
 ├── index.html              Coquille SPA / PWA (porte le ?v= des assets)
 ├── manifest.webmanifest    Métadonnées PWA
-├── sw.js                   Service Worker (push) — v3.1.0
+├── sw.js                   Service Worker (push) — v4.0.0
 ├── router.php              Routeur du serveur PHP intégré (dev / autonome / Windows)
 ├── start.sh  Makefile      Lanceur unifié + raccourcis
 ├── Larka.cmd               Lanceur Windows (double-clic) — voir deploy/windows/
@@ -788,9 +1054,18 @@ larka/
 │   ├── AideFiches.php      Contenu de l'écran Aide : fiches FR / EN par rôle, mots-clés de recherche
 │   ├── AssistantTools.php  Outils de l'assistant IA
 │   ├── Assistant*.php      Moteur « fiable » : Langue, Comprehension, Moteur, Demandeur,
-│   │                       Interprete (recours au modèle, contraint), Fiable (enchaînement), LLM
+│   │                       Interprete (recours au modèle, contraint), Fiable (enchaînement), LLM, Supervision
+│   ├── SupervisionLien.php Serveur de supervision séparé et lien chiffré (sodium)
+│   ├── IdentiteConfirmee.php  Confirmation d'identité (durée réglable, Microsoft / Google)
+│   ├── CodesErreur.php     Catalogue des codes d'erreur et de leur marche à suivre
+│   ├── ImportInterventions.php  Import d'interventions et de plannings (Excel / CSV)
+│   ├── ImportStock.php     Import du stock (Excel / CSV)
+│   ├── EnergieVerification.php  Contrôle des relevés d'énergie (saisie, et série « Vérifier »)
 │   ├── routes/             32 modules (auth, inventaire, maintenance, connect, supervision, assistant, rgpd, aide, …)
-│   ├── outils/             En ligne de commande : sauvegarde-auto, prerequis, mise-a-jour, postgresql
+│   ├── connect/            Larka Connect : pilotes (Modbus, BACnet, MQTT, REST, CSV, OCPP, wM-Bus, simulateur), collecte,
+│   │                       alarmes, relevés automatiques, services OCPP et LoRaWAN, PC releveurs
+│   ├── outils/             En ligne de commande : sauvegarde-auto, prerequis, mise-a-jour, postgresql, codes-erreur,
+│   │                       connect-collecte, connect-ocpp, connect-demo, supervision, supervision-pont
 │   └── extensions/         Couche des modules déclaratifs
 │       ├── Registre.php    Installation, activation, rôles accordés, exécution
 │       ├── Manifeste.php   Chargement et validation d'une déclaration
@@ -798,32 +1073,35 @@ larka/
 │       ├── declaratif/     Schema · Moteur · Expression (91 fn) · Condition (33 op)
 │       ├── securite/       Médiation des requêtes, politique de données, surveillance
 │       └── outils/         construire-paquet.php (fabrique un .larka)
-├── js/                     Frontend : cœur + 41 pages + filtres (lazy-loadés)
+├── js/                     Frontend : cœur + 40 pages + filtres (lazy-loadés)
 │   ├── declaratif.js       Rendu des écrans décrits par un module
 │   ├── extensions.js       Chargement des modules côté client
 │   └── vendor/             Leaflet (cartes) · pdf.js (plans PDF) · SheetJS (import Excel)
 │                           — servis par Larka, aucun CDN tiers (ZXing : js/zxing-browser.min.js)
-├── css/                    12 feuilles de style + polices WOFF2 embarquées
-├── lang/                   fr.json (catalogue des libellés) · en.json (traduction, ligne pour ligne)
-│                           · complements.json (libellés que l'extraction ne voit pas)
+├── css/                    10 feuilles de style + polices WOFF2 embarquées
+├── lang/                   traductions.json : toutes les traductions de l'interface, une ligne par libellé
 ├── oauth/                  Callbacks OAuth (microsoft.php, google.php)
-├── extensions/             Modules livrés : modules/ · themes/ · langues/ · config/
-├── outils/                 Développement uniquement — NON déployé
-│   ├── verifier-module.php Valide une déclaration contre le schéma du serveur
-│   ├── epreuves/           33 suites PHP + 3 JS, ≈ 2 500 contrôles (voir epreuves/README.md)
-│   └── langues/            Extraction des libellés, construction et vérification des packs de langue
+├── extensions/             Paquets livrés (.larka, .larka_thematique) : modules/ · themes/ · langues/ · config/
+├── outils/                 Développement uniquement — NON déployé, absent de l'archive publiée
+│   ├── epreuves/           31 suites PHP + 3 JS (voir epreuves/README.md)
+│   ├── langues/            Extraction des libellés, construction et vérification des packs de langue
+│   └── simulateurs/        Équipements simulés pour Larka Connect (Modbus, BACnet, MQTT, REST, CSV, OCPP)
 ├── demo/                   Démonstration « Ville de Larkaville » (données fictives) — NON déployée
 ├── deploy/                 install.sh · nginx.conf · php-fpm-gmao.conf · gmao.service
 │   │                       ollama-larka.conf · Modelfile.larka   (assistant IA local)
 │   └── windows/            larka.php (lanceur) · installer-php.ps1 (PHP pour Windows) · larka.ico
-├── Documentations/         DAT + manuels (.docx) + référence du format déclaratif
-│                           + 9 modules d'exemple vérifiés
+├── Documentations/         DAT + manuels (.docx, version 3.0) + référence du format déclaratif
+│                           + 9 modules d'exemple vérifiés + LARKA-CONNECT.md + CODES-ERREUR.md
+│                           + NOTES-3.0.0.md (notes de version détaillées)
+│                           (exemples, sources des manuels, référence Markdown et notes détaillées :
+│                           dans le dépôt seulement, pas dans l'archive publiée)
 ├── licenses/               Textes des licences tierces (Apache-2.0, OFL-1.1, MIT, BSD)
 ├── version.json            Version, canal, date et prérequis de la version
 ├── php/                    (Windows) PHP installé par Larka.cmd — absent de l'archive
 └── data/                   Runtime hors web : backups, logs, sessions, security,
                             urgences (médias), extensions (modules installés),
-                            run (PID, état des sauvegardes automatiques)
+                            run (PID, état des sauvegardes et de la collecte),
+                            connect/imports (exports CSV des GTB)
 ```
 
 ---
@@ -837,7 +1115,8 @@ Les contributions sont les bienvenues. Quelques points utiles :
 - Avant une livraison : `bash outils/epreuves/toutes.sh` (≈ 2 500 contrôles ;
   huit suites demandent une base configurée, SQLite suffit ;
   `LARKA_EPREUVE_PG="host=…;port=…;dbname=…;user=…;password=…"` ajoute les volets
-  PostgreSQL). `./start.sh prod` lance les plus rapides tout seul et **refuse de
+  PostgreSQL, `LARKA_EPREUVE_MYSQL="…"` le volet MariaDB / MySQL — chacun sur une base
+  vide dédiée). `./start.sh prod` lance les plus rapides tout seul et **refuse de
   déployer** si l'une échoue.
 - En ajoutant un libellé à l'interface : `php outils/langues/extraire-libelles.php`,
   puis `php outils/langues/construire-pack.php en` — voir

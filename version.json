@@ -1,7 +1,7 @@
 {
-    "version": "3.1.0",
-    "canal": "Stable",
-    "date": "2026-12-03",
+    "version": "4.0.0",
+    "canal": "Beta",
+    "date": "2026-12-08",
     "php_min": "8.1",
     "prerequis": {
         "_": "Exigences de CETTE version, vérifiées avant installation, démarrage et mise à jour (api\/Prerequis.php).",
@@ -33,7 +33,7 @@
         "sqlite": "3.24",
         "sqlite_sauvegarde": "3.27",
         "postgresql": "10",
-        "mariadb": "10.4.3",
-        "mysql": "8.0.13"
+        "mariadb": "10.3",
+        "mysql": "5.7"
     }
 }

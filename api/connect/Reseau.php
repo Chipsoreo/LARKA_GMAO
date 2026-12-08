@@ -12,28 +12,36 @@
  * ═══════════════════════════════════════════════════════════════════════════
  *
  *  POURQUOI. Une connexion Larka Connect (REST, Modbus, MQTT, BACnet…) est
- *  ouverte PAR LE SERVEUR vers une adresse saisie par un gestionnaire.
+ *  ouverte PAR LE SERVEUR vers une adresse saisie par un gestionnaire. En
+ *  4.0.0, seules la boucle locale et les adresses de lien local étaient
+ *  refusées : les plages privées (10/8, 172.16/12, 192.168/16, fc00::/7)
+ *  restaient joignables. Sur un hébergement multi-organisation, le
+ *  gestionnaire d'un client pouvait donc interroger les services internes de
+ *  l'hébergeur ou les équipements d'un autre client (franchissement du
+ *  cloisonnement).
  *
- *  LA RÈGLE (celle de la 3.0.2), ÉVALUÉE APRÈS RÉSOLUTION DNS, SUR CHAQUE
- *  ADRESSE RENVOYÉE :
- *    - le réseau du bâtiment (RFC 1918, 100.64/10, fc00::/7) et les adresses
- *      publiques restent joignables : c'est l'usage ;
- *    - boucle locale (127/8, ::1) : seulement si le serveur l'autorise
- *      (config.json connect.autoriser_boucle_locale, simulateurs) ;
+ *  LA RÈGLE, ÉVALUÉE APRÈS RÉSOLUTION DNS, SUR CHAQUE ADRESSE RENVOYÉE :
  *    - jamais : adresse non spécifiée, lien local (169.254/16, fe80::/10),
  *      métadonnées cloud (AWS, GCP, Azure, Alibaba, Oracle), multidiffusion,
- *      plages réservées ou de documentation, Teredo.
+ *      plages réservées ou de documentation, Teredo ;
+ *    - boucle locale (127/8, ::1) : seulement si le serveur l'autorise
+ *      (config.json connect.autoriser_boucle_locale) ET, en multi-organisation,
+ *      la politique de l'organisation aussi ;
+ *    - adresses privées (RFC 1918, 100.64/10, fc00::/7, fec0::/10) : seulement
+ *      si une entrée IP ou CIDR de la liste blanche DE L'ORGANISATION les
+ *      couvre (un nom d'hôte n'ouvre jamais une adresse privée : un DNS
+ *      malveillant ne peut pas faire pointer un nom autorisé vers le réseau
+ *      interne — DNS rebinding) ;
+ *    - adresses publiques : selon le mode — « public_et_liste_blanche »
+ *      (défaut) les permet toutes, « liste_blanche » n'admet que les entrées.
  *
- *  Correctifs par rapport à la 3.0.2 (failles, sans changer l'usage) :
- *    - Modbus, MQTT et BACnet passent par la même règle que REST (ils n'en
- *      avaient aucune) ;
- *    - métadonnées hors du lien local refusées (100.100.100.200, 168.63.129.16,
- *      192.0.0.192, fd00:ec2::254…) ;
- *    - IPv6 qui portent une IPv4 (::ffff:a.b.c.d, ::a.b.c.d, 64:ff9b::/96,
- *      2002::/16) jugées sur l'IPv4 portée ;
- *    - écritures numériques non canoniques refusées (« 2130706433 », « 0x7f.1 ») ;
- *    - la connexion vise l'adresse vérifiée (pas de rebinding DNS) ;
- *    - la détection réseau ne balaie que le réseau interne.
+ *  Les adresses IPv6 qui portent une IPv4 (::ffff:a.b.c.d, ::a.b.c.d,
+ *  64:ff9b::/96, 2002::/16) sont jugées sur l'IPv4 portée.
+ *
+ *  La politique est rangée dans le registre du Super Administrateur
+ *  (sa_config, clé api_reseau_org_<clé>), hors de portée des gestionnaires
+ *  d'organisation. Une organisation sans politique propre hérite de la
+ *  politique par défaut (api_reseau_defaut).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
@@ -41,6 +49,9 @@ declare(strict_types=1);
 
 final class ConnectReseau
 {
+    public const MODES = ['public_et_liste_blanche', 'liste_blanche'];
+    public const MAX_ENTREES = 200;
+
     /** Catégories toujours refusées. */
     private const INTERDITES = ['non_specifiee', 'lien_local', 'metadonnees', 'multidiffusion', 'reservee'];
 
@@ -76,7 +87,7 @@ final class ConnectReseau
         ['ff00::/8', 'multidiffusion'],
     ];
 
-    /** Services de métadonnées d'hébergeurs (certains hors du lien local) : toujours refusés. */
+    /** Services de métadonnées d'hébergeurs : refusés même si une liste blanche les couvrait. */
     private const METADONNEES = ['169.254.169.254', '169.254.169.123', '169.254.170.2', '169.254.169.250',
                                  '100.100.100.200', '168.63.129.16', '192.0.0.192', 'fd00:ec2::254', 'fd00:ec2::23'];
 
@@ -84,12 +95,202 @@ final class ConnectReseau
     private const NOMS_INTERDITS = ['metadata', 'metadata.google.internal', 'metadata.goog', 'instance-data',
                                     'instance-data.ec2.internal', 'kubernetes.default', 'kubernetes.default.svc'];
 
-    /** Tests : résolveur DNS (fn(string $hote): list<string>) et réglage connect.autoriser_boucle_locale. */
+    /** Tests : source de politique injectée (fn(string $org): ?array) et résolveur DNS (fn(string $hote): list<string>). */
+    public static ?\Closure $sourcePolitique = null;
     public static ?\Closure $resolveur = null;
+    /** Tests : réglage serveur connect.autoriser_boucle_locale et mode multi-organisation. */
     public static ?bool $boucleServeur = null;
+    public static ?bool $multi = null;
 
-    /** Conservé pour les appelants : la règle ne dépend plus d'un registre. */
-    public static function oublierCache(): void {}
+    private static array $cache = [];
+    /** D'où vient la politique appliquée : org (réglage propre), defaut (hérité), aucune, test. */
+    private static array $sources = [];
+
+    // ══ Politique ═══════════════════════════════════════════════════════════
+
+    /** Politique par défaut d'une installation qui n'a rien réglé. */
+    public static function politiqueVide(): array
+    {
+        return ['mode' => 'public_et_liste_blanche', 'entrees' => [], 'boucle_locale' => false, 'detection' => false];
+    }
+
+    /** Politique effective d'une organisation (la sienne, sinon celle par défaut). */
+    public static function politique(string $org): array
+    {
+        if (isset(self::$cache[$org])) return self::$cache[$org];
+        $p = null; $src = 'aucune';
+        if (self::$sourcePolitique !== null) {
+            $p = (self::$sourcePolitique)($org);
+            $src = is_array($p) ? 'org' : 'aucune';
+        } elseif (class_exists('TenantResolver')) {
+            try {
+                $p = TenantResolver::getApiConfig('reseau', 'org_' . $org);
+                $src = 'org';
+                if ($p === null) { $p = TenantResolver::getApiConfig('reseau', 'defaut'); $src = $p === null ? 'aucune' : 'defaut'; }
+            } catch (\Throwable $e) {
+                $p = null; $src = 'injoignable';   // registre injoignable : politique la plus fermée
+            }
+        }
+        self::$sources[$org] = $src;
+        return self::$cache[$org] = self::normaliser(is_array($p) ? $p : []);
+    }
+
+    public static function oublierCache(): void { self::$cache = []; self::$sources = []; }
+
+    /**
+     * Pourquoi une adresse privée n'est pas couverte : la raison exacte, pour que l'on
+     * corrige le bon réglage (port oublié, réglage par défaut masqué par celui de
+     * l'organisation, faute de frappe, mauvaise organisation).
+     */
+    private static function pourquoiRefusee(array $pol, string $org, string $ip, int $port, ?string $hote): string
+    {
+        $src = self::$sources[$org] ?? 'aucune';
+        $qui = $org === 'default' ? 'de l\'installation' : "de l'organisation « $org »";
+        $ou = ' (Super Admin → API & intégrations → Larka Connect' . ($org === 'default' ? '' : ", organisation « $org »") . ')';
+        if ($src === 'injoignable') return 'le registre du Super Admin est injoignable : réglage réseau illisible, tout est fermé par prudence';
+        // 1. Listée, mais pas pour ce port.
+        $sansPort = $pol; $ports = [];
+        foreach ($sansPort['entrees'] as &$e) { $e['ports'] = []; } unset($e);
+        if ($port > 0 && self::entreeCouvre($sansPort, $ip, 0, $hote, false)) {
+            foreach ($pol['entrees'] as $e) {
+                $un = $pol; $un['entrees'] = [array_merge($e, ['ports' => []])];
+                if (self::entreeCouvre($un, $ip, 0, $hote, false)) $ports = array_merge($ports, $e['ports']);
+            }
+            $ports = array_values(array_unique($ports)); sort($ports);
+            return "$ip figure dans la liste blanche $qui, mais seulement pour le(s) port(s) " . implode(', ', $ports)
+                 . " ; cette connexion utilise le port $port. Ajoutez-le à la ligne (ex. « $ip " . implode(',', array_merge($ports, [$port])) . ' »)' . $ou;
+        }
+        // 2. Réglage propre à l'organisation qui masque un réglage par défaut qui, lui, l'autorise.
+        if ($src === 'org' && self::$sourcePolitique === null && class_exists('TenantResolver')) {
+            try {
+                $def = TenantResolver::getApiConfig('reseau', 'defaut');
+                if (is_array($def) && self::entreeCouvre(self::normaliser($def), $ip, $port, $hote, false)) {
+                    return "$ip:$port est autorisée dans le réglage PAR DÉFAUT, mais l'organisation « $org » a son propre réglage réseau, "
+                         . 'qui remplace celui par défaut : ajoutez-y cette adresse, ou retirez ce réglage propre pour hériter du réglage par défaut'
+                         . ' (Super Admin → API & intégrations → Larka Connect)';
+                }
+            } catch (\Throwable $e) { /* rien de plus à dire */ }
+        }
+        // 3. Faute de frappe probable : une entrée du même /24.
+        $proches = [];
+        $bin = @inet_pton($ip);
+        if ($bin !== false && strlen($bin) === 4) {
+            foreach ($pol['entrees'] as $e) {
+                if ($e['type'] !== 'ip' && $e['type'] !== 'cidr') continue;
+                $b2 = @inet_pton(explode('/', $e['cible'])[0]);
+                if ($b2 !== false && strlen($b2) === 4 && substr($b2, 0, 3) === substr($bin, 0, 3)) $proches[] = $e['cible'];
+            }
+        }
+        $n = count($pol['entrees']);
+        $etat = match ($src) {
+            'org' => "la liste blanche $qui (réglage propre, $n entrée(s))",
+            'defaut' => "la liste blanche par défaut ($n entrée(s)), qu'hérite " . ($org === 'default' ? 'l\'installation' : "l'organisation « $org »"),
+            default => "la liste blanche $qui : aucun réglage réseau n'est enregistré pour elle" . ($org === 'default' ? '' : ' (vérifiez que le réglage a été fait pour cette organisation-là)'),
+        };
+        return "$ip" . ($port ? ":$port" : '') . " ne figure pas dans $etat"
+             . ($proches ? ' — entrée(s) proche(s) : ' . implode(', ', array_slice($proches, 0, 3)) . ' (faute de frappe ?)' : '') . $ou;
+    }
+
+    /**
+     * Normalise une politique (venue du registre ou de l'écran). Les entrées
+     * invalides sont écartées ; normaliserAvecErreurs() les signale.
+     */
+    public static function normaliser(array $p): array
+    {
+        return self::normaliserAvecErreurs($p)[0];
+    }
+
+    /** @return array{0: array, 1: list<string>} [politique, erreurs] */
+    public static function normaliserAvecErreurs(array $p): array
+    {
+        $out = self::politiqueVide();
+        $err = [];
+        if (in_array($p['mode'] ?? null, self::MODES, true)) $out['mode'] = $p['mode'];
+        $out['boucle_locale'] = filter_var($p['boucle_locale'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $out['detection'] = filter_var($p['detection'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $entrees = $p['entrees'] ?? [];
+        if (is_string($entrees)) $entrees = preg_split('/\R/', $entrees) ?: [];
+        $vues = [];
+        foreach ((array)$entrees as $i => $e) {
+            [$entree, $raison] = self::lireEntree($e);
+            if ($entree === null) {
+                if ($raison !== null) $err[] = 'Ligne ' . ((int)$i + 1) . ' : ' . $raison;
+                continue;
+            }
+            $k = $entree['cible'] . '|' . implode(',', $entree['ports']);
+            if (isset($vues[$k])) continue;
+            $vues[$k] = true;
+            $out['entrees'][] = $entree;
+            if (count($out['entrees']) >= self::MAX_ENTREES) { $err[] = 'Plus de ' . self::MAX_ENTREES . ' entrées : la suite est ignorée.'; break; }
+        }
+        return [$out, $err];
+    }
+
+    /**
+     * Une entrée de liste blanche : tableau {cible, ports, note} ou ligne de texte
+     * « cible [ports] [# note] » (ex. « 10.0.12.0/24 80,443 # GTB bâtiment A »).
+     * @return array{0: ?array, 1: ?string} [entrée normalisée | null, raison du refus | null (ligne vide)]
+     */
+    public static function lireEntree(mixed $e): array
+    {
+        $note = '';
+        $ports = [];
+        if (is_array($e)) {
+            $cible = trim((string)($e['cible'] ?? ''));
+            $note = trim((string)($e['note'] ?? ''));
+            $ports = is_array($e['ports'] ?? null) ? $e['ports'] : preg_split('/[\s,;]+/', (string)($e['ports'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+        } else {
+            $ligne = trim((string)$e);
+            if ($ligne === '' || str_starts_with($ligne, '#')) return [null, null];
+            if (($h = strpos($ligne, '#')) !== false) { $note = trim(substr($ligne, $h + 1)); $ligne = trim(substr($ligne, 0, $h)); }
+            $morceaux = preg_split('/\s+/', $ligne, 2) ?: [];
+            $cible = (string)($morceaux[0] ?? '');
+            $ports = isset($morceaux[1]) ? (preg_split('/[\s,;]+/', $morceaux[1], -1, PREG_SPLIT_NO_EMPTY) ?: []) : [];
+        }
+        if ($cible === '') return [null, null];
+        $cible = strtolower(trim($cible, '[]'));
+        $p = [];
+        foreach ($ports as $x) {
+            $x = trim((string)$x);
+            if ($x === '') continue;
+            if (!ctype_digit($x) || (int)$x < 1 || (int)$x > 65535) return [null, "port « $x » invalide"];
+            $p[(int)$x] = true;
+        }
+        $p = array_keys($p);
+        sort($p);
+        $note = mb_substr(preg_replace('/[\x00-\x1f\x7f]/u', ' ', $note), 0, 120);
+
+        if (str_contains($cible, '/')) {
+            [$reseau, $long] = explode('/', $cible, 2);
+            $bin = @inet_pton($reseau);
+            if ($bin === false || !ctype_digit($long)) return [null, "plage « $cible » invalide"];
+            $max = strlen($bin) * 8;
+            $n = (int)$long;
+            if ($n > $max) return [null, "plage « $cible » invalide"];
+            if ($n < ($max === 32 ? 8 : 16)) return [null, "plage « $cible » trop large (/" . ($max === 32 ? 8 : 16) . ' au plus)'];
+            $cible = inet_ntop(self::masquer($bin, $n)) . '/' . $n;
+            return [['cible' => $cible, 'type' => 'cidr', 'ports' => $p, 'note' => $note], null];
+        }
+        if (filter_var($cible, FILTER_VALIDATE_IP)) {
+            return [['cible' => inet_ntop(inet_pton($cible)), 'type' => 'ip', 'ports' => $p, 'note' => $note], null];
+        }
+        $nom = str_starts_with($cible, '*.') ? substr($cible, 2) : $cible;
+        if (!self::nomValide($nom)) return [null, "« $cible » n'est ni une adresse, ni une plage, ni un nom d'hôte"];
+        if (in_array($nom, self::NOMS_INTERDITS, true) || $nom === 'localhost' || str_ends_with($nom, '.localhost')) {
+            return [null, "« $cible » ne peut pas être autorisé"];
+        }
+        return [['cible' => $cible, 'type' => str_starts_with($cible, '*.') ? 'suffixe' : 'nom', 'ports' => $p, 'note' => $note], null];
+    }
+
+    /** Liste blanche en texte (une entrée par ligne), pour l'écran. */
+    public static function versTexte(array $entrees): string
+    {
+        $l = [];
+        foreach ($entrees as $e) {
+            $l[] = $e['cible'] . ($e['ports'] ? ' ' . implode(',', $e['ports']) : '') . ($e['note'] !== '' ? '  # ' . $e['note'] : '');
+        }
+        return implode("\n", $l);
+    }
 
     // ══ Classification ══════════════════════════════════════════════════════
 
@@ -162,20 +363,52 @@ final class ConnectReseau
 
     // ══ Décision ════════════════════════════════════════════════════════════
 
+    private static function multi(): bool
+    {
+        if (self::$multi !== null) return self::$multi;
+        return class_exists('TenantResolver') && TenantResolver::isMultiTenant();
+    }
+
     private static function boucleServeur(): bool
     {
         if (self::$boucleServeur !== null) return self::$boucleServeur;
         return class_exists('Connect') && filter_var(Connect::reglage('autoriser_boucle_locale', false), FILTER_VALIDATE_BOOLEAN);
     }
 
+    /** Une entrée de la liste couvre-t-elle cette adresse (et ce port, ce nom) ? */
+    private static function entreeCouvre(array $pol, string $ip, int $port, ?string $hote, bool $nomsAdmis): bool
+    {
+        $bin = @inet_pton(trim($ip, '[]'));
+        if ($bin === false) return false;
+        $v4 = strlen($bin) === 16 ? self::ipv4Portee($bin) : null;
+        $hote = $hote !== null ? strtolower(trim($hote, '[]')) : null;
+        foreach ($pol['entrees'] as $e) {
+            if ($e['ports'] && $port > 0 && !in_array($port, $e['ports'], true)) continue;
+            switch ($e['type']) {
+                case 'ip':
+                case 'cidr':
+                    $c = $e['type'] === 'ip' ? $e['cible'] . '/' . (str_contains($e['cible'], ':') ? 128 : 32) : $e['cible'];
+                    if (self::dansPlage($bin, $c) || ($v4 !== null && self::dansPlage((string)inet_pton($v4), $c))) return true;
+                    break;
+                case 'nom':
+                    if ($nomsAdmis && $hote !== null && $hote === $e['cible']) return true;
+                    break;
+                case 'suffixe':
+                    if ($nomsAdmis && $hote !== null && str_ends_with($hote, substr($e['cible'], 1))) return true;
+                    break;
+            }
+        }
+        return false;
+    }
+
     /**
-     * Cette adresse (déjà résolue) est-elle joignable par une connexion ?
-     * $org, $port et $hote sont conservés pour les appelants (règle identique pour tous).
+     * Cette adresse (déjà résolue) est-elle joignable pour l'organisation ?
      * @return ?string null si oui, sinon la raison du refus (à afficher).
      */
-    public static function refusAdresse(string $ip, string $org = '', int $port = 0, ?string $hote = null): ?string
+    public static function refusAdresse(string $ip, string $org, int $port = 0, ?string $hote = null): ?string
     {
         $cat = self::categorie($ip);
+        $pol = self::politique($org);
         switch ($cat) {
             case 'invalide':
                 return "adresse « $ip » invalide";
@@ -191,9 +424,17 @@ final class ConnectReseau
                     return "adresse $ip refusée : la boucle locale du serveur n'est pas un équipement du bâtiment "
                         . '(le Super Administrateur peut l\'autoriser : connect.autoriser_boucle_locale)';
                 }
+                if (self::multi() && !$pol['boucle_locale']) {
+                    return "adresse $ip refusée : la boucle locale n'est pas ouverte à cette organisation (Super Admin → API & intégrations)";
+                }
                 return null;
-            default:   // privee (réseau du bâtiment), publique
-                return null;
+            case 'privee':
+                if (self::entreeCouvre($pol, $ip, $port, $hote, false)) return null;
+                return "adresse privée $ip" . ($port ? ":$port" : '') . ' refusée : ' . self::pourquoiRefusee($pol, $org, $ip, $port, $hote);
+            default:   // publique
+                if ($pol['mode'] === 'public_et_liste_blanche') return null;
+                if (self::entreeCouvre($pol, $ip, $port, $hote, true)) return null;
+                return "destination $ip" . ($port ? ":$port" : '') . ' refusée : hors de la liste blanche réseau de l\'organisation';
         }
     }
 
@@ -260,12 +501,20 @@ final class ConnectReseau
         return [['hote' => $hote, 'port' => $port, 'ip' => $ip, 'schema' => $schema], null];
     }
 
-    /** La détection réseau est-elle permise pour cette adresse ? (réseau interne seulement) */
-    public static function refusDetection(string $ip, string $org = ''): ?string
+    /** La détection réseau est-elle permise pour cette adresse (organisation et liste blanche) ? */
+    public static function refusDetection(string $ip, string $org): ?string
     {
+        $pol = self::politique($org);
+        if (!$pol['detection']) return 'la détection réseau n\'est pas ouverte à cette organisation (Super Admin → API & intégrations)';
         $cat = self::categorie($ip);
         if ($cat === 'boucle') return self::refusAdresse($ip, $org);
         if ($cat !== 'privee') return "$ip n'est pas une adresse du réseau interne";
-        return null;
+        // Une détection balaie : elle ne vise que des plages explicitement listées (sans restriction de port).
+        foreach ($pol['entrees'] as $e) {
+            if (!in_array($e['type'], ['ip', 'cidr'], true) || $e['ports']) continue;
+            $c = $e['type'] === 'ip' ? $e['cible'] . '/' . (str_contains($e['cible'], ':') ? 128 : 32) : $e['cible'];
+            if (self::dansPlage((string)inet_pton($ip), $c)) return null;
+        }
+        return "$ip est hors des plages de la liste blanche de l'organisation";
     }
 }

@@ -537,6 +537,214 @@ final class ExtMoteurDeclaratif
     }
 
     /**
+     * Statistiques de la page : indicateurs, graphiques et tableaux déclarés dans
+     * « vue.statistiques », calculés PAR LA BASE (agrégats groupés, action AGREGER de la
+     * couche de sécurité) sur tout le jeu — filtres de la page et périmètre de lecture
+     * compris. Aucune ligne n'est rapatriée : seulement des sommes, des moyennes et des
+     * effectifs, ce qui tient sur un registre de cent mille fiches.
+     */
+    public function statistiques(string $jeuNom, array $charge): array
+    {
+        $jeu = $this->jeu($jeuNom);
+        $this->lisibleSur($jeuNom);
+        // La page qui demande (deux pages peuvent présenter le même jeu : la liste et sa
+        // synthèse) ; seulement parmi celles que le rôle de l'utilisateur ouvre.
+        $cle = (string)($charge['page_cle'] ?? '');
+        $vue = null;
+        foreach ($this->surfaces($jeuNom) as $p) {
+            if (empty($p['vue']['statistiques'])) continue;
+            if ($cle === '' || ($p['cle'] ?? '') === $cle) { $vue = $p['vue']; break; }
+        }
+        if ($vue === null) return ['indicateurs' => [], 'graphiques' => [], 'tableaux' => []];
+        $st = $vue['statistiques'] ?? null;
+        if (!$st) return ['indicateurs' => [], 'graphiques' => [], 'tableaux' => []];
+        $base = [];
+        foreach ($vue['filtres'] as $f) {
+            $v = $charge['filtres'][$f['champ']] ?? null;
+            if ($v !== null && $v !== '') $base[$f['champ']] = $v;
+        }
+        $base = $this->perimetreLecture() + $base;
+        $champs = $jeu['champs'] + ExtSchemaDeclaratif::CHAMPS_AUDIT;
+        $table = $this->table($jeuNom);
+        $fonction = ['nombre' => 'NOMBRE', 'somme' => 'SOMME', 'moyenne' => 'MOYENNE', 'min' => 'MIN', 'max' => 'MAX', 'distincts' => 'DISTINCTS'];
+        $agreger = function (array $grouper, array $periodes, array $mesures, array $filtre) use ($table, $base, $fonction): array {
+            $ou = $base + $filtre;      // le périmètre et les filtres de la page l'emportent
+            foreach ($base as $k => $v) $ou[$k] = $v;
+            return $this->securite->requeter([
+                '_intention' => 'statistiques', 'action' => 'AGREGER', 'table' => $table, 'ou' => $ou,
+                'grouper' => $grouper, 'periodes' => $periodes,
+                'mesures' => array_map(fn($m) => ['fonction' => $fonction[$m['agregat']], 'colonne' => $m['champ']], $mesures),
+            ]);
+        };
+        $num = fn($v) => $v === null ? null : (is_numeric($v) ? $v + 0 : null);
+
+        // ── Indicateurs : un seul appel par filtre distinct (6 mesures au plus par appel).
+        $indicateurs = [];
+        $parFiltre = [];
+        foreach ($st['indicateurs'] as $i => $ind) $parFiltre[json_encode($ind['filtre'])][] = $i;
+        $valeurs = [];
+        foreach ($parFiltre as $f => $idx) {
+            foreach (array_chunk($idx, 6) as $lot) {
+                $r = $agreger([], [], array_map(fn($i) => $st['indicateurs'][$i], $lot), json_decode($f, true) ?: []);
+                $ligne = $r['lignes'][0] ?? [];
+                foreach ($lot as $k => $i) $valeurs[$i] = $num($ligne['m' . $k] ?? null);
+            }
+        }
+        foreach ($st['indicateurs'] as $i => $ind) {
+            $indicateurs[] = ['libelle' => $ind['libelle'], 'valeur' => $valeurs[$i] ?? null, 'format' => $ind['format'],
+                              'unite' => $ind['unite'], 'decimales' => $ind['decimales'], 'couleur' => $ind['couleur'] ?? null];
+        }
+
+        // ── Graphiques et tableaux : un regroupement (et des séries) par élément.
+        $graphiques = [];
+        foreach ($st['graphiques'] as $g) {
+            [$etiquettes, $cles, $series, $tronque] = $this->regrouper($agreger, $champs, $g, [$g['valeur']]);
+            $graphiques[] = ['titre' => $g['titre'], 'forme' => $g['forme'], 'format' => $g['format'], 'unite' => $g['unite'],
+                             'decimales' => $g['decimales'], 'couleur' => $g['couleur'] ?? null, 'etiquettes' => $etiquettes,
+                             'series' => $series, 'tronque' => $tronque];
+        }
+        $tableaux = [];
+        foreach ($st['tableaux'] as $t) {
+            [$etiquettes, , $series, $tronque] = $this->regrouper($agreger, $champs, $t + ['series' => null, 'cumul' => false], $t['colonnes']);
+            $tableaux[] = ['titre' => $t['titre'], 'entete' => (string)($champs[$t['par']]['libelle'] ?? $t['par']),
+                           'colonnes' => array_map(fn($c) => ['libelle' => $c['libelle'], 'format' => $c['format'], 'unite' => $c['unite'], 'decimales' => $c['decimales']], $t['colonnes']),
+                           'lignes' => array_map(fn($e, $k) => ['libelle' => $e, 'valeurs' => array_map(fn($s) => $s['valeurs'][$k] ?? null, $series)], $etiquettes, array_keys($etiquettes)),
+                           'tronque' => $tronque];
+        }
+        return ['indicateurs' => $indicateurs, 'graphiques' => $graphiques, 'tableaux' => $tableaux];
+    }
+
+    /**
+     * Regroupement d'un graphique ou d'un tableau : [étiquettes, clés, séries [{nom, couleur, valeurs}], tronqué].
+     * Semaines et trimestres sont formés ici à partir des jours et des mois (sommes, effectifs,
+     * extrêmes, moyennes pondérées) ; les périodes vides sont comblées pour que la courbe dise le vrai.
+     */
+    private function regrouper(callable $agreger, array $champs, array $g, array $mesures): array
+    {
+        $par = $g['par']; $periode = $g['periode'] ?? null; $serie = $g['series'] ?? null;
+        $sqlPeriode = ['jour' => 'jour', 'semaine' => 'jour', 'mois' => 'mois', 'trimestre' => 'mois', 'annee' => 'annee'][$periode] ?? null;
+        $r = $agreger(array_values(array_filter([$par, $serie])), $sqlPeriode ? [$par => $sqlPeriode] : [], $mesures, $g['filtre'] ?? []);
+        $tronque = !empty($r['tronque']);
+        // Cumuls par (clé, série) : n, somme, min, max — pour fusionner les jours en semaines.
+        $acc = [];
+        foreach ($r['lignes'] as $l) {
+            $k = $l['g0'] ?? null;
+            $k = $k === null || $k === '' ? '' : (string)$k;
+            if ($periode === 'semaine' && $k !== '') { $d = date_create_immutable(substr($k, 0, 10)); $k = $d ? $d->format('o-\SW') : $k; }
+            if ($periode === 'trimestre' && $k !== '') $k = substr($k, 0, 4) . '-T' . (intdiv(max(1, (int)substr($k, 5, 2)) - 1, 3) + 1);
+            $sv = $serie !== null ? (string)($l['g1'] ?? '') : '';
+            foreach ($mesures as $i => $m) {
+                $v = $l['m' . $i] ?? null;
+                $a = &$acc[$i][$sv][$k];
+                $a ??= ['v' => null, 's' => 0.0, 'c' => 0];
+                switch ($m['agregat']) {
+                    case 'nombre': case 'somme': case 'distincts': $a['v'] = ($a['v'] ?? 0) + (float)$v; break;
+                    case 'min': if ($v !== null) $a['v'] = $a['v'] === null ? (float)$v : min($a['v'], (float)$v); break;
+                    case 'max': if ($v !== null) $a['v'] = $a['v'] === null ? (float)$v : max($a['v'], (float)$v); break;
+                    case 'moyenne': $a['s'] += (float)($l['s' . $i] ?? 0); $a['c'] += (int)($l['c' . $i] ?? 0); $a['v'] = $a['c'] ? $a['s'] / $a['c'] : null; break;
+                }
+                unset($a);
+            }
+        }
+        // Clés : périodes continues (bornées à 400), sinon toutes les valeurs rencontrées.
+        $cles = [];
+        foreach ($acc as $parSerie) foreach ($parSerie as $parCle) foreach (array_keys($parCle) as $k) $cles[(string)$k] = true;
+        $cles = array_keys($cles);
+        if ($periode !== null) {
+            $cles = array_values(array_filter($cles, fn($k) => $k !== ''));
+            sort($cles);
+            $cles = self::periodesContinues($cles, $periode);
+        }
+        // Tri et limite (« valeur » : la plus grande d'abord, sur la première mesure, toutes séries).
+        $total = function (string $k) use ($acc) { $t = 0.0; foreach ($acc[0] ?? [] as $ps) $t += (float)($ps[$k]['v'] ?? 0); return $t; };
+        $libelles = $this->libellesGroupe($champs[$par] ?? [], $par, $cles, $periode);
+        $tri = $g['tri'] ?? 'valeur';
+        if ($periode === null) {
+            if ($tri === 'libelle') usort($cles, fn($a, $b) => strnatcasecmp($libelles[$a] ?? $a, $libelles[$b] ?? $b));
+            else usort($cles, fn($a, $b) => $total($b) <=> $total($a));
+        }
+        $limite = (int)($g['limite'] ?? 50);
+        $autres = [];
+        if (count($cles) > $limite) {
+            if ($periode !== null) { $cles = array_slice($cles, -$limite); }
+            else { $autres = array_slice($cles, $limite - 1); $cles = array_slice($cles, 0, $limite - 1); }
+        }
+        $nomsSeries = $serie !== null ? array_keys($acc[0] ?? []) : [''];
+        sort($nomsSeries);
+        $libSeries = $serie !== null ? $this->libellesGroupe($champs[$serie] ?? [], $serie, $nomsSeries, null) : [];
+        $couleursSeries = $serie !== null ? (array)($champs[$serie]['couleurs'] ?? []) : (array)($champs[$par]['couleurs'] ?? []);
+        $series = [];
+        foreach ($mesures as $i => $m) {
+            foreach ($nomsSeries as $sv) {
+                $vals = [];
+                foreach ($cles as $k) {
+                    $v = $acc[$i][$sv][$k]['v'] ?? null;
+                    if ($v === null && $periode !== null && in_array($m['agregat'], ['nombre', 'somme', 'distincts'], true)) $v = 0;
+                    $vals[] = $v === null ? null : round($v, 6);
+                }
+                // « Autres » : seulement pour ce qui s'additionne.
+                if ($autres && in_array($m['agregat'], ['nombre', 'somme'], true)) {
+                    $t = 0.0; foreach ($autres as $k) $t += (float)($acc[$i][$sv][$k]['v'] ?? 0);
+                    $vals[] = round($t, 6);
+                }
+                if (!empty($g['cumul'])) { $c = 0.0; foreach ($vals as $j => $v) { if ($v !== null) $c += $v; $vals[$j] = round($c, 6); } }
+                $series[] = ['nom' => $serie !== null ? ($libSeries[$sv] ?? $sv) : ($mesures[$i]['libelle'] ?? ''),
+                             'couleur' => $serie !== null ? ($couleursSeries[$sv] ?? null) : null, 'valeurs' => $vals];
+            }
+        }
+        $etiquettes = array_map(fn($k) => $libelles[$k] ?? $k, $cles);
+        $couleursPar = [];
+        if ($serie === null) foreach ($cles as $k) $couleursPar[] = $couleursSeries[$k] ?? null;
+        if ($autres && in_array($mesures[0]['agregat'], ['nombre', 'somme'], true)) { $etiquettes[] = 'Autres'; $couleursPar[] = null; }
+        if ($serie === null && $series) $series[0]['couleurs'] = $couleursPar;
+        return [$etiquettes, $cles, $series, $tronque];
+    }
+
+    /** Périodes sans trou, de la première à la dernière rencontrée (400 au plus). */
+    private static function periodesContinues(array $cles, string $periode): array
+    {
+        if (count($cles) < 2) return $cles;
+        $suivante = match ($periode) {
+            'jour' => fn($k) => date('Y-m-d', strtotime("$k +1 day")),
+            'mois' => fn($k) => date('Y-m', strtotime("$k-01 +1 month")),
+            'annee' => fn($k) => (string)((int)$k + 1),
+            'semaine' => function ($k) { $d = new DateTime(); $d->setISODate((int)substr($k, 0, 4), (int)substr($k, 6, 2)); $d->modify('+7 days'); return $d->format('o-\SW'); },
+            'trimestre' => function ($k) { $a = (int)substr($k, 0, 4); $t = (int)substr($k, 6, 1); return $t >= 4 ? ($a + 1) . '-T1' : "$a-T" . ($t + 1); },
+        };
+        $out = [$cles[0]]; $fin = end($cles);
+        while (end($out) < $fin && count($out) < 400) $out[] = $suivante(end($out));
+        return $out;
+    }
+
+    /** Libellés lisibles des valeurs d'un regroupement (lien → nom, booléen → Oui/Non, période → « déc. 2026 »). */
+    private function libellesGroupe(array $champ, string $nom, array $cles, ?string $periode): array
+    {
+        $out = [];
+        $mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+        foreach ($cles as $k) {
+            $k = (string)$k;
+            if ($k === '') { $out[$k] = '(vide)'; continue; }
+            $out[$k] = match ($periode) {
+                'jour' => substr($k, 8, 2) . '/' . substr($k, 5, 2) . '/' . substr($k, 0, 4),
+                'mois' => ($mois[(int)substr($k, 5, 2) - 1] ?? substr($k, 5, 2)) . ' ' . substr($k, 0, 4),
+                'semaine' => 'S' . substr($k, 6) . ' ' . substr($k, 0, 4),
+                'trimestre' => substr($k, 5) . ' ' . substr($k, 0, 4),
+                default => $k,
+            };
+            if ($periode === null && ($champ['type'] ?? '') === 'booleen') $out[$k] = (int)$k ? 'Oui' : 'Non';
+        }
+        if (($champ['type'] ?? '') === 'lien') {
+            $lignes = array_map(fn($k) => [$nom => (int)$k], array_filter($cles, fn($k) => (int)$k > 0));
+            try {
+                foreach ($this->enrichirLiens(array_values($lignes), ['champs' => [$nom => $champ]]) as $l) {
+                    if (!empty($l[$nom . '_libelle'])) $out[(string)$l[$nom]] = (string)$l[$nom . '_libelle'];
+                }
+            } catch (\Throwable $e) { /* identifiants laissés tels quels */ }
+        }
+        return $out;
+    }
+
+    /**
      * Valeur actuellement enregistrée pour un champ d'une ligne.
      *
      * Sert à reconnaître une valeur HÉRITÉE : celle que la fiche porte déjà et
@@ -1590,6 +1798,69 @@ final class ExtMoteurDeclaratif
     }
 
     /** Page d'après sa clé. */
+    /**
+     * Page « api » : exécute ses requêtes sur les API de l'ORGANISATION courante que le
+     * module a déclarées (alias → nom dans Configuration → API), avec leur adresse et leur
+     * authentification. Le module ne fournit que la forme des requêtes ; les valeurs
+     * viennent de la saisie de l'utilisateur (contrôlée selon le type de la variable)
+     * ou des réponses précédentes.
+     */
+    public function api(array $charge): array
+    {
+        $page = $this->pageCle((string)($charge['page_cle'] ?? ''));
+        $role = (string)($this->utilisateur['Role'] ?? '');
+        if ($page === null || ($page['vue']['type'] ?? '') !== 'api' || !in_array($role, $page['roles'] ?? [], true)) {
+            throw new ExtErreurUtilisateur('Page introuvable ou fermée à votre rôle.');
+        }
+        require_once __DIR__ . '/../../ApiOrg.php';
+        require_once __DIR__ . '/../../ApiPage.php';
+        $org = ApiOrg::org();
+        $qui = (string)($this->utilisateur['Login'] ?? '?');
+        if (function_exists('check_rate_limit')) check_rate_limit('ext_api_' . $this->identifiant . '_' . $org . '_' . $qui, 60, 300);
+        if (!ApiPage::verrouiller($org, $qui)) {
+            throw new ExtErreurUtilisateur('Trop de pages d\'API en cours en même temps : attendez la fin des précédentes.');
+        }
+        // Alias du module → API de l'organisation, par le nom (sans tenir compte de la casse).
+        // Sinon, par l'entrée du catalogue vérifié dont elle a été ajoutée (même domaine), sous n'importe quel nom.
+        require_once __DIR__ . '/../../ApiSecurite.php';
+        $liste = ApiOrg::persoListe($org);
+        // Ce que ce module fait avec les API : l'autorisation donnée dans Configuration → API y est liée.
+        $empreinte = ApiOrg::empreinteModule($this->declaration);
+        $manquantes = [];
+        $refusees = [];
+        $vue = $page['vue'];
+        $requetes = [];
+        $premiere = null;
+        foreach ($vue['requetes'] as $r) {
+            $decl = $this->declaration['apis'][$r['api']] ?? null;
+            $e = $decl ? ApiOrg::apiPourAlias($decl, $liste) : null;
+            if (!$e) { $manquantes[$r['cle']] = $decl ?? ['nom' => $r['api']]; $requetes[] = $r + ['_absente' => true]; continue; }
+            // Un module n'appelle une API de l'organisation (avec sa clé) que si un compte de l'onglet
+            // API l'y a autorisé : sinon, installer un module suffirait à s'en servir, et à l'ouvrir
+            // à tous les rôles de ses pages.
+            if (($refus = ApiOrg::refusModule($e, $this->identifiant, $empreinte)) !== null) {
+                $refusees[$r['cle']] = $refus; $requetes[] = $r + ['_absente' => true]; continue;
+            }
+            $premiere ??= $e;
+            $requetes[] = ['api' => (string)$e['id']] + $r;
+        }
+        $exec = ['format' => ApiPage::FORMAT, 'variables' => $vue['variables'],
+                 'requetes' => array_values(array_filter($requetes, fn($r) => empty($r['_absente']))), 'blocs' => []];
+        $res = $premiere ? ApiPage::executer($premiere, $exec, is_array($charge['variables'] ?? null) ? $charge['variables'] : [], $org)
+                         : ['demo' => false, 'requetes' => [], 'erreurs' => []];
+        foreach ($refusees as $cle => $refus) $res['requetes'][$cle] = ['ok' => false, 'erreur' => $refus, 'non_autorise' => true];
+        foreach ($manquantes as $cle => $decl) {
+            $c = isset($decl['catalogue']) ? (array_values(array_filter(ApiSecurite::catalogue(), fn($x) => $x['id'] === $decl['catalogue']))[0] ?? null) : null;
+            $res['requetes'][$cle] = ['ok' => false, 'erreur' => '« ' . $decl['nom'] . ' » n\'est pas enregistrée dans Configuration → API de votre organisation. '
+                . ($c ? 'Ajoutez-la depuis le catalogue : Configuration → API → Ajouter depuis le catalogue → « ' . $c['nom'] . ' ».'
+                      : 'Le module la cherche sous ce nom.')];
+        }
+        unset($res['base_hote']);
+        if (class_exists('SecurityLog')) SecurityLog::audit('ext_api', ['extension' => $this->identifiant, 'page' => $page['cle'],
+            'login' => (string)($this->utilisateur['Login'] ?? '?'), 'tenant' => $org]);
+        return $res;
+    }
+
     private function pageCle(string $cle): ?array
     {
         foreach ($this->declaration['pages'] ?? [] as $p) {

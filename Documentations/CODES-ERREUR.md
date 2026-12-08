@@ -79,6 +79,7 @@ Un code ne change jamais de sens.
 | [`CXP-006`](#cxp-006) | MQTT : connexion refusée par le broker | erreur | gestionnaire |
 | [`CXP-007`](#cxp-007) | MQTT : abonnement refusé | erreur | gestionnaire |
 | [`CXP-008`](#cxp-008) | Le port répond, mais pas avec le protocole attendu | erreur | gestionnaire |
+| [`CXP-013`](#cxp-013) | SNMP : aucune réponse | erreur | gestionnaire |
 | [`CXP-009`](#cxp-009) | API REST : authentification refusée | erreur | gestionnaire |
 | [`CXP-010`](#cxp-010) | API REST : réponse d'erreur ou illisible | erreur | gestionnaire |
 | [`CXP-011`](#cxp-011) | CSV : dossier non autorisé | erreur | super administrateur |
@@ -1227,6 +1228,28 @@ Quelque chose écoute sur ce port, mais ne parle pas le protocole choisi (MQTT, 
 3. « 🛰️ Détecter » identifie le protocole parlé sur chaque port.
 
 Pour aller plus loin : Documentations/LARKA-CONNECT.md, § 4.
+
+### CXP-013
+
+**SNMP : aucune réponse** — gravité *erreur*, à traiter par : *gestionnaire*.
+
+L'équipement (onduleur, PDU, climatisation…) ne répond pas en SNMP (UDP 161). En SNMP, une communauté fausse ne reçoit aucune réponse : le silence ne distingue pas communauté incorrecte, adresse du serveur absente de la liste des stations autorisées et pare-feu.
+
+**Causes probables**
+
+- Communauté « lecture » différente de celle de l'équipement (elle est souvent masquée par des * dans sa page web : il faut la ressaisir des deux côtés)
+- Adresse IP du serveur Larka absente de la liste des stations SNMP autorisées (NMS) de l'équipement, ou en « aucun accès »
+- Version SNMP différente (v1 / v2c) ou SNMP désactivé sur l'équipement
+- Flux UDP 161 filtré entre le serveur et l'équipement (sous-réseaux différents)
+
+**Comment y remédier**
+
+1. Ressaisir la même communauté sur l'équipement et dans la connexion ; certaines cartes ne l'appliquent qu'après leur redémarrage.
+2. Déclarer l'adresse du serveur Larka en lecture seule dans la table d'accès SNMP de l'équipement.
+3. Choisir dans la connexion la version activée sur l'équipement.
+4. Si rien ne change, demander l'ouverture de l'UDP 161 du serveur vers l'équipement (« Message à transmettre au service informatique »).
+
+Pour aller plus loin : Documentations/LARKA-CONNECT.md, § 12.
 
 ### CXP-009
 

@@ -42,7 +42,10 @@ require_once __DIR__ . '/JournalSecurite.php';
 
 final class ExtRequete
 {
-    public const ACTIONS = ['SELECT', 'INSERT', 'UPDATE', 'COUNT', 'SUPPRIMER'];
+    public const ACTIONS = ['SELECT', 'INSERT', 'UPDATE', 'COUNT', 'AGREGER', 'SUPPRIMER'];
+    /** Agrégats permis, et nombre de groupes rendus au plus. */
+    private const FONCTIONS_AGREGAT = ['NOMBRE', 'SOMME', 'MOYENNE', 'MIN', 'MAX', 'DISTINCTS'];
+    private const GROUPES_MAX = 5000;
 
     /** Plafonds. DELETE, DROP, ALTER, TRUNCATE n'existent pas dans cette API. */
     private const LIMITE_DEFAUT = 100;
@@ -157,6 +160,7 @@ final class ExtRequete
         return match ($action) {
             'SELECT' => $this->select($table, $colonnes, $r, $existantes, $refus),
             'COUNT'  => $this->compter($table, $r, $existantes, $refus),
+            'AGREGER' => $this->agreger($table, $r, $existantes, $refus),
             'INSERT' => $this->inserer($table, $r, $existantes, $refus),
             'UPDATE' => $this->modifier($table, $r, $existantes, $refus),
             'SUPPRIMER' => $this->supprimerLignes($table, $r, $existantes, $refus),
@@ -321,6 +325,76 @@ final class ExtRequete
         $st = $this->db->getPdo()->prepare('SELECT COUNT(*) FROM ' . $this->q($table) . $where);
         $st->execute($params);
         return ['nombre' => (int)$st->fetchColumn()];
+    }
+
+    /**
+     * Statistiques : agrégats calculés PAR LA BASE, groupés au plus par deux colonnes.
+     *
+     *   grouper  : [colonne, …] (0 à 2), chacune éventuellement tronquée en période
+     *              (« periodes » => [colonne => 'jour'|'mois'|'annee'] : dates ISO en texte) ;
+     *   mesures  : [['fonction' => NOMBRE|SOMME|MOYENNE|MIN|MAX|DISTINCTS, 'colonne' => …], …] (6 au plus).
+     *
+     * Rien de l'extension n'atteint le SQL : colonnes résolues contre le schéma, fonctions et
+     * périodes prises dans des listes closes. Une colonne secrète est refusée ; hors de la table
+     * du module, on ne groupe que sur des colonnes lisibles en clair (sinon un regroupement
+     * énumérerait des valeurs masquées). Rend ['lignes' => [['g0' =>, 'g1' =>, 'm0' =>, 'n' =>…]]].
+     */
+    private function agreger(string $table, array $r, array $existantes, callable $refus): array
+    {
+        [$where, $params] = $this->conditions($r, $existantes, $refus);
+        $propre = ExtPolitiqueDonnees::appartientA($table, $this->extension);
+        $resoudre = function ($col, bool $groupe) use ($existantes, $refus, $propre): string {
+            if (!is_string($col)) throw $refus('colonne_malformee');
+            foreach ($existantes as $c) {
+                if (strcasecmp($c, $col) !== 0) continue;
+                $niv = ExtPolitiqueDonnees::niveauColonne($c);
+                if ($niv === ExtPolitiqueDonnees::REFUSE) throw $refus('colonne_secrete_demandee', ['colonnes' => $c, 'gravite' => ExtJournalSecurite::CRITIQUE]);
+                if (!$propre && $niv !== ExtPolitiqueDonnees::AUTORISE) throw $refus($groupe ? 'regroupement_sur_colonne_masquee' : 'agregat_sur_colonne_masquee', ['colonnes' => $c]);
+                return $c;
+            }
+            throw $refus('colonne_inexistante', ['colonnes' => (string)$col]);
+        };
+        $groupes = (array)($r['grouper'] ?? []);
+        if (count($groupes) > 2) throw $refus('trop_de_regroupements');
+        $periodes = (array)($r['periodes'] ?? []);
+        $selG = []; $exprG = [];
+        foreach (array_values($groupes) as $i => $g) {
+            $c = $resoudre($g, true);
+            $p = (string)($periodes[$g] ?? '');
+            $long = ['jour' => 10, 'mois' => 7, 'annee' => 4][$p] ?? null;
+            if ($p !== '' && $long === null) throw $refus('periode_inconnue');
+            $e = $long ? 'SUBSTR(' . $this->q($c) . ', 1, ' . $long . ')' : $this->q($c);
+            $exprG[] = $e;
+            $selG[] = $e . ' AS ' . $this->q('g' . $i);
+        }
+        $mesures = (array)($r['mesures'] ?? []);
+        if (!$mesures || count($mesures) > 6) throw $refus('mesures_malformees');
+        $selM = [];
+        foreach (array_values($mesures) as $i => $m) {
+            $f = strtoupper((string)($m['fonction'] ?? ''));
+            if (!in_array($f, self::FONCTIONS_AGREGAT, true)) throw $refus('fonction_agregat_inconnue');
+            if ($f === 'NOMBRE' && empty($m['colonne'])) { $selM[] = 'COUNT(*) AS ' . $this->q('m' . $i); continue; }
+            $c = $this->q($resoudre($m['colonne'] ?? null, $f === 'DISTINCTS'));
+            $selM[] = match ($f) {
+                'NOMBRE' => "COUNT($c)", 'SOMME' => "SUM($c)", 'MOYENNE' => "AVG($c)",
+                'MIN' => "MIN($c)", 'MAX' => "MAX($c)", 'DISTINCTS' => "COUNT(DISTINCT $c)",
+            } . ' AS ' . $this->q('m' . $i);
+            // Pour regrouper ensuite des moyennes (semaines, trimestres) : somme et effectif.
+            if ($f === 'MOYENNE') { $selM[] = "SUM($c) AS " . $this->q('s' . $i); $selM[] = "COUNT($c) AS " . $this->q('c' . $i); }
+        }
+        $sql = 'SELECT ' . implode(', ', array_merge($selG, $selM)) . ' FROM ' . $this->q($table) . $where
+             . ($exprG ? ' GROUP BY ' . implode(', ', $exprG) : '') . ' LIMIT ' . (self::GROUPES_MAX + 1);
+        $st = $this->db->getPdo()->prepare($sql);
+        $st->execute($params);
+        $lignes = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $tronque = count($lignes) > self::GROUPES_MAX;
+        if ($tronque) array_pop($lignes);
+        ExtJournalSecurite::consigner(ExtJournalSecurite::AUTORISE, [
+            'extension' => $this->extension, 'operation_reelle' => 'base.agreger',
+            'table' => $table, 'colonnes' => implode(',', array_merge((array)$groupes, array_column($mesures, 'colonne'))),
+            'volume' => count($lignes),
+        ]);
+        return ['lignes' => $lignes, 'nombre' => count($lignes), 'tronque' => $tronque];
     }
 
     private function inserer(string $table, array $r, array $existantes, callable $refus): array

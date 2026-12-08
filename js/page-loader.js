@@ -84,7 +84,7 @@
     // affiche un tableau dont les boutons Nouveau/Modifier/Supprimer appellent
     // editUser()/deleteUser(), définis dans utilisateurs.js. Sans ce fichier,
     // les boutons lèvent « editUser is not defined » et ne font rien.
-    configuration:     ['js/pages/utilisateurs.js', 'js/pages/configuration.js'],
+    configuration:     ['js/pages/utilisateurs.js', 'js/pages/configuration.js', 'js/pages/api-org.js'],
     journal:           ['js/pages/journal.js'],
     statsAvancees:     ['js/pages/stats.js'],
     demandes:          ['js/pages/interventions.js', 'js/pages/archives.js', 'js/pages/demandes.js'],
@@ -96,6 +96,7 @@
     superadmin:        ['js/pages/superadmin.js'],
     superadmin_branding: ['js/pages/superadmin.js'],
     superadmin_rgpd:   ['js/pages/superadmin-rgpd.js'],
+    superadmin_api:    ['js/pages/superadmin-api.js'],
     aide:              ['js/pages/aide.js'],
     inventaire_agent:  ['js/pages/inventaire-agent.js'],
     mobilite_carbone:  ['js/pages/mobilite.js'],

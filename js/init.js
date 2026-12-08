@@ -391,6 +391,10 @@ function initApp(user, isSessionRestore = false) {
       LarkaExtensions.initialiser().catch(e =>
         console.warn('Extensions non chargées :', e));
     }
+    // Pages des API de l'organisation (comptes autorisés seulement ; non bloquant).
+    if (typeof LarkaApiPages !== 'undefined') {
+      LarkaApiPages.initialiser().catch(e => console.warn('Pages d\'API non chargées :', e));
+    }
 
     // Appliquer les préférences d'interface (position, taille sidebar)
     if (typeof applyUiPrefs === 'function') applyUiPrefs();

@@ -1,0 +1,53 @@
+# Release GitHub → app Android signée + les deux archives, attachées à la release.
+# À copier dans .github/workflows/mobile.yml. NON ESSAYÉ tel quel : à vérifier au premier passage.
+#
+# Secret à créer une fois (Settings → Secrets and variables → Actions → New repository secret) :
+#   LARKA_CLES_TGZ = le dossier de la clé de publication, en base64 :
+#       tar czf - -C ~/.larka android | base64 -w0
+#   (le même dossier que celui de « npm run apk » sur votre PC : mêmes signature et numérotation.
+#    Construisez ensuite les versions publiées ICI, pas aussi sur le PC, pour que les numéros ne se
+#    croisent pas.)
+#
+# Fichiers attachés à la release, toujours sous le même nom :
+#   larka.apk, larka.json, LARKA_GMAO-<version>-web.zip, LARKA_GMAO-<version>-android.zip
+# → lien fixe vers la dernière app (pour un QR code dans le README) :
+#   https://github.com/<compte>/<dépôt>/releases/latest/download/larka.apk
+name: App mobile
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Clé de publication
+        env: { CLES: '${{ secrets.LARKA_CLES_TGZ }}' }
+        run: |
+          test -n "$CLES" || { echo "Secret LARKA_CLES_TGZ manquant"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/cles" && echo "$CLES" | base64 -d | tar xzf - -C "$RUNNER_TEMP/cles"
+          echo "LARKA_CLES=$RUNNER_TEMP/cles/android" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run apk
+        working-directory: mobile
+      - run: npm run paquets -- dist/paquets
+        working-directory: mobile
+      - name: Attacher à la release
+        if: github.event_name == 'release'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload "${{ github.event.release.tag_name }}" mobile/dist/larka.apk mobile/dist/larka.json mobile/dist/paquets/*.zip --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: larka-android
+          path: |
+            mobile/dist/larka.apk
+            mobile/dist/larka.json
+            mobile/dist/paquets/*.zip

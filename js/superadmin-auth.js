@@ -377,6 +377,9 @@ function initSuperAdminApp(saUser) {
     <div class="nav-item" data-page="superadmin_rgpd" data-lk-click="${_lkN}navigate('superadmin_rgpd')">
       <span class="icon">${lk('shield')}</span><span class="nav-label">Conformité RGPD</span>
     </div>
+    <div class="nav-item" data-page="superadmin_api" data-lk-click="${_lkN}navigate('superadmin_api')">
+      <span class="icon">${lk('plug')}</span><span class="nav-label">API &amp; intégrations</span>
+    </div>
     <div class="nav-item" data-page="superadmin_accounts" data-lk-click="${_lkN}saShowAllAccounts()">
       <span class="icon">${lk('users')}</span><span class="nav-label">Registre comptes</span>
     </div>

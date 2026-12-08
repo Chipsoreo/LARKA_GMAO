@@ -576,9 +576,12 @@ if ($action === 'energie_import_reseau') {
     if ($method !== 'POST') json_error('Méthode non supportée : cette action modifie des données (POST requis).', 405);
     $body = get_body();
     $reseaux = $body['reseaux'] ?? [];
-    if (empty($reseaux)) json_error('Aucun réseau à importer.');
+    // Une liste est attendue : une chaîne (« reseaux: "abc" ») faisait échouer le
+    // foreach en erreur 500.
+    if (empty($reseaux) || !is_array($reseaux)) json_error('Aucun réseau à importer.');
     $imported = 0;
     foreach ($reseaux as $r) {
+        if (!is_array($r)) continue;
         $idReseau = $r['idReseau'] ?? $r['id_reseau'] ?? '';
         if (!$idReseau) continue;
         $db->upsertReseau([

@@ -43,7 +43,7 @@ final class AssistantSupervision
         'Electricite' => ['Électricité', '/\b(?:electricite|electrique\w*|elec|kwh|mwh|courant)\b/'],
         'Gaz'         => ['Gaz', '/\bgaz\b/'],
         'Eau'         => ['Eau', '/\b(?:eau|m3|metres? cubes?)\b/'],
-        'Chauffage'   => ['Chauffage', '/\b(?:chauffage|chaleur|calorie\w*|reseau de chaleur|frigorie\w*)\b/'],
+        'Chauffage'   => ['Chauffage', '/\b(?:chauffage|chaleur|calories|calorifique\w*|reseau de chaleur|frigories)\b/'],
     ];
     private const MOIS = ['janvier' => 1, 'janv' => 1, 'fevrier' => 2, 'fevr' => 2, 'fev' => 2, 'mars' => 3, 'avril' => 4, 'avr' => 4,
                           'mai' => 5, 'juin' => 6, 'juillet' => 7, 'juil' => 7, 'aout' => 8, 'septembre' => 9, 'sept' => 9,
@@ -104,7 +104,9 @@ final class AssistantSupervision
         // GMAO, pas sur l'état mesuré : un type de fiche cité écarte l'état et les valeurs.
         if ($has('/\b(?:interventions?|demandes?|contrats?|devis|commandes?|fiches?|stocks?|archives?|documents?)\b/')) return null;
         if ($has('/\b(?:supervision|gtb|gtc)\b/')
-            || $has('/\b(?:connexions?|capteurs?|automates?|sondes?|equipements? raccordes?|compteurs? raccordes?)\b.*\b(?:defaut|hs|repond\w*|hors ligne|injoignable\w*|panne\w*|en ligne|fonctionn\w*|marche\w*|muet\w*)\b/')
+            || $has('/\b(?:connexions?|capteurs?|automates?|sondes?|equipements? (?:raccordes?|connectes?|supervises?|communicants?)|compteurs? (?:raccordes?|connectes?)|objets? connectes?)\b.*\b(?:defaut|hs|repond\w*|hors ligne|injoignable\w*|panne\w*|en ligne|fonctionn\w*|marche\w*|muet\w*)\b/')
+            // « état des équipements connectés », « santé des capteurs »
+            || $has('/\b(?:etat|statut|sante|fonctionnement|disponibilite)s? (?:de |des |du |d )?(?:la |les |l )?(?:connexions?|capteurs?|automates?|sondes?|equipements? (?:raccordes?|connectes?|supervises?|communicants?)|compteurs? (?:raccordes?|connectes?)|objets? connectes?|supervision|gtb|gtc)\b/')
             // « est-ce qu'il y a un problème sur les compteurs ? » — en tête de question
             // seulement : « interventions pour panne de compteur » reste une question de GMAO.
             || $has('/^ (?:est ce qu\w* )?(?:il )?(?:y a t il |y a )?(?:un |une |des )?(?:probleme|souci|panne)s? (?:sur|avec|aux|au|des|de|du|d)\b.*\b(?:capteurs?|automates?|sondes?|compteurs?|equipements? raccordes?)\b/')) {
@@ -112,7 +114,7 @@ final class AssistantSupervision
         }
         $grandeur = '(?:temperature|humidite|co2|pression|puissance|debit|consigne|hygrometrie|index)';
         if (!$lieu && $has('/\b' . $grandeur . '\b/')
-            && $has('/\b(?:quel\w*|combien|valeur|fait il|actuel\w*|en ce moment|maintenant|mesure\w*|niveau|degres?)\b/')) {
+            && $has('/\b(?:quel\w*|combien|valeur|fait il|actuel\w*|en ce moment|maintenant|mesure\w*|niveau|degres?|dernier\w*|derniere\w*|relevee?s?|lue?s?)\b/')) {
             return 'valeur';
         }
         // « il fait combien dans le bureau R+1 ? », « combien de degrés salle 12 ? »
@@ -472,7 +474,8 @@ final class AssistantSupervision
                                        'du', 'de', 'des', 'au', 'aux', 'a', 'l', 'd', 'y', 'quelle', 'donne', 'moi', 'stp', 'svp',
                                        'taux', 'actuellement', 'releve', 'relevee', 'indique', 'affiche', 'on', 't', 'il', 'elle', 'sont',
                                        'tourne', 'marche', 'allume', 'allumee', 'arrete', 'arretee', 'eteint', 'eteinte', 'qu', 'que', 'ce',
-                                       'degres', 'combien', 'les', 'un', 'une', 'pour'];
+                                       'degres', 'combien', 'les', 'un', 'une', 'pour', 'dernier', 'derniere', 'derniers', 'dernieres',
+                                       'releves', 'relevees', 'lu', 'lue', 'lus', 'lues', 'c', 'quoi', 'sur', 'par'];
 
     private static function valeur(array $c, array $s, ?string $bat, callable $lire): array
     {

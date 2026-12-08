@@ -337,6 +337,7 @@ async function renderConfiguration() {
       <button class="cfg-tab ${_configTab==='inventaire' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('inventaire')">${lk('package')} Inventaire</button>
       <button class="cfg-tab ${_configTab==='plans' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('plans')">${lk('map')} Plans</button>
       <button class="cfg-tab ${_configTab==='urgences' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('urgences')">${lk('siren')} Urgences</button>
+      <button class="cfg-tab ${_configTab==='api' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('api')" id="cfgTabApi" style="display:none">${lk('key-round')} API</button>
       <button class="cfg-tab ${_configTab==='serveur' ? 'cfg-tab-active' : ''}" data-lk-click="${_lkN}switchConfigTab('serveur')" id="cfgTabServeur" style="display:none">${lk('monitor')} Serveur</button>
     </div>
 
@@ -349,6 +350,7 @@ async function renderConfiguration() {
       ${_configTab === 'plans'          ? _renderTabPlans(config)       : ''}
       ${_configTab === 'urgences'       ? ('<div id="cfg_urgences_slot"><div style="padding:30px;text-align:center;color:var(--gray-text)">' + lk('hourglass') + ' Chargement…</div></div>') : ''}
       ${_configTab === 'serveur'        ? '<div id="cfg-srv-slot" style="padding:50px;text-align:center;color:var(--gray-text)">Chargement…</div>' : ''}
+      ${_configTab === 'api'            ? '<div id="cfg-api-slot" style="padding:0 18px 18px"></div>' : ''}
     </div>`;
 
     App.restoreFilters();
@@ -357,6 +359,16 @@ async function renderConfiguration() {
     if (_configTab === 'comptes') _loadComptesTab();
     if (_configTab === 'inventaire') { setTimeout(() => { if (document.getElementById('cfg_declarations_list')) _loadDeclarations(); }, 50); }
     if (_configTab === 'urgences') _loadUrgencesConfig();
+    if (_configTab === 'api' && typeof renderApiOrg === 'function') renderApiOrg(document.getElementById('cfg-api-slot'));
+
+    // Onglet API : seulement pour les comptes autorisés par le Super Admin (le serveur revérifie).
+    const tabApi = document.getElementById('cfgTabApi');
+    if (tabApi && typeof apiOrgAccesAutorise === 'function') {
+      apiOrgAccesAutorise().then(ok => {
+        tabApi.style.display = ok ? '' : 'none';
+        if (!ok && _configTab === 'api') switchConfigTab('listes');
+      });
+    }
 
     // Afficher l'onglet Serveur uniquement si pas multi-tenant ou si Super Admin
     const tabServeur = document.getElementById('cfgTabServeur');
@@ -1344,7 +1356,7 @@ function _renderTabServeur(cfg) {
       <!-- MariaDB / MySQL -->
       <div id="db-panel-mariadb" style="display:${drv==='mariadb'?'block':'none'}">
         <div class="srv-alert srv-alert-info" style="margin-bottom:14px">
-          ${lk('info')} Compatible MariaDB 10.4.3+ et MySQL 8.0.13+. Requiert l'extension PHP <code>pdo_mysql</code>.
+          ${lk('info')} Compatible MariaDB 10.3+ et MySQL 8+. Requiert l'extension PHP <code>pdo_mysql</code>.
         </div>
         <div class="srv-grid">
           ${field('db_host_m','Hôte', db.host, 'Adresse IP ou nom d\'hôte du serveur MySQL/MariaDB.','127.0.0.1')}
@@ -1769,101 +1781,7 @@ Connections</strong>.`)}</div>
         <div id="ce_millesimes" style="font-size:12px;color:var(--gray-text)">Chargement…</div>
       </div>
     </div>
-    <div class="srv-section" id="srv-legifrance-section">
-      ${sectionTitle(lk('scale'),'Légifrance / France')}
-      <div class="srv-grid">
-        ${toggle('lf_actif','Service activé', lf.actif,
-          'Active l’intégration backend vers l’API PISTE Légifrance.')}
-        ${select('lf_env','Environnement', lf.environnement || 'sandbox', ['sandbox','production'],
-          '<strong>sandbox</strong> : environnement de test PISTE. <strong>production</strong> : environnement réel.')}
-        ${field('lf_scope','Scope OAuth', lf.scope || 'openid',
-          'Scope transmis lors de la récupération du token OAuth2.', 'openid')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('lf_client','Client ID', lf.client_id || '',
-          'Identifiant d’application fourni par PISTE pour Légifrance.', '060a8171-xxxx-xxxx-xxxx-xxxxxxxxxxxx')}
-        ${field('lf_secret','Client Secret', lf.client_secret || '',
-          'Secret d’application PISTE. Il reste côté serveur et est masqué après relecture.', '', {secret:true, secretPath:'legifrance.client_secret', placeholder:'••••••••'})}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('lf_oauth','URL OAuth', lf.oauth_url || 'https://sandbox-oauth.piste.gouv.fr/api/oauth/token',
-          'Endpoint OAuth2 client credentials.', 'https://sandbox-oauth.piste.gouv.fr/api/oauth/token')}
-        ${field('lf_api','URL API de base', lf.api_base_url || 'https://sandbox-api.piste.gouv.fr/dila/legifrance/lf-engine-app',
-          'Base URL de l’API Légifrance utilisée par le proxy backend.', 'https://sandbox-api.piste.gouv.fr/dila/legifrance/lf-engine-app')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${toggle('lf_tls_verify','Vérification TLS', lf.tls_verify !== false,
-          'Recommandé : laisse activé en production. Désactive seulement pour tester un proxy ou certificat auto-signé.')}
-        ${field('lf_ca_bundle','Chemin bundle CA / certificat racine', lf.ca_bundle_path || '',
-          'Optionnel. Chemin vers un fichier .pem approuvé par ton serveur PHP/cURL si la chaîne TLS est interceptée ou privée.', '/etc/ssl/certs/ca-certificates.crt')}
-      </div>
-      <div class="srv-alert srv-alert-info" id="lf_env_hint" style="margin-top:14px">
-        ${lk('info')} <span>Les URLs OAuth et API suivent automatiquement l’environnement sélectionné. Tu peux toujours les surcharger ensuite si besoin.</span>
-      </div>
-      <div class="srv-alert srv-alert-warn" style="margin-top:10px">
-        ${lk('triangle-exclamation-point', 'warn')} <span>Si tu obtiens une erreur SSL du type <code>self-signed certificate in certificate chain</code>, garde <strong>Vérification TLS</strong> activée et renseigne d’abord un <strong>bundle CA</strong>. Désactive la vérification seulement en test.</span>
-      </div>
-    </div>
-    <div class="srv-section" id="srv-chorus-section">
-      ${sectionTitle(lk('file-text'),'Chorus Pro (factures publiques)')}
-      <div class="srv-alert srv-alert-info" style="margin-bottom:12px">${lk('flask-conical')} <span><strong>Préversion.</strong> L’écran Chorus Pro suit la documentation publique de l’API mais n’a pas encore été validé sur le vrai Chorus Pro. Faites un premier essai en qualification avant de vous y fier. Désactivé par défaut.</span></div>
-      <div class="srv-grid">
-        ${toggle('cp_actif','Service activé', cp.actif,
-          'Active le proxy backend vers l’API Chorus Pro (via PISTE). Réservé aux administrateurs et gestionnaires.')}
-        ${select('cp_env','Environnement', cp.environnement || 'sandbox', ['sandbox','production'],
-          '<strong>sandbox</strong> : qualification PISTE. <strong>production</strong> : Chorus Pro réel. Les URLs sont déduites de ce choix.')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('cp_client','Client ID PISTE', cp.client_id || '',
-          'Identifiant de l’application PISTE abonnée à l’API Chorus Pro.', '060a8171-xxxx-xxxx-xxxx-xxxxxxxxxxxx')}
-        ${field('cp_secret','Client Secret PISTE', cp.client_secret || '',
-          'Secret de l’application PISTE. Stocké dans .env, jamais renvoyé à l’écran.', '', {secret:true, secretPath:'chorus_pro.client_secret', placeholder:'••••••••'})}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('cp_login','Login du compte technique', cp.technical_login || '',
-          'Compte technique créé dans Chorus Pro (Espace « Raccordement EDI et API »), rattaché à la structure.', 'TECH_1_xxxx@exemple.fr')}
-        ${field('cp_pass','Mot de passe du compte technique', cp.technical_password || '',
-          'Envoyé dans l’en-tête cpro-account. Stocké dans .env, jamais renvoyé à l’écran.', '', {secret:true, secretPath:'chorus_pro.technical_password', placeholder:'••••••••'})}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('cp_oauth','URL OAuth (optionnel)', cp.oauth_url || '',
-          'Laisser vide : déduite de l’environnement.', 'https://sandbox-oauth.piste.gouv.fr/api/oauth/token')}
-        ${field('cp_api','URL API de base (optionnel)', cp.api_base_url || '',
-          'Laisser vide : déduite de l’environnement.', 'https://sandbox-api.piste.gouv.fr')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('cp_domains','Domaines email autorisés', Array.isArray(cpv.allowed_domains) ? cpv.allowed_domains.join(', ') : '',
-          'Optionnel. Séparés par des virgules. Vide : tous les administrateurs et gestionnaires.', 'ville.fr, agglo.fr')}
-        ${toggle('cp_req_ms','Exiger une connexion Microsoft', !!cpv.require_microsoft,
-          'Restreint l’accès aux comptes connectés via Microsoft Entra ID.')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('cp_uid','Identifiant utilisateur Chorus (optionnel)', cp.id_utilisateur_courant || '',
-          'idUtilisateurCourant du compte technique. À renseigner seulement si Chorus Pro le réclame (téléchargement des PDF notamment).', '50467405')}
-        ${field('cp_struct','Identifiant de la structure destinataire (optionnel)', cp.id_structure || '',
-          'idDestinataire : limite les factures reçues à cette structure quand le compte technique en voit plusieurs.', '26073617')}
-      </div>
-      <div class="srv-alert srv-alert-warn" style="margin-top:14px">
-        ${lk('lock')} <span><strong>Larka ne fait que lire dans Chorus Pro.</strong> Le compte technique a les droits du gestionnaire principal de la structure (et de ses autres structures) : Larka refuse donc toute opération qui modifierait Chorus. Le traitement des factures se fait sur le portail. Renseignez l’identifiant de la structure pour ne voir que ses factures.</span>
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${toggle('cp_console','Console technique', !!cp.console_technique,
-          'Écran d’appel brut de l’API, pour le diagnostic. Désactivée par défaut. Lecture seule elle aussi : aucune opération ne peut modifier Chorus.')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${field('cp_org','Organisation (multi-tenant)', cp.organisation || '',
-          'En multi-tenant : clé de l’organisation qui utilise ce compte Chorus. Les autres organisations n’y ont pas accès. Ignoré en mono-organisation.', 'ville-exemple')}
-      </div>
-      <div class="srv-grid" style="margin-top:14px">
-        ${toggle('cp_tls_verify','Vérification TLS', cp.tls_verify !== false,
-          'À laisser activée. Ne la désactivez qu’en test derrière un proxy à certificat privé.')}
-        ${field('cp_ca_bundle','Chemin bundle CA', cp.ca_bundle_path || '',
-          'Optionnel. Fichier .pem si la chaîne TLS est interceptée ou privée.', '/etc/ssl/certs/ca-certificates.crt')}
-      </div>
-      <div class="srv-alert srv-alert-info" style="margin-top:14px">
-        ${lk('info')} <span>Pour essayer sans compte PISTE : lancez <code>php api/outils/chorus-simulateur.php</code> sur le serveur, puis indiquez <code>http://127.0.0.1:8180/api/oauth/token</code> et <code>http://127.0.0.1:8180</code> comme URL, avec des identifiants quelconques. Videz ces deux URL pour revenir à PISTE.</span>
-      </div>
-    </div>
+    <!-- Chorus Pro et Légifrance : réglés par organisation (Configuration → API, js/pages/api-org.js). -->
     <!-- ── Relay OAuth ───────────────────────────────── -->
     <div class="srv-section">
       ${sectionTitle(lk('repeat'),'Relay OAuth (accès mobile hors réseau local)')}
@@ -2725,40 +2643,7 @@ async function _sauvegarderServeur() {
   p('carbone_energie','id_gaz',         'ce_id_gaz',   '38952');
   p('carbone_energie','frontiere',      'ce_frontiere','Amont + combustion');
 
-// Légifrance / France
-  p('legifrance','actif',          'lf_actif',  false);
-  p('legifrance','environnement',  'lf_env',    'sandbox');
-  p('legifrance','scope',          'lf_scope',  'openid');
-  p('legifrance','client_id',      'lf_client', '');
-  const lfs = _readField('lf_secret','');
-  if (!lfs.includes('••')) P.push({section:'legifrance',cle:'client_secret',valeur:lfs});
-  p('legifrance','oauth_url',      'lf_oauth',  'https://sandbox-oauth.piste.gouv.fr/api/oauth/token');
-  p('legifrance','api_base_url',   'lf_api',    'https://sandbox-api.piste.gouv.fr/dila/legifrance/lf-engine-app');
-  p('legifrance','tls_verify',     'lf_tls_verify', true);
-  p('legifrance','ca_bundle_path', 'lf_ca_bundle', '');
-
-// Chorus Pro
-  if (document.getElementById('cp_actif')) {
-    p('chorus_pro','actif',          'cp_actif',  false);
-    p('chorus_pro','environnement',  'cp_env',    'sandbox');
-    p('chorus_pro','client_id',      'cp_client', '');
-    const cps = _readField('cp_secret','');
-    if (!cps.includes('••')) P.push({section:'chorus_pro',cle:'client_secret',valeur:cps});
-    p('chorus_pro','technical_login','cp_login',  '');
-    const cpp = _readField('cp_pass','');
-    if (!cpp.includes('••')) P.push({section:'chorus_pro',cle:'technical_password',valeur:cpp});
-    p('chorus_pro','oauth_url',      'cp_oauth',  '');
-    p('chorus_pro','api_base_url',   'cp_api',    '');
-    p('chorus_pro','tls_verify',     'cp_tls_verify', true);
-    p('chorus_pro','ca_bundle_path', 'cp_ca_bundle', '');
-    p('chorus_pro','id_utilisateur_courant', 'cp_uid', '');
-    p('chorus_pro','id_structure',   'cp_struct', '');
-    p('chorus_pro','organisation',   'cp_org',    '');
-    p('chorus_pro','console_technique','cp_console', false);
-    const cpd = String(_readField('cp_domains','')).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-    P.push({section:'chorus_pro', sous_section:'visibility', cle:'allowed_domains', valeur:cpd});
-    p('chorus_pro','require_microsoft','cp_req_ms', false, 'visibility');
-  }
+// Légifrance et Chorus Pro : réglés dans l'organisation (Configuration → API, js/pages/api-org.js).
 
 // SMTP
   p('smtp','actif',     'smtp_actif',     false);

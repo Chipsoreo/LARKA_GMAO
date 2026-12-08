@@ -62,7 +62,7 @@ const CxUI = {
   rangeables: [],      // connexions sans bâtiment dont le bâtiment se devine
 };
 
-const CX_PROTO_ICONE = { modbus: lk('hash'), bacnet: lk('thermometer'), mqtt: lk('wifi'), rest: lk('globe'), csv: lk('file-text'), ocpp: lk('plug'), lorawan: lk('satellite-dish'), wmbus: lk('droplet'), simulation: lk('flask-conical'), auto: lk('search') };
+const CX_PROTO_ICONE = { modbus: lk('hash'), bacnet: lk('thermometer'), mqtt: lk('wifi'), rest: lk('globe'), snmp: lk('battery'), csv: lk('file-text'), ocpp: lk('plug'), lorawan: lk('satellite-dish'), wmbus: lk('droplet'), simulation: lk('flask-conical'), auto: lk('search') };
 
 const CX_ETATS = {
   ok:      { libelle: 'Connectée',             classe: 'teal'   },
@@ -595,7 +595,7 @@ function _cxPerime(p, pa) {
   const d = _cxDateObj(p.DerniereLecture);
   if (!d) return false;
   const intervalle = pa && +pa.IntervalleSecondes ? +pa.IntervalleSecondes : 60;
-  const limite = Math.max(3 * intervalle, pa && pa.Protocole !== 'modbus' && pa.Protocole !== 'bacnet' ? 3600 : 900);
+  const limite = Math.max(3 * intervalle, pa && !['modbus', 'bacnet', 'snmp'].includes(pa.Protocole) ? 3600 : 900);
   return (Date.now() - d.getTime()) / 1000 > limite;
 }
 
@@ -613,6 +613,8 @@ function _cxAdresseResume(proto, a) {
       return `${a.sujet || '?'}${a.chemin ? ' → ' + a.chemin : ''}`;
     case 'rest':
       return `${a.id || '?'}${a.chemin ? ' → ' + a.chemin : ''}`;
+    case 'snmp':
+      return a.oid || '?';
     case 'csv':
       return a.repere || a.colonne || '?';
     case 'simulation':
@@ -1930,7 +1932,7 @@ async function _cxNouvelleConnexion() {
 // par la même validation qu'une saisie à la main.
 
 const CX_DETECTABLES = [
-  ['modbus', `Modbus TCP`, true], ['bacnet', `BACnet/IP`, true], ['mqtt', `MQTT`, true],
+  ['modbus', `Modbus TCP`, true], ['bacnet', `BACnet/IP`, true], ['snmp', `SNMP (onduleurs, PDU…)`, true], ['mqtt', `MQTT`, true],
   ['rest', `API / interface web`, true], ['csv', `Dossiers CSV`, false], ['ocpp', `Bornes refusées`, false],
 ];
 
@@ -1975,10 +1977,16 @@ async function _cxDetection(cible) {
         ${info.sockets === false ? `<div class="cx-aide">${_cxT(`BACnet : l'extension PHP « sockets » manque, les automates ne sont interrogés qu'un par un (pas de diffusion).`, `BACnet: the PHP “sockets” extension is missing, controllers are only queried one by one (no broadcast).`)}</div>` : ''}</div>
       <details class="cx-avance"><summary>${_cxT(`Ports particuliers`, `Custom ports`)} ${_cxBulle('det.ports')}</summary>
         <div class="form-grid cx-grille-4" style="margin-top:8px">
-          ${['modbus', 'bacnet', 'mqtt', 'rest'].map(k => `<div class="form-group"><label class="form-label" for="cxdPort_${k}">${escHtml(_cxTr((CX_DETECTABLES.find(x => x[0] === k) || [])[1] || k))}</label>
+          ${['modbus', 'bacnet', 'snmp', 'mqtt', 'rest'].map(k => `<div class="form-group"><label class="form-label" for="cxdPort_${k}">${escHtml(_cxTr((CX_DETECTABLES.find(x => x[0] === k) || [])[1] || k))}</label>
             <input id="cxdPort_${k}" class="form-control" value="${escHtml((ports[k] || []).join(', '))}" spellcheck="false"></div>`).join('')}
         </div>
         <div class="cx-aide">${_cxT(`Vide : ports habituels. Utile pour une passerelle Modbus sur 503, un superviseur sur 8081…`, `Empty: usual ports. Useful for a Modbus gateway on 503, a supervisor on 8081…`)}</div>
+      </details>
+      <details class="cx-avance"><summary>${_cxT(`Site distant (BACnet)`, `Remote site (BACnet)`)}</summary>
+        <div class="form-group" style="margin-top:8px"><label class="form-label" for="cxdBbmd">${_cxT(`BBMD du site`, `Site BBMD`)}</label>
+          <input id="cxdBbmd" class="form-control" spellcheck="false" autocomplete="off" placeholder="10.20.0.5 ou 10.20.0.5:47808" style="max-width:260px">
+          <div class="cx-aide">${_cxT(`Un site distant (autre sous-réseau) ne reçoit pas les diffusions BACnet. Indiquez son BBMD (souvent le superviseur ou un automate du site, demandez-le à l'intégrateur) : Larka s'y inscrit et lui fait diffuser la recherche sur tout le site. Il faut que le flux UDP 47808 passe entre ce serveur et le site.`,
+                                      `A remote site (other subnet) does not receive BACnet broadcasts. Enter its BBMD (often the supervisor or a site controller; ask the integrator): Larka registers with it and has it broadcast the search across the site. UDP 47808 must be open between this server and the site.`)}</div></div>
       </details>
       <details class="cx-avance" id="cxdExclusions"><summary>${_cxT(`Exclusions`, `Exclusions`)}${nbExcl ? ` (${nbExcl})` : ''} ${_cxBulle('det.exclusions')}</summary>
         <div class="form-group" style="margin-top:8px"><label class="form-label" for="cxdExclues">${_cxT(`Adresses à ne jamais parcourir`, `Addresses never to scan`)}</label>
@@ -2032,7 +2040,7 @@ async function _cxDetecter(btn) {
   const protocoles = [...document.querySelectorAll('.cx-det-proto:checked')].map(c => c.value);
   if (!protocoles.length) { toast(_cxT(`Choisissez au moins un protocole.`, `Choose at least one protocol.`), 'error'); return; }
   const ports = {};
-  ['modbus', 'bacnet', 'mqtt', 'rest'].forEach(k => {
+  ['modbus', 'bacnet', 'snmp', 'mqtt', 'rest'].forEach(k => {
     const v = (gv('cxdPort_' + k) || '').split(/[\s,;]+/).map(x => parseInt(x, 10)).filter(x => x > 0 && x < 65536);
     if (v.length) ports[k] = v;
   });
@@ -2043,7 +2051,8 @@ async function _cxDetecter(btn) {
   if (btn) btn.disabled = true;
   let r;
   try {
-    r = await _cxApi('connect_detecter', 'POST', ou === 'autres' ? { plage, protocoles, ports } : { batiment: ou, protocoles, ports }, 210000);
+    const bbmd = (gv('cxdBbmd') || '').trim();
+    r = await _cxApi('connect_detecter', 'POST', ou === 'autres' ? { plage, protocoles, ports, bbmd } : { batiment: ou, protocoles, ports, bbmd }, 210000);
   } catch (err) {
     z.innerHTML = `<div class="cx-test-verdict ko">✕ ${escHtml(err.message)}</div>`;
     return;
@@ -2052,6 +2061,29 @@ async function _cxDetecter(btn) {
   }
   CxUI.detection.trouves = r.equipements || [];
   _cxPeindreDetection(r);
+}
+
+/**
+ * Ce que chaque adresse a répondu (petites plages) et l'état du BBMD : « silence » = rien,
+ * pas même un refus — pare-feu ou machine éteinte ; « joignable » = la machine répond
+ * mais n'offre aucun service reconnu.
+ */
+function _cxDiagnosticDetection(r) {
+  const d = r.diagnostic || [];
+  const silence = d.filter(x => x.etat === 'silence').map(x => x.ip);
+  const joign = d.filter(x => x.etat === 'joignable').map(x => x.ip);
+  const L = [];
+  if (r.bbmd) {
+    const etats = { inscrit: _cxT(`BBMD : inscription acceptée, recherche diffusée sur le site.`, `BBMD: registration accepted, search broadcast across the site.`),
+                    'refusé': _cxT(`BBMD : inscription refusée (la table des « foreign devices » du BBMD est fermée ou pleine : à ouvrir par l'intégrateur).`, `BBMD: registration refused (the BBMD's foreign device table is closed or full).`),
+                    silence: _cxT(`BBMD : aucune réponse (adresse ou port faux, ou UDP 47808 filtré entre ce serveur et le site).`, `BBMD: no answer (wrong address or port, or UDP 47808 filtered).`) };
+    L.push(etats[r.bbmd] || ('BBMD : ' + r.bbmd));
+  }
+  if (silence.length) L.push(_cxT(`Aucune réponse, pas même un refus — pare-feu entre ce serveur et ces adresses, ou machines éteintes : `, `No answer, not even a refusal — firewall or devices off: `)
+    + silence.slice(0, 12).join(', ') + (silence.length > 12 ? '…' : '') + _cxT(`. Le test d'une connexion saisie à la main rédige la demande au service informatique.`, `. Testing a manually entered connection drafts the request to IT.`));
+  if (joign.length) L.push(_cxT(`Répondent, mais sans service reconnu (ports fermés, autre protocole, communauté SNMP différente — ou pare-feu qui refuse au lieu d'ignorer) : `, `Answer, but no recognised service (closed ports, other protocol, different SNMP community — or a firewall that rejects): `)
+    + joign.slice(0, 12).join(', ') + (joign.length > 12 ? '…' : ''));
+  return L.length ? `<ul class="cx-aide" style="margin:8px 0 0 18px">${L.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul>` : '';
 }
 
 function _cxAdresseDetectee(e) {
@@ -2070,10 +2102,11 @@ function _cxPeindreDetection(r) {
   const stats = _cxT(`${r.adresses || 0} adresse(s) parcourue(s), ${r.ports_ouverts || 0} port(s) ouvert(s), en ${_cxNombre(r.duree, 1)} s.`,
                      `${_cxN(r.adresses || 0, `address`, `addresses`)} scanned, ${_cxN(r.ports_ouverts || 0, `open port`, `open ports`)}, in ${_cxNombre(r.duree, 1)} s.`)
     + (r.adresses_exclues ? ' ' + _cxT(`${r.adresses_exclues} adresse(s) jamais parcourue(s) (exclusions).`, `${_cxN(r.adresses_exclues, `address`, `addresses`)} never scanned (exclusions).`) : '');
+  const diag = _cxDiagnosticDetection(r);
   if (!liste.length) {
-    z.innerHTML = `<div class="cx-test-verdict moyen" style="margin-top:12px">${_cxT(`Aucun équipement reconnu.`, `No device recognised.`)} <span class="cx-aide">${stats}</span></div>
-      <p class="cx-aide">${_cxT(`Un pare-feu entre ce serveur et les équipements donne ce résultat : le test d'une connexion saisie à la main (${lk('flask-conical')}) rédige alors la demande à transmettre au service informatique.`,
-                                `A firewall between this server and the devices gives this result: testing a manually entered connection (${lk('flask-conical')}) then drafts the request to send to IT.`)}</p>`;
+    z.innerHTML = `<div class="cx-test-verdict moyen" style="margin-top:12px">${_cxT(`Aucun équipement reconnu.`, `No device recognised.`)} <span class="cx-aide">${stats}</span></div>${diag}
+      ${diag ? '' : `<p class="cx-aide">${_cxT(`Un pare-feu entre ce serveur et les équipements donne ce résultat : le test d'une connexion saisie à la main (${lk('flask-conical')}) rédige alors la demande à transmettre au service informatique.`,
+                                `A firewall between this server and the devices gives this result: testing a manually entered connection (${lk('flask-conical')}) then drafts the request to send to IT.`)}</p>`}`;
     return;
   }
   // Trois groupes : à raccorder, écartés d'office (PC, imprimantes, pages web…), ignorés pour de bon.
@@ -2144,6 +2177,7 @@ function _cxPeindreDetection(r) {
     ${ignores.length ? `<details class="cx-avance cx-det-groupe"><summary>${_cxT(`Ignorés (${ignores.length})`, `Ignored (${ignores.length})`)}</summary>
       <ul class="cx-liste-bilan">${ignores.map(i => { const e = liste[i]; return `<li>${escHtml(e.nom || '')} <code class="cx-code">${escHtml(_cxAdresseDetectee(e))}</code>
         <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxNePlusIgnorer(${i})">${_cxT(`ne plus ignorer`, `stop ignoring`)}</a></li>`; }).join('')}</ul></details>` : ''}`;
+  if (diag) z.insertAdjacentHTML('beforeend', diag);
 }
 
 function _cxListeIgnores(liste) {
@@ -2288,6 +2322,30 @@ function _cxDeclarerBorne(chemin) {
 }
 
 /** Un champ décrit par le pilote → contrôle de formulaire. */
+/** Champ affiché selon un autre (« si » : [clé, [valeurs]]) : attribut lu par _cxSiBrancher. */
+function _cxSiAttr(def) {
+  return Array.isArray(def.si) && def.si.length === 2 ? ` data-cx-si="${escHtml(def.si[0] + ':' + [].concat(def.si[1]).join('|'))}"` : '';
+}
+
+/** Montre ou cache les champs conditionnels de la fenêtre (version SNMP v3 → utilisateur, mots de passe…). */
+function _cxSiBrancher() {
+  const groupes = [...document.querySelectorAll('.modal [data-cx-si]')];
+  const appliquer = () => groupes.forEach(g => {
+    const [cle, vals] = String(g.dataset.cxSi).split(':');
+    const ctl = document.getElementById('cxcP_' + cle);
+    g.hidden = !!ctl && !String(vals || '').split('|').includes(ctl.value);
+  });
+  const vus = new Set();
+  groupes.forEach(g => {
+    const cle = String(g.dataset.cxSi).split(':')[0];
+    if (vus.has(cle)) return;
+    vus.add(cle);
+    const ctl = document.getElementById('cxcP_' + cle);
+    if (ctl) ctl.addEventListener('change', appliquer);
+  });
+  appliquer();
+}
+
 function _cxChamp(def, valeur, prefixe) {
   const id = prefixe + def.cle;
   const v = (valeur === undefined || valeur === null) ? (def.defaut ?? '') : valeur;
@@ -2297,21 +2355,21 @@ function _cxChamp(def, valeur, prefixe) {
   const aide = def.aide ? `<div class="cx-aide">${escHtml(def.aide)}</div>` : '';
   switch (def.type) {
     case 'booleen':
-      return `<div class="form-group"><label class="cx-case"><input type="checkbox" id="${id}" ${v === true || v === 1 || v === '1' || v === 'true' ? 'checked' : ''}> ${lab}</label>${aide}</div>`;
+      return `<div class="form-group"${_cxSiAttr(def)}><label class="cx-case"><input type="checkbox" id="${id}" ${v === true || v === 1 || v === '1' || v === 'true' ? 'checked' : ''}> ${lab}</label>${aide}</div>`;
     case 'choix':
-      return `<div class="form-group"><label class="form-label" for="${id}">${lab}</label>
+      return `<div class="form-group"${_cxSiAttr(def)}><label class="form-label" for="${id}">${lab}</label>
         <select id="${id}" class="form-control">${_cxOptions(def.options || [], v)}</select>${aide}</div>`;
     case 'texte_long':
-      return `<div class="form-group" style="grid-column:1/-1"><label class="form-label" for="${id}">${lab}</label>
+      return `<div class="form-group" style="grid-column:1/-1"${_cxSiAttr(def)}><label class="form-label" for="${id}">${lab}</label>
         <textarea id="${id}" class="form-control" rows="3">${escHtml(v)}</textarea>${aide}</div>`;
     case 'nombre':
-      return `<div class="form-group"><label class="form-label" for="${id}">${lab}</label>
+      return `<div class="form-group"${_cxSiAttr(def)}><label class="form-label" for="${id}">${lab}</label>
         <input id="${id}" class="form-control" type="number" step="any" value="${escHtml(v)}">${aide}</div>`;
     case 'secret':
-      return `<div class="form-group"><label class="form-label" for="${id}">${lab}</label>
+      return `<div class="form-group"${_cxSiAttr(def)}><label class="form-label" for="${id}">${lab}</label>
         <input id="${id}" class="form-control" type="password" autocomplete="new-password" value="">${aide}</div>`;
     default:
-      return `<div class="form-group"><label class="form-label" for="${id}">${lab}</label>
+      return `<div class="form-group"${_cxSiAttr(def)}><label class="form-label" for="${id}">${lab}</label>
         <input id="${id}" class="form-control" type="text" value="${escHtml(v)}" spellcheck="false">${aide}</div>`;
   }
 }
@@ -2443,7 +2501,7 @@ function _cxSectionAcces(params, definis, pre, horsReseauSeulement) {
         <input id="cxcSsid" class="form-control" maxlength="32" value="${escHtml(params.wifi_ssid || '')}" spellcheck="false" autocomplete="off" placeholder="${escHtml(_cxT(`ex. SMA1930012345`, `e.g. SMA1930012345`))}"></div>
       <div class="form-group"><label class="form-label" for="cxcSecu">${_cxT(`Sécurité`, `Security`)}</label>
         <select id="cxcSecu" class="form-control" data-lk-change="${_lkN}_cxCleGroupeVisible(this.value)">
-          ${_cxOptions([['wpa2', 'WPA2 (clé)'], ['ouvert', _cxT(`Réseau ouvert (sans clé)`, `Open network (no key)`)]], params.wifi_securite || 'wpa2')}</select></div>
+          ${_cxOptions([['wpa2', 'WPA2 (clé)'], ['wpa3', _cxT(`WPA3 (clé) — Windows 10 2004+ / 11`, `WPA3 (key) — Windows 10 2004+ / 11`)], ['ouvert', _cxT(`Réseau ouvert (sans clé)`, `Open network (no key)`)]], params.wifi_securite || 'wpa2')}</select></div>
       <div class="form-group" id="cxcCleGroupe" ${(params.wifi_securite || 'wpa2') === 'ouvert' ? 'hidden' : ''}><label class="form-label" for="cxcCleWifi">${_cxT(`Clé du Wi-Fi`, `Wi-Fi key`)} ${_cxBulle('cx.cle_wifi')}</label>
         <input id="cxcCleWifi" class="form-control" type="password" autocomplete="new-password" maxlength="63" spellcheck="false"
           placeholder="${cleDefinie ? escHtml(_cxT(`•••••• définie — laisser vide pour la garder`, `•••••• set — leave empty to keep it`)) : ''}"></div>
@@ -2522,7 +2580,7 @@ async function _cxFormConnexion(id, protocole, pre) {
     h += `<div class="cx-form-section">Identifiants ${_cxBulle('cx.identifiants')} <span class="cx-aide">${_cxT(`(chiffrés sur le serveur, jamais réaffichés)`, `(encrypted on the server, never shown again)`)}</span></div><div class="form-grid">`
        + d.secrets.map(s => {
            const defini = definis.includes(s.cle);
-           return `<div class="form-group"><label class="form-label" for="cxcS_${s.cle}">${escHtml(s.libelle)}</label>
+           return `<div class="form-group"${_cxSiAttr(s)}><label class="form-label" for="cxcS_${s.cle}">${escHtml(s.libelle)}</label>
              <input id="cxcS_${s.cle}" class="form-control" type="${s.type === 'secret' ? 'password' : 'text'}" autocomplete="new-password"
                placeholder="${defini ? '•••••• défini — laisser vide pour le garder' : ''}" spellcheck="false">
              ${defini ? `<label class="cx-case cx-aide"><input type="checkbox" id="cxcSx_${s.cle}"> Effacer la valeur enregistrée</label>` : ''}
@@ -2555,6 +2613,7 @@ async function _cxFormConnexion(id, protocole, pre) {
   h += '</div>';
   openModal(id ? _cxT(`Modifier « ${v.Nom} »`, `Edit “${v.Nom}”`) : _cxT(`Nouvelle connexion — `, `New connection — `) + _cxTr(d.libelle), h,
     () => _cxEnregistrerConnexion(id, proto), id ? 'Enregistrer' : 'Créer la connexion', 'Annuler', '780px');
+  _cxSiBrancher();
   if (CX_PROTOS_HOTSPOT.includes(proto)) {
     ['cxcHote', 'cxcP_url_base'].forEach(k => { const el = document.getElementById(k); if (el) el.addEventListener('input', _cxConseilIpDirect); });
     _cxAccesChange();
@@ -2763,12 +2822,12 @@ async function _cxDecouvrir(id) {
     </div>
     <div class="table-wrap cx-decouverte"><table><thead><tr><th></th><th>Nom</th><th>Nature</th><th>Unité</th><th>Valeur lue</th><th>Repère</th></tr></thead><tbody>
     ${props.map((p, i) => `<tr data-cx-cherche="${escHtml((p.nom || '') + ' ' + (p.code || ''))}">
-      <td><input type="checkbox" class="cx-dec-case" id="cxd_${i}" ${p.deja ? 'disabled' : 'checked'} aria-label="Ajouter"></td>
+      <td><input type="checkbox" class="cx-dec-case" id="cxd_${i}" ${p.deja ? 'disabled' : (p.coche === false ? '' : 'checked')} aria-label="Ajouter"></td>
       <td><input class="form-control cx-input-compact" id="cxdn_${i}" value="${escHtml(p.nom || '')}" ${p.deja ? 'disabled' : ''}></td>
       <td><select class="form-control cx-input-compact" id="cxdt_${i}" ${p.deja ? 'disabled' : ''}>${_cxOptions(CX_NATURES, p.nature || 'mesure')}</select></td>
       <td><input class="form-control cx-input-compact" id="cxdu_${i}" value="${escHtml(p.unite || '')}" style="width:80px" ${p.deja ? 'disabled' : ''}></td>
-      <td>${p.valeur !== null && p.valeur !== undefined && p.valeur !== '' ? escHtml(typeof p.valeur === 'number' ? _cxNombre(p.valeur, 4) : String(p.valeur)) : '<span class="cx-aide">—</span>'}</td>
-      <td><code class="cx-code">${escHtml(p.code || '')}</code>${p.deja ? ' <span class="badge badge-gray">déjà suivi</span>' : ''}${p.ecriture ? ` <span class="badge badge-blue" title="Inscriptible : l'écriture s'autorise point par point, avec sa plage">${_cxT(`inscriptible`, `writable`)}</span>` : ''}</td>
+      <td>${p.valeur !== null && p.valeur !== undefined && p.valeur !== '' ? escHtml(typeof p.valeur === 'number' ? _cxNombre(p.valeur, 4) : String(p.valeur)) : `<span class="cx-aide" title="${escHtml(p.erreur || '')}">—</span>`}</td>
+      <td><code class="cx-code">${escHtml(p.code || '')}</code>${p.deja ? ' <span class="badge badge-gray">déjà suivi</span>' : ''}${p.regles && p.regles.length ? ` <span class="badge badge-orange" title="${escHtml(p.regles.map(r => r.nom).join(' ; '))}">${_cxT(`alarme incluse`, `alarm included`)}</span>` : ''}${p.ecriture ? ` <span class="badge badge-blue" title="Inscriptible : l'écriture s'autorise point par point, avec sa plage">${_cxT(`inscriptible`, `writable`)}</span>` : ''}</td>
     </tr>`).join('')}
     </tbody></table></div>`;
   openModal(_cxT(`Découverte — `, `Discovery — `) + (pa.Nom || ''), corps, _cxImporterDecouverte, 'Ajouter les points cochés', 'Annuler', '960px');
@@ -2794,7 +2853,8 @@ async function _cxImporterDecouverte() {
   dec.props.forEach((p, i) => {
     const c = document.getElementById('cxd_' + i);
     if (!c || !c.checked || c.disabled) return;
-    points.push({ nom: gv('cxdn_' + i).trim() || p.nom, code: p.code, nature: gv('cxdt_' + i), unite: gv('cxdu_' + i).trim(), adresse: p.adresse || {} });
+    points.push({ nom: gv('cxdn_' + i).trim() || p.nom, code: p.code, nature: gv('cxdt_' + i), unite: gv('cxdu_' + i).trim(), adresse: p.adresse || {},
+                  coefficient: p.coefficient ?? 1, decimales: p.decimales ?? 2 });
   });
   if (!points.length) { toast('Aucun point coché.', 'error'); return; }
   try {
@@ -2888,6 +2948,7 @@ async function _cxOngletPoints(z) {
       <div style="flex:1"></div>
       ${pa && d.decouverte && !_cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxDecouvrir(${pa.Id})">${lk('search')} Découvrir</button>` : ''}
       ${pa && _cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxReconnaissance(${pa.Id})">${lk('search')} ${_cxT(`Points trouvés par le PC releveur`, `Points found by the reader PC`)}</button>` : ''}
+      ${pa && !_cxEnHotspot(pa) && !['ocpp', 'lorawan', 'wmbus', 'simulation', 'csv'].includes(pa.Protocole) ? `<button class="btn btn-ghost btn-sm" title="${escHtml(_cxT(`Ouvrez la page de l'appareil dans le navigateur, F12 → Réseau, enregistrez au format HAR, puis déposez le fichier ici : Larka y trouve les requêtes qui ramènent des valeurs.`, `Open the device's page in the browser, F12 → Network, save as HAR, then drop the file here: Larka finds the requests that return values.`))}" data-lk-click="${_lkN}_cxReconnaissance(${pa.Id})">${lk('compass')} ${_cxT(`Explorer / capture (.har)`, `Explore / capture (.har)`)}</button>` : ''}
       ${pa && pa.Protocole === 'modbus' && !_cxEnHotspot(pa) ? `<button class="btn btn-ghost btn-sm" data-lk-click="${_lkN}_cxExplorer(${pa.Id})">${lk('compass')} Explorer</button>` : ''}
       ${pa && pa.Protocole !== 'ocpp' && pa.Protocole !== 'auto' ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxFormPoint(0, ${pa.Id})">＋ Nouveau point</button>` : ''}
       ${!pa ? `<button class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxNouveauPointChoix()">＋ Nouveau point</button>` : ''}
@@ -3091,33 +3152,127 @@ async function _cxReconDemander(id) {
   } catch (err) { toast(err.message, 'error'); }
 }
 
-async function _cxReconnaissance(id) {
+/** Appareil du réseau : exploration depuis le serveur (tous protocoles, dans la liste blanche réseau). */
+function _cxExplorerBloc(id) {
+  return `<div class="cx-apercu" style="margin:8px 0">${lk('compass')} <strong>${_cxT(`Explorer l'appareil depuis le serveur`, `Explore the device from the server`)}</strong>
+    <p class="cx-aide" style="margin:4px 0">${_cxT(`Larka regarde ce que l'appareil expose — pages web et ce qu'elles interrogent (avec l'identifiant de la connexion s'il en faut un), registres Modbus, automate BACnet, SNMP (onduleurs…) — sans rien y écrire, puis propose les pistes trouvées. Jusqu'à une minute ou deux.`,
+      `Larka looks at what the device exposes — web pages and what they query (with the connection's credentials if needed), Modbus registers, BACnet controller, SNMP (UPS…) — without writing anything, then suggests the leads found. Up to a minute or two.`)}</p>
+    <button type="button" class="btn btn-primary btn-sm" data-lk-click="${_lkN}_cxExplorerServeur(${+id}, this)">${lk('compass')} ${_cxT(`Explorer maintenant`, `Explore now`)}</button></div>`;
+}
+
+async function _cxExplorerServeur(id, bouton) {
+  if (bouton) { bouton.disabled = true; bouton.textContent = _cxT(`Exploration en cours…`, `Exploring…`); }
+  try {
+    const r = await apiRequest('connect_reconnaissance', 'POST', { op: 'explorer', id });
+    CxUI.journalExploration = r.journal || [];
+    closeModal();
+    _cxReconnaissance(id);
+  } catch (err) {
+    toast(err.message, 'error');
+    if (bouton) { bouton.disabled = false; bouton.textContent = _cxT(`Explorer maintenant`, `Explore now`); }
+  }
+}
+
+/** Bloc « capture du navigateur » : comment la faire, et le bouton pour la déposer. */
+function _cxHarBloc(id) {
+  return `<div class="cx-apercu" style="margin:8px 0">${lk('file-text')} <strong>${_cxT(`Capture du navigateur (.har)`, `Browser capture (.har)`)}</strong>
+    <p class="cx-aide" style="margin:4px 0">${_cxT(`Ouvrez la page de l'appareil dans le navigateur (identifié), appuyez sur F12, onglet <strong>Réseau</strong>, rechargez la page et laissez-la afficher ses mesures quelques secondes, puis clic droit dans la liste → <strong>Enregistrer tout au format HAR</strong>. Larka y trouve les requêtes qui ramènent des valeurs (y compris en POST) et propose les réglages et les points. Les cookies, mots de passe et en-têtes de la capture sont retirés dans votre navigateur avant l'envoi.`,
+      `Open the device's page in the browser (signed in), press F12, <strong>Network</strong> tab, reload and let it display its values for a few seconds, then right-click the list → <strong>Save all as HAR</strong>. Larka finds the requests that return values (POST included) and suggests the settings and points. Cookies, passwords and headers are stripped in your browser before sending.`)}</p>
+    <label class="btn btn-ghost btn-sm" style="cursor:pointer">${lk('upload')} ${_cxT(`Choisir le fichier .har…`, `Choose the .har file…`)}
+      <input type="file" accept=".har,application/json" style="display:none" data-lk-change="${_lkN}_cxHarEnvoyer(${+id}, this)"></label></div>`;
+}
+
+/**
+ * Capture HAR allégée dans le navigateur : on n'envoie que méthode, adresse, corps de requête,
+ * code, type et corps des réponses utiles. Jamais d'en-tête (cookies, Authorization) : seulement
+ * le fait qu'une identification a eu lieu.
+ */
+function _cxHarAlleger(har) {
+  const entrees = ((har || {}).log || {}).entries;
+  if (!Array.isArray(entrees)) throw new Error(_cxT(`Ce fichier n'est pas une capture HAR.`, `This file is not a HAR capture.`));
+  const nom = (h, n) => (Array.isArray(h) ? h : []).find(x => x && String(x.name).toLowerCase() === n);
+  const garder = [];
+  for (const e of entrees) {
+    if (!e || !e.request || !e.response) continue;
+    const c = e.response.content || {};
+    const mime = String(c.mimeType || '').toLowerCase();
+    if (/image|font|css|video|audio|wasm/.test(mime)) continue;
+    let texte = typeof c.text === 'string' ? c.text : '';
+    if (/html/.test(mime)) texte = texte.slice(0, 20000);                    // titre de la page seulement
+    if (texte.length > 2000000) continue;
+    const auth = nom(e.request.headers, 'authorization') || e.response.status === 401 || nom(e.response.headers, 'www-authenticate');
+    const pd = e.request.postData || {};
+    garder.push({
+      request: { method: e.request.method, url: e.request.url,
+                 headers: auth ? [{ name: 'Authorization', value: '*' }] : [],
+                 postData: pd.text ? { mimeType: pd.mimeType || '', text: String(pd.text).slice(0, 20000) } : undefined },
+      response: { status: e.response.status, headers: [], content: { mimeType: c.mimeType || '', encoding: c.encoding, text: texte } }
+    });
+  }
+  return { log: { entries: garder } };
+}
+
+async function _cxHarEnvoyer(id, input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  if (f.size > 200 * 1024 * 1024) { toast(_cxT(`Capture trop volumineuse : enregistrez seulement la page de l'appareil.`, `Capture too large: record only the device's page.`), 'error'); return; }
+  let har;
+  try { har = _cxHarAlleger(JSON.parse(await f.text())); } catch (err) { toast(err.message || _cxT(`Fichier illisible.`, `Unreadable file.`), 'error'); return; }
+  try {
+    await apiRequest('connect_reconnaissance', 'POST', { op: 'har', id, fichier: f.name, har: JSON.stringify(har) });
+    closeModal();
+    _cxReconnaissance(id);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function _cxReconnaissance(id, option) {
   let r;
-  try { r = await apiRequest('connect_reconnaissance', 'GET', null, id); } catch (err) { toast(err.message, 'error'); return; }
+  try { r = await apiRequest('connect_reconnaissance' + (option ? '&option=' + encodeURIComponent(option) : ''), 'GET', null, id); } catch (err) { toast(err.message, 'error'); return; }
   const pa = (CxUI.hotspots || []).find(x => +x.Id === +id) || (CxUI.passerelles || []).find(x => +x.Id === +id) || {};
   const titre = `${_cxT(`Détection — `, `Detection — `)}${pa.Nom || ''}`;
+  if (!r.date && !r.hotspot) {
+    openModal(titre, _cxExplorerBloc(id) + _cxHarBloc(id), null, '', _cxT(`Fermer`, `Close`), '680px');
+    return;
+  }
   if (!r.date) {
     openModal(titre, `<p>${_cxT(`Le PC releveur n'a encore rien envoyé pour cet appareil.`, `The reader PC has not sent anything for this device yet.`)}</p>
       ${_cxReconPcs(r)}
       ${r.demandee || r.protocole === 'auto'
         ? `<p class="cx-aide">${_cxT(`La détection se fera au prochain relevé : double-cliquez releveur.cmd sur le PC. Elle part à Larka quand le PC a retrouvé son réseau ; si rien n'arrive, « releveur.cmd etat » sur le PC dit si une détection y attend, et pourquoi le réseau n'est pas revenu.`, `Detection will happen at the next reading: double-click releveur.cmd on the PC. It is sent to Larka once the PC is back on its network; if nothing arrives, “releveur.cmd etat” on the PC says whether a detection is waiting there, and why the network did not come back.`)}</p>`
-        : `<p class="cx-aide">${_cxT(`Demandez-la : au prochain relevé, le PC regardera ce que l'appareil expose (ports, page web et API JSON, registres Modbus, automate BACnet et ses points), sans rien y écrire, et proposera ici les réglages et les points.`, `Request it: at the next reading, the PC will look at what the device exposes (ports, web page and JSON API, Modbus registers, BACnet controller and its points), without writing anything, and will suggest the settings and points here.`)}</p>`}`,
+        : `<p class="cx-aide">${_cxT(`Demandez-la : au prochain relevé, le PC regardera ce que l'appareil expose (ports, page web et API JSON, registres Modbus, automate BACnet et ses points), sans rien y écrire, et proposera ici les réglages et les points.`, `Request it: at the next reading, the PC will look at what the device exposes (ports, web page and JSON API, Modbus registers, BACnet controller and its points), without writing anything, and will suggest the settings and points here.`)}</p>`}
+      ${_cxHarBloc(id)}`,
       r.demandee || r.protocole === 'auto' ? null : () => _cxReconDemander(id), _cxT(`Demander une détection`, `Request a detection`), _cxT(`Fermer`, `Close`), '640px');
     return;
   }
-  CxUI.decouverte = { id, props: r.points || [], recon: r };
+  CxUI.decouverte = { id, props: r.points || [], recon: r, option: r.option || '' };
   const sug = r.suggestion;
-  const change = sug && (r.protocole === 'auto' || r.protocole !== sug.protocole);
+  const change = sug && (r.protocole === 'auto' || r.protocole !== sug.protocole || !!r.differe);
   const nbPts = +pa.NbPoints || 0;
   const props = r.points || [];
-  let h = `<p class="cx-aide" style="margin-top:0">${_cxT(`Reçu`, `Received`)} ${_cxDepuis(r.date)}${r.version ? ' · ' + _cxT(`collecteur`, `collector`) + ' ' + escHtml(r.version) : ''} — ${(r.resume || []).map(escHtml).join(' · ')}
-      · <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxReconDemander(${id})">${_cxT(`refaire la détection`, `detect again`)}</a></p>`;
+  const deHar = r.source === 'har';
+  const deServeur = r.source === 'serveur';
+  let h = `<p class="cx-aide" style="margin-top:0">${deHar ? _cxT(`Capture du navigateur`, `Browser capture`) + (r.fichier ? ' « ' + escHtml(r.fichier) + ' »' : '') + ' ' + _cxT(`importée`, `imported`)
+      : deServeur ? _cxT(`Exploré depuis le serveur`, `Explored from the server`) : _cxT(`Reçu`, `Received`)} ${_cxDepuis(r.date)}${!deHar && !deServeur && r.version ? ' · ' + _cxT(`collecteur`, `collector`) + ' ' + escHtml(r.version) : ''} — ${(r.resume || []).map(escHtml).join(' · ')}
+      ${r.hotspot ? `· <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxReconDemander(${id})">${_cxT(`refaire la détection`, `detect again`)}</a>`
+                  : `· <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxExplorerServeur(${id})">${_cxT(`explorer de nouveau depuis le serveur`, `explore again from the server`)}</a>`}
+      · <label style="cursor:pointer;color:var(--accent,#2563eb)">${_cxT(`importer une capture (.har)`, `import a capture (.har)`)}<input type="file" accept=".har,application/json" style="display:none" data-lk-change="${_lkN}_cxHarEnvoyer(${+id}, this)"></label></p>`;
+  if (r.source === 'serveur' && (CxUI.journalExploration || []).length) {
+    h += `<details style="margin-bottom:8px"><summary class="cx-aide">${_cxT(`Détail de l'exploration`, `Exploration details`)}</summary><pre class="cx-code" style="max-height:260px;overflow:auto;white-space:pre-wrap;font-size:11px">${escHtml(CxUI.journalExploration.join('\n'))}</pre></details>`;
+  }
+  const opts = r.options || [];
+  if (opts.length > 1) {
+    h += `<fieldset class="cx-apercu" style="margin-bottom:10px"><legend style="font-weight:600">${_cxT(`Pistes trouvées (${opts.length}) — la plus sûre en premier`, `Leads found (${opts.length}) — most reliable first`)}</legend>
+      ${opts.map(o => `<label class="cx-case" style="display:block"><input type="radio" name="cxrOption" ${o.cle === r.option ? 'checked' : ''} data-lk-change="${_lkN}closeModal();_cxReconnaissance(${+id}, ${escHtml(JSON.stringify(o.cle))})">
+        <span class="badge badge-gray">${escHtml((o.protocole || '').toUpperCase())}</span> ${escHtml(o.libelle)} <span class="cx-aide">— ${_cxN(o.nb, `point`, `points`)}</span></label>`).join('')}</fieldset>`;
+  }
   if (sug) {
     h += `<div class="cx-apercu" style="margin-bottom:10px">${lk('circle-check', 'ok')} ${_cxT(`Réglages proposés :`, `Suggested settings:`)} <strong>${escHtml(sug.libelle || '')}</strong>
-      <label class="cx-case" style="margin-top:6px"><input type="checkbox" id="cxrReglages" ${change ? 'checked' : ''}> ${_cxT(`Appliquer ces réglages à la connexion`, `Apply these settings to the connection`)}${r.protocole === sug.protocole ? ' ' + _cxT(`(déjà ce protocole : ne cochez que pour remettre l'adresse et le chemin proposés)`, `(already this protocol: tick only to reset the suggested address and path)`) : ''}</label>
-      ${change && nbPts ? `<label class="cx-case"><input type="checkbox" id="cxrSuppr"> ${_cxT(`Supprimer les ${nbPts} point(s) existant(s) (leurs adresses ne valent plus avec un autre protocole)`, `Delete the ${nbPts} existing point(s) (their addresses no longer apply with another protocol)`)}</label>` : ''}</div>`;
+      <label class="cx-case" style="margin-top:6px"><input type="checkbox" id="cxrReglages" ${change ? 'checked' : ''}> ${_cxT(`Appliquer ces réglages à la connexion`, `Apply these settings to the connection`)}${r.protocole === sug.protocole ? ' ' + (r.differe ? _cxT(`(même protocole, autre façon de lire : les points existants sont gardés)`, `(same protocol, another way to read: existing points are kept)`) : _cxT(`(déjà ces réglages : ne cochez que pour les remettre)`, `(already these settings: tick only to reset them)`)) : ''}</label>
+      ${sug.protocole !== r.protocole && r.protocole !== 'auto' && nbPts ? `<label class="cx-case"><input type="checkbox" id="cxrSuppr"> ${_cxT(`Supprimer les ${nbPts} point(s) existant(s) (leurs adresses ne valent plus avec un autre protocole)`, `Delete the ${nbPts} existing point(s) (their addresses no longer apply with another protocol)`)}</label>` : ''}</div>`;
   } else {
-    h += `<div class="cx-bandeau">${_cxT(`Rien d'exploitable trouvé : ni réponse JSON avec des valeurs, ni registre Modbus. Le détail est sur le PC, dans exploration-….txt (dossier du collecteur).`, `Nothing usable found: no JSON answer with values, no Modbus register. Details are on the PC, in exploration-….txt (collector folder).`)}</div>`;
+    h += `<div class="cx-bandeau">${deHar ? _cxT(`Rien d'exploitable dans cette capture : aucune réponse avec des valeurs.`, `Nothing usable in this capture: no response with values.`)
+      : r.source === 'serveur' ? _cxT(`Rien d'exploitable trouvé par l'exploration (voir le détail ci-dessus). Si l'appareil a une page web, une capture du navigateur montrera comment elle obtient ses valeurs.`, `Nothing usable found by the exploration (see details above). If the device has a web page, a browser capture will show how it gets its values.`)
+      : _cxT(`Rien d'exploitable trouvé : ni réponse JSON avec des valeurs, ni registre Modbus. Le détail est sur le PC, dans exploration-….txt (dossier du collecteur).`, `Nothing usable found: no JSON answer with values, no Modbus register. Details are on the PC, in exploration-….txt (collector folder).`)}</div>${_cxHarBloc(id)}`;
   }
   if (props.length) {
     const nouveaux = props.filter(p => !p.deja).length;
@@ -3138,7 +3293,7 @@ async function _cxReconnaissance(id) {
         <td><select class="form-control cx-input-compact" id="cxdt_${i}" ${p.deja ? 'disabled' : ''}>${_cxOptions(CX_NATURES, p.nature || 'mesure')}</select></td>
         <td><input class="form-control cx-input-compact" id="cxdu_${i}" value="${escHtml(p.unite || '')}" style="width:70px" ${p.deja ? 'disabled' : ''}></td>
         <td style="white-space:nowrap">${p.valeur !== null && p.valeur !== undefined && p.valeur !== '' ? escHtml(typeof p.valeur === 'number' ? _cxNombre(p.valeur, 4) : String(p.valeur)) : '<span class="cx-aide">—</span>'}</td>
-        <td style="word-break:break-all;font-size:11px"><code class="cx-code">${escHtml(p.code || '')}</code>${p.deja ? ` <span class="badge badge-gray">${_cxT(`déjà suivi`, `already monitored`)}</span>` : ''}</td>
+        <td style="word-break:break-all;font-size:11px"><code class="cx-code">${escHtml(p.code || '')}</code>${p.deja ? ` <span class="badge badge-gray">${_cxT(`déjà suivi`, `already monitored`)}</span>` : ''}${p.regles && p.regles.length ? ` <span class="badge badge-orange" title="${escHtml(p.regles.map(r => r.nom).join(' ; '))}">${_cxT(`alarme incluse`, `alarm included`)}</span>` : ''}</td>
       </tr>`).join('')}
       </tbody></table></div>`;
   }
@@ -3159,7 +3314,7 @@ async function _cxReconAppliquer() {
   if (!reglages && !points.length) { toast(_cxT(`Rien à appliquer : cochez les réglages ou des points.`, `Nothing to apply: tick the settings or some points.`), 'error'); return; }
   if (!reglages && dec.recon.protocole === 'auto') { toast(_cxT(`Cochez d'abord « Appliquer ces réglages » : le protocole de l'appareil n'est pas encore choisi.`, `Tick “Apply these settings” first: the device's protocol is not chosen yet.`), 'error'); return; }
   try {
-    const r = await apiRequest('connect_reconnaissance', 'POST', { op: 'appliquer', id: dec.id, reglages, supprimerPoints, points });
+    const r = await apiRequest('connect_reconnaissance', 'POST', { op: 'appliquer', id: dec.id, option: dec.option || '', reglages, supprimerPoints, points });
     closeModal();
     toast((reglages ? _cxT(`Réglages appliqués. `, `Settings applied. `) : '') + _cxT(`${r.crees} point(s) ajouté(s).`, `${_cxN(r.crees, `point`, `points`)} added.`)
           + _cxT(` Retéléchargez le collecteur du PC si ses pilotes datent d'avant la 1.4.`, ` Download the PC's collector again if its drivers predate 1.4.`), 'success');
@@ -3843,7 +3998,7 @@ async function _cxOngletBatiments(z) {
     ${bats.map(b => {
       const e = b.Etats || {};
       return `<tr>
-        <td><div class="cx-cellule-nom"><span class="cx-pastille" style="background:${escHtmlcouleurCss(b.Couleur, '#3b82f6')}" aria-hidden="true"></span><div><strong>${escHtml(b.Nom)}</strong></div></div></td>
+        <td><div class="cx-cellule-nom"><span class="cx-pastille" style="background:${couleurCss(b.Couleur, '#3b82f6')}" aria-hidden="true"></span><div><strong>${escHtml(b.Nom)}</strong></div></div></td>
         <td>${_cxPlagesHtml(b, true)}${!(b.Plages || []).length ? ` <a href="#" data-lk-click="${_lkN}event.preventDefault();_cxFormBatiment(${b.Id})">${_cxT(`indiquer`, `set`)}</a>` : ''}</td>
         <td>${b.MotsCles ? escHtml(b.MotsCles) : '<span class="cx-aide">—</span>'}</td>
         <td>${b.NbConnexions ? `<a href="#" data-lk-click="${_lkN}event.preventDefault();CxUI.bat=${jsArg(b.Nom)};navigate('connect')">${_cxN(b.NbConnexions, `connexion`, `connexions`)}</a>

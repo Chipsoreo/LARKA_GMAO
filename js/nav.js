@@ -61,6 +61,7 @@ const PAGES = {
   superadmin:       { title: 'Multi-Tenant',       renderFn: 'renderSuperAdmin'       },
   superadmin_branding: { title: 'Personnalisation', renderFn: 'renderSuperAdminBranding' },
   superadmin_rgpd:  { title: 'Conformité RGPD',    renderFn: 'renderSuperAdminRgpd'   },
+  superadmin_api:   { title: 'API & intégrations', renderFn: 'renderSuperAdminApi'    },
   aide:             { title: 'Aide',               renderFn: 'renderAide'             },
   inventaire_agent: { title: 'Mes biens',          renderFn: 'renderInventaireAgent'  },
   mobilite_carbone: { title: 'Mobilité carbone',   renderFn: 'renderMobiliteCarbone'  },
@@ -639,6 +640,9 @@ async function buildSidebar(user, visibility) {
     if (typeof LarkaExtensions !== 'undefined') {
       try { LarkaExtensions.injecterMenu(); } catch (_) { /* jamais bloquant */ }
     }
+    if (typeof LarkaApiPages !== 'undefined') {
+      try { LarkaApiPages.injecterMenu(); } catch (_) { /* jamais bloquant */ }
+    }
     if (typeof buildBottomNav === 'function') buildBottomNav();
     return;
   }
@@ -796,6 +800,9 @@ async function buildSidebar(user, visibility) {
   // qu'on touche aux préférences de visibilité du menu.
   if (typeof LarkaExtensions !== 'undefined') {
     try { LarkaExtensions.injecterMenu(); } catch (_) { /* jamais bloquant */ }
+  }
+  if (typeof LarkaApiPages !== 'undefined') {
+    try { LarkaApiPages.injecterMenu(); } catch (_) { /* jamais bloquant */ }
   }
 }
 

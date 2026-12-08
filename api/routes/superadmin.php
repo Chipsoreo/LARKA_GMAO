@@ -1720,6 +1720,7 @@ if ($action === 'superadmin_branding_save' && $method === 'POST') {
         'custom_mode'  => $body['custom_mode'] ?? 'classic',
         'custom_css'   => $css,
         'kofi_enabled' => !empty($body['kofi_enabled']),
+        'app_android'  => !array_key_exists('app_android', $body) || !empty($body['app_android']),
     ]);
     json_ok(['message' => 'Apparence de la connexion mise à jour.']);
 }

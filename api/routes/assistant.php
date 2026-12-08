@@ -130,6 +130,13 @@ if ($action === 'assistant_status') {
         'prechauffage'=> $local && (bool)_acfg('prechauffage', true) && ($mode === 'agent' || _assistantInterpretation()),
         // Un modèle peut-il être appelé (aide de l'import, etc.) ?
         'ia_disponible' => $actif && $keyOk,
+        // Ce que l'utilisateur doit savoir (transparence, règlement européen sur l'IA, art. 50) :
+        //   moteur  — réponses calculées par Larka, aucun modèle d'IA ;
+        //   secours — Larka répond ; une question qu'il ne comprend pas peut être reformulée par l'IA ;
+        //   ia      — le modèle d'IA pilote les recherches et rédige la réponse.
+        'source'      => $mode === 'agent' ? 'ia' : (($keyOk && _assistantInterpretation()) ? 'secours' : 'moteur'),
+        'modele'      => ($mode === 'agent' || ($keyOk && _assistantInterpretation()))
+            ? (trim((string)_acfg('model', '')) ?: (_assistantProviders()[$f]['model'] ?? '')) : '',
     ]);
 }
 

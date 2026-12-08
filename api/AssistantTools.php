@@ -132,6 +132,23 @@ class AssistantTools {
             return ['erreur' => 'lecture impossible pour le moment.'];
         }
     }
+    /** Module Énergie (compteurs, relevés, factures) : mêmes droits que son écran. */
+    public function energieRepondre(array $c): array {
+        require_once __DIR__ . '/AssistantEnergie.php';
+        if (!in_array((string)($this->user['Role'] ?? ''), AssistantEnergie::ROLES, true)) {
+            return ['texte' => "Le module Énergie n'est pas accessible à votre profil.", 'trouve' => true];
+        }
+        try {
+            return AssistantEnergie::repondre($this->db, $c);
+        } catch (\Throwable $e) {
+            error_log('[Larka][assistant] energie: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
+            return ['texte' => "Je n'ai pas pu lire le module Énergie pour le moment.", 'trouve' => false];
+        }
+    }
+    public function energieAUnCompteur(): bool {
+        require_once __DIR__ . '/AssistantEnergie.php';
+        try { return AssistantEnergie::aDesCompteurs($this->db); } catch (\Throwable $e) { return false; }
+    }
     public function modules(): array  { return $this->modules; }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -550,6 +567,11 @@ class AssistantTools {
         'jour'         => ['interventions', 'demandes', 'documents'],
         'type_element' => ['plans'],
         'famille'      => ['biens', 'equipements', 'stock'],
+        'periode'      => ['biens', 'equipements', 'interventions', 'contrats', 'demandes', 'documents'],
+        'montant'      => ['interventions', 'contrats', 'stock'],
+        'moi'          => ['interventions', 'demandes'],
+        'assigne'      => ['interventions'],
+        'ids'          => ['interventions', 'demandes'],
     ];
 
     /** Racines des statuts, par clé canonique (comparées au texte normalisé des valeurs réelles). */
@@ -646,13 +668,202 @@ class AssistantTools {
     }
 
     /** Valeur de date d'une ligne pour les filtres temporels. */
-    private static function dateLigne(string $type, array $row): string {
+    public static function dateLigne(string $type, array $row): string {
         foreach (self::TABLES[$type][4] ?? [] as $c) if (!empty($row[$c])) return substr((string)$row[$c], 0, 10);
         return '';
     }
 
+    /** La date (AAAA-MM-JJ) tombe-t-elle dans les filtres de période (jour, semaine, mois, année, plage) ? */
+    public static function dansPeriode(string $d, array $f): bool {
+        $d = substr($d, 0, 10);
+        if ($d === '') return !array_intersect_key($f, array_flip(['jour', 'semaine', 'mois', 'annee', 'periode']));
+        if (!empty($f['jour']) && $d !== $f['jour']) return false;
+        if (!empty($f['semaine']) && date('o-\WW', strtotime($d)) !== $f['semaine']) return false;
+        if (!empty($f['mois']) && !str_starts_with($d, (string)$f['mois'])) return false;
+        if (!empty($f['annee']) && !str_starts_with($d, (string)$f['annee'])) return false;
+        if (!empty($f['periode']['du']) && $d < $f['periode']['du']) return false;
+        if (!empty($f['periode']['au']) && $d > $f['periode']['au']) return false;
+        return true;
+    }
+
+    /**
+     * Total des factures (module Maintenance) : nombre, HT, TTC et principaux fournisseurs.
+     * Réservé à ceux qui voient les factures dans l'application (Admin, Gestionnaire, Visionneur).
+     */
+    public function facturesTotal(array $filtres, array $mots): ?array {
+        if (!in_array((string)($this->user['Role'] ?? ''), ['Admin', 'Gestionnaire', 'Visionneur'], true)) return null;
+        try {
+            $rows = $this->db->fetchAll("SELECT Id, Numero, Fournisseur, TypeBudget, MontantHT, MontantTTC, DateFacture, Commentaire FROM Factures");
+        } catch (\Throwable $e) { error_log('[Larka][assistant] factures: ' . $e->getMessage()); return null; }
+        $t = $mots ? $this->terms(implode(' ', $mots)) : ['groups' => []];
+        $n = 0; $ht = 0.0; $ttc = 0.0; $four = []; $garde = [];
+        foreach ($rows as $r) {
+            if (!self::dansPeriode((string)($r['DateFacture'] ?? ''), $filtres)) continue;
+            $mt = (float)($r['MontantTTC'] ?? 0);
+            if (!empty($filtres['montant']['min']) && $mt <= (float)$filtres['montant']['min']) continue;
+            if (!empty($filtres['montant']['max']) && $mt >= (float)$filtres['montant']['max']) continue;
+            if (!self::contientGroupes($r, $t['groups'])) continue;
+            $n++; $ht += (float)($r['MontantHT'] ?? 0); $ttc += $mt; $garde[] = $r;
+            $fo = trim((string)($r['Fournisseur'] ?? ''));
+            if ($fo !== '') $four[$fo] = ($four[$fo] ?? 0) + $mt;
+        }
+        arsort($four);
+        usort($garde, fn($a, $b) => [(string)($b['DateFacture'] ?? ''), (int)$b['Id']] <=> [(string)($a['DateFacture'] ?? ''), (int)$a['Id']]);
+        // Les dernières factures, quand la question cible un fournisseur ou un mot (pas pour un simple total).
+        $dern = array_map(fn($r) => array_intersect_key($r, array_flip(['Numero', 'Fournisseur', 'DateFacture', 'MontantTTC'])), array_slice($garde, 0, 5));
+        return ['n' => $n, 'ht' => round($ht, 2), 'ttc' => round($ttc, 2), 'fournisseurs' => array_slice($four, 0, 3, true), 'dernieres' => $dern];
+    }
+
+    /** Interventions dont l'agent ou l'auteur porte ces mots (« Dupont », « Martin ») : identifiants seulement. */
+    public function interventionsDePersonne(array $mots): array {
+        $ids = [];
+        try {
+            $rows = $this->db->fetchAll("SELECT i.Id, i.AgentNom, i.AgentPrenom, i.CreatedBy, u.Nom, u.Prenom FROM Interventions i LEFT JOIN Utilisateurs u ON u.Login = i.CreatedBy");
+        } catch (\Throwable $_) { return []; }
+        foreach ($rows as $r) {
+            $hay = ' ' . self::norm(implode(' ', [$r['AgentNom'] ?? '', $r['AgentPrenom'] ?? '', $r['CreatedBy'] ?? '', $r['Nom'] ?? '', $r['Prenom'] ?? ''])) . ' ';
+            $ok = true;
+            foreach ($mots as $w) if (!str_contains($hay, ' ' . self::norm((string)$w) . ' ')) { $ok = false; break; }
+            if ($ok) $ids[(int)$r['Id']] = true;
+        }
+        return $ids;
+    }
+
+    /**
+     * Fiche désignée par son code exact (« INT-202612-0015 », « CT-2023-001 », « EQ-CVC-0024 ») :
+     * lecture directe, sans passer par la recherche plein texte qui découpe le code en morceaux.
+     */
+    public function ligneParCode(string $code, ?array $types = null): ?array {
+        $k = preg_replace('/[^A-Z0-9]/', '', strtoupper($code));
+        if ($k === '') return null;
+        $tables = ['interventions' => ['Interventions', 'Numero', ''], 'contrats' => ['Contrats', 'Numero', ''],
+                   'equipements' => ['Equipements', 'Numero', 'DateSuppression IS NULL'], 'biens' => ['Biens', 'Numero', 'DateSuppression IS NULL'],
+                   'stock' => ['Stock', 'Reference', '']];
+        foreach ($tables as $type => [$table, $col, $where]) {
+            if ($types && !in_array($type, $types, true)) continue;
+            try {
+                // Le code est comparé sans séparateurs (« INT 202612 0015 » = « INT-202612-0015 »).
+                $rows = $this->db->fetchAll("SELECT Id, $col AS C FROM $table WHERE $col IS NOT NULL AND $col <> ''" . ($where ? " AND $where" : '') . " AND UPPER($col) LIKE :p",
+                    ['p' => substr($k, 0, 2) . '%']);
+            } catch (\Throwable $_) { continue; }
+            foreach ($rows as $r) {
+                $r = array_change_key_case($r, CASE_UPPER);
+                if (preg_replace('/[^A-Z0-9]/', '', strtoupper((string)$r['C'])) === $k) return [$type, (int)$r['ID']];
+            }
+        }
+        return null;
+    }
+
+    /** Nombre d'utilisateurs actifs par rôle (sans aucun nom). */
+    public function rolesAnnuaire(): array {
+        $out = [];
+        try {
+            foreach ($this->db->fetchAll("SELECT Role, COUNT(*) AS N FROM Utilisateurs WHERE COALESCE(Actif, 1) = 1 GROUP BY Role ORDER BY COUNT(*) DESC") as $r) {
+                $r = array_change_key_case($r, CASE_LOWER);
+                if (($r['role'] ?? '') !== '') $out[(string)$r['role']] = (int)$r['n'];
+            }
+        } catch (\Throwable $_) {}
+        return $out;
+    }
+
+    /** Noms des bâtiments du site (référentiel). */
+    public function batimentsSite(): array {
+        return array_map('strval', array_keys((array)($this->vocabulaireSite()['batiments'] ?? [])));
+    }
+
+    /** Identifiant (annuaire) de l'utilisateur qui a saisi l'intervention. */
+    public function auteurIntervention(int $id): ?int {
+        try {
+            $u = $this->db->fetchOne("SELECT u.Id FROM Interventions i JOIN Utilisateurs u ON u.Login = i.CreatedBy WHERE i.Id = :i", ['i' => $id]);
+            return $u ? (int)($u['Id'] ?? $u['id']) : null;
+        } catch (\Throwable $_) { return null; }
+    }
+
+    /**
+     * Délais en jours : demande créée → traitée, intervention demandée (ou saisie) → réalisée.
+     * Sur les lignes retenues par les filtres et mots de la question.
+     */
+    public function delais(string $type, array $filtres, array $mots): array {
+        $ids = [];
+        foreach ($this->lignes($type, $filtres, $mots, ['brut' => true])['lignes'] as $r) $ids[(int)$r['Id']] = true;
+        $sql = $type === 'demandes'
+            ? "SELECT Id, DateCreation AS D0, DateTraitement AS D1 FROM DemandesIntervention WHERE DateTraitement IS NOT NULL AND DateTraitement <> ''"
+            : "SELECT Id, COALESCE(NULLIF(DateDemande, ''), CreatedAt) AS D0, DateRealisation AS D1 FROM Interventions WHERE DateRealisation IS NOT NULL AND DateRealisation <> ''";
+        $j = [];
+        try {
+            foreach ($this->db->fetchAll($sql) as $r) {
+                $r = array_change_key_case($r, CASE_UPPER);
+                if (!isset($ids[(int)$r['ID']]) || empty($r['D0'])) continue;
+                $a = strtotime(substr((string)$r['D0'], 0, 10)); $b = strtotime(substr((string)$r['D1'], 0, 10));
+                if ($a && $b && $b >= $a) $j[] = ($b - $a) / 86400;
+            }
+        } catch (\Throwable $e) { error_log('[Larka][assistant] delais: ' . $e->getMessage()); }
+        sort($j);
+        $n = count($j);
+        return ['n' => $n, 'retenues' => count($ids), 'moyenne' => $n ? array_sum($j) / $n : null,
+                'mediane' => $n ? ($n % 2 ? $j[intdiv($n, 2)] : ($j[$n / 2 - 1] + $j[$n / 2]) / 2) : null,
+                'p90' => $n ? $j[min($n - 1, (int)floor($n * 0.9))] : null];
+    }
+
+    /** Durée moyenne saisie (heures) des interventions retenues. */
+    public function dureesInterventions(array $filtres, array $mots): array {
+        $ids = [];
+        foreach ($this->lignes('interventions', $filtres, $mots, ['brut' => true])['lignes'] as $r) $ids[(int)$r['Id']] = true;
+        $h = [];
+        try {
+            foreach ($this->db->fetchAll("SELECT Id, DureeHeures FROM Interventions WHERE DureeHeures > 0") as $r) {
+                if (isset($ids[(int)($r['Id'] ?? $r['id'])])) $h[] = (float)($r['DureeHeures'] ?? $r['dureeheures']);
+            }
+        } catch (\Throwable $_) {}
+        return ['n' => count($h), 'retenues' => count($ids), 'moyenne' => $h ? array_sum($h) / count($h) : null, 'total' => array_sum($h)];
+    }
+
+    /** Montant d'une ligne : coût d'une intervention, montant annuel d'un contrat, prix d'un article. */
+    public static function montantLigne(string $type, array $x): float {
+        return match ($type) {
+            'interventions' => (float)($x['Montant'] ?? 0) + (float)($x['MontantHT'] ?? 0) + (float)($x['MontantPieces'] ?? 0) + (float)($x['MontantMainOeuvre'] ?? 0),
+            'contrats'      => (float)($x['MontantAnnuel'] ?? 0),
+            'stock'         => (float)($x['PrixUnitaire'] ?? 0),
+            default         => 0.0,
+        };
+    }
+
+    /**
+     * Identifiants retenus par un filtre qui ne se lit pas dans les colonnes montrées :
+     * « mes interventions » (créées par l'utilisateur), « mes demandes » (les siennes),
+     * « non assignées » (ni prestataire, ni contrat, ni agent). Calculé une fois par requête.
+     */
+    private array $idsFiltres = [];
+    private function idsFiltre(string $type, string $cle): array {
+        $k = "$type/$cle";
+        if (isset($this->idsFiltres[$k])) return $this->idsFiltres[$k];
+        $ids = [];
+        try {
+            $rows = match (true) {
+                $cle === 'moi' && $type === 'interventions' => $this->db->fetchAll("SELECT Id FROM Interventions WHERE CreatedBy = :l", ['l' => (string)($this->user['Login'] ?? "\0")]),
+                $cle === 'moi' && $type === 'demandes'      => $this->db->fetchAll("SELECT Id FROM DemandesIntervention WHERE UtilisateurId = :u", ['u' => (int)($this->user['Id'] ?? 0)]),
+                $cle === 'assigne'                           => $this->db->fetchAll("SELECT Id FROM Interventions WHERE COALESCE(SocieteManuelle, '') = '' AND COALESCE(AgentNom, '') = '' AND (ContratId IS NULL OR ContratId = 0)"),
+                default => [],
+            };
+            foreach ($rows as $r) $ids[(int)($r['Id'] ?? $r['id'] ?? 0)] = true;
+        } catch (\Throwable $e) { error_log('[Larka][assistant] idsFiltre: ' . $e->getMessage()); }
+        return $this->idsFiltres[$k] = $ids;
+    }
+
     /** La ligne satisfait-elle un statut canonique (« termine », « en_cours »…) ? */
     private function statutCorrespond(string $type, array $row, string $cle): bool {
+        // « ouvertes », « non terminées » : tout ce qui n'est pas clos (réalisé, validé, archivé, traité, refusé…).
+        if ($type === 'interventions' && $cle === 'actif') $cle = 'ouvert';
+        if ($type === 'demandes' && $cle === 'actif') $cle = 'ouvert';
+        if ($cle === 'ouvert') {
+            if ($type === 'contrats') return $this->statutCorrespond($type, $row, 'actif');
+            $n = ' ' . AssistantLangue::preparer((string)($row['Statut'] ?? '')) . ' ';
+            if (trim($n) === '') return true;
+            foreach (['realis', 'valid', 'archiv', 'termin', 'clotur', 'clos', 'fini', 'achev', 'annul', 'refus', 'rejet', 'resolu', 'regle', 'expir', 'resili'] as $r) {
+                if (self::debutDeMot($n, $r)) return false;
+            }
+            return !(self::debutDeMot($n, 'traite') && !str_contains($n, 'non traite'));
+        }
         // Même mot, sens différent selon le type : une demande « terminée » est « Traité »,
         // un contrat « terminé » est « Expiré ».
         if ($type === 'demandes' && in_array($cle, ['termine', 'realise'], true)) $cle = 'traite';
@@ -745,6 +956,23 @@ class AssistantTools {
                     break;
                 case 'jour':
                     if (self::dateLigne($type, $row) !== (string)$v) return false;
+                    break;
+                case 'periode':
+                    $d = self::dateLigne($type, $row);
+                    if ($d === '' || (!empty($v['du']) && $d < $v['du']) || (!empty($v['au']) && $d > $v['au'])) return false;
+                    break;
+                case 'montant':
+                    $mt = self::montantLigne($type, $row);
+                    if ((isset($v['min']) && $mt <= (float)$v['min']) || (isset($v['max']) && $mt >= (float)$v['max'])) return false;
+                    break;
+                case 'moi':
+                    if (!isset($this->idsFiltre($type, 'moi')[(int)($row['Id'] ?? 0)])) return false;
+                    break;
+                case 'assigne':
+                    if (!isset($this->idsFiltre($type, 'assigne')[(int)($row['Id'] ?? 0)])) return false;
+                    break;
+                case 'ids':
+                    if (!isset($v[(int)($row['Id'] ?? 0)])) return false;
                     break;
                 case 'type_element':
                     if (AssistantLangue::norm((string)($row['TypeElement'] ?? '')) !== (string)$v) return false;
@@ -871,7 +1099,15 @@ class AssistantTools {
         $rows = array_values(array_filter($rows, fn($r) => $this->correspond($type, $r, $fOk) && self::contientGroupes($r, $t['groups'])));
 
         $tri = $options['tri'] ?? null;
-        if ($tri && $dates) {
+        if (in_array($tri, ['cher', 'pas_cher'], true)) {
+            // Du plus cher au moins cher (ou l'inverse, lignes sans montant écartées) ; à montant égal, la plus récente.
+            if ($tri === 'pas_cher') $rows = array_values(array_filter($rows, fn($r) => self::montantLigne($type, $r) > 0));
+            usort($rows, fn($a, $b) => ($tri === 'cher' ? [self::montantLigne($type, $b), (int)$b['Id']] <=> [self::montantLigne($type, $a), (int)$a['Id']]
+                                                      : [self::montantLigne($type, $a), (int)$b['Id']] <=> [self::montantLigne($type, $b), (int)$a['Id']]));
+        } elseif ($tri === 'ancien' && $dates) {
+            $rows = array_values(array_filter($rows, fn($r) => self::dateLigne($type, $r) !== ''));
+            usort($rows, fn($a, $b) => [self::dateLigne($type, $a), (int)$a['Id']] <=> [self::dateLigne($type, $b), (int)$b['Id']]);
+        } elseif ($tri && $dates) {
             $auj = date('Y-m-d');
             if ($tri === 'avenir') {
                 $rows = array_values(array_filter($rows, fn($r) => self::dateLigne($type, $r) >= $auj));
@@ -2017,7 +2253,8 @@ class AssistantTools {
                     if ((stripos($k, 'email') !== false || stripos($k, 'mail') !== false)
                         && preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/', trim($vv))) {
                         $vv = '[email]';
-                    } elseif ((stripos($k, 'tel') !== false || stripos($k, 'phone') !== false)
+                    // « TelPro », « AgentTel », « Telephone » — pas « DateLivraison » (daTELivraison).
+                    } elseif (preg_match('/^tel|^Tel|Tel(?=[A-Z]|ephone|$)|[Pp]hone/', (string)$k)
                         && preg_match('/\d{8,}/', preg_replace('/\D/', '', $vv))) {
                         $vv = '[téléphone]';
                     }

@@ -56,7 +56,9 @@ if (!function_exists('lf_scope')) {
 
 if (!function_exists('lf_token_cache_file')) {
     function lf_token_cache_file(): string {
-        return __DIR__ . '/../../data/legifrance_sandbox_token.json';
+        // Un jeton par client PISTE : chaque organisation peut avoir le sien
+        // (Configuration → API) ; un fichier unique les mélangeait.
+        return __DIR__ . '/../../data/legifrance_sandbox_token_' . sha1(lf_oauth_url() . '|' . (string)lf_cfg('client_id', '')) . '.json';
     }
 }
 
@@ -139,7 +141,7 @@ if (!function_exists('lf_decode_response_body')) {
 if (!function_exists('lf_get_access_token')) {
     function lf_get_access_token(): string {
         if (!lf_is_enabled()) {
-            throw new RuntimeException('Légifrance Sandbox désactivé dans la configuration serveur.');
+            throw new RuntimeException('Légifrance Sandbox désactivé (Configuration → API → Légifrance).');
         }
         if (!lf_is_configured()) {
             throw new RuntimeException('Client ID / Client Secret Légifrance Sandbox non configurés.');

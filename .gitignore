@@ -1,43 +1,54 @@
-# Outils de développement (épreuves, publication signée, langues) :
-# ils restent dans la copie complète, jamais dans le dépôt public…
-/outils/*
-# … sauf le vérificateur de modules, utile à quiconque écrit un module.
-!/outils/verifier-module.php
-!/outils/.htaccess
+# Larka — ce qui ne doit jamais entrer dans le dépôt.
 
-# App mobile déposée sur le serveur (larka.apk) : propre à chaque installation.
-/telechargements/
-
-# Données et secrets d'une installation : jamais versionnés.
-/data/**
-!/data/**/
-!/data/**/.gitkeep
-!/data/**/.htaccess
-config.json
-config.json.*
-config.key
+# Secrets et configuration d'une installation (les modèles, eux, sont versionnés)
 .env
 .env.*
 !.env.example
+config.json
+!config.example.json
+!mobile/capacitor.config.json
+config.key
 tenants.json
-*.pem
 *.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
 id_rsa*
 id_ed25519*
 id_ecdsa*
+
+# Données : bases, sauvegardes, journaux, sessions, fichiers déposés
+data/**
+!data/**/
+!data/**/.gitkeep
+!data/security/.htaccess
 *.db
 *.sqlite
-*.sql
+*.sqlite3
 *.sql.gz
+*.db.gz
 *.dump
 
-# Archives (sauvegardes, paquets) : jamais versionnées…
+# Dépendances et produits de construction
+node_modules/
+mobile/dist/
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+dist/
+telechargements/*.apk
+telechargements/larka.json
 *.zip
-*.tar.gz
-# … sauf la démonstration livrée avec Larka.
 !demo/sauvegarde-demo-Larkaville.zip
 
-# Construction et environnement local.
-/dist/
+# PHP posé par Larka.cmd sous Windows
 /php/
-node_modules/
+
+# Divers
+.DS_Store
+Thumbs.db
+*.swp
+*.md.bak

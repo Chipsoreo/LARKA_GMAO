@@ -1,0 +1,1524 @@
+{
+ "identifiant": "larka.transports-idf",
+ "format": "declaratif/1",
+ "nom": "Transports en Île-de-France",
+ "version": "1.1.0",
+ "auteur": "Larka",
+ "description": "Itinéraires d'un point A à un point B (avec étape), prochains passages en temps réel, arrêts autour d'une adresse sur la carte, info trafic et statistiques de fréquentation. Utilise deux API du catalogue vérifié, à ajouter dans Configuration → API → Ajouter depuis le catalogue : « Île-de-France Mobilités (PRIM) » (clé gratuite PRIM) et « RATP — données ouvertes » (sans clé). Leur nom importe peu : le module les reconnaît à leur adresse.",
+ "api_min": "1.6",
+ "apis": {
+  "prim": {
+   "nom": "Île-de-France Mobilités (PRIM)",
+   "libelle": "Île-de-France Mobilités (PRIM)",
+   "catalogue": "idfm-prim"
+  },
+  "ratp": {
+   "nom": "RATP — données ouvertes",
+   "libelle": "RATP — données ouvertes",
+   "catalogue": "ratp-opendata"
+  }
+ },
+ "pages": [
+  {
+   "cle": "itineraire",
+   "titre": "Itinéraire",
+   "icone": "map",
+   "roles": [
+    "Admin",
+    "Gestionnaire",
+    "Visionneur",
+    "Demandeur"
+   ],
+   "vue": {
+    "type": "api",
+    "description": "Trajet en transports en commun d'un point à un autre, avec une étape si vous voulez. Saisissez une gare, une station ou une adresse — ou cliquez sur la carte pour placer le départ, l'arrivée ou l'étape. Choisissez l'heure, la préférence (rapide, moins de correspondances, moins de marche), le moyen de rejoindre le premier arrêt et ce qu'il faut éviter.",
+    "variables": [
+     {
+      "cle": "depart",
+      "libelle": "Départ",
+      "type": "texte",
+      "defaut": "Gare de Lyon",
+      "exemple": "Gare, station ou adresse",
+      "obligatoire": true
+     },
+     {
+      "cle": "arrivee",
+      "libelle": "Arrivée",
+      "type": "texte",
+      "defaut": "La Défense",
+      "exemple": "Gare, station ou adresse",
+      "obligatoire": true
+     },
+     {
+      "cle": "via",
+      "libelle": "En passant par (facultatif)",
+      "type": "texte",
+      "exemple": "Châtelet"
+     },
+     {
+      "cle": "quand",
+      "libelle": "Heure",
+      "type": "choix",
+      "defaut": "Partir à",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "Partir à",
+        "valeur": "departure"
+       },
+       {
+        "libelle": "Arriver avant",
+        "valeur": "arrival"
+       }
+      ]
+     },
+     {
+      "cle": "jour",
+      "libelle": "Jour (vide : maintenant)",
+      "type": "date"
+     },
+     {
+      "cle": "heure",
+      "libelle": "Heure (HH:MM)",
+      "type": "texte",
+      "exemple": "08:30"
+     },
+     {
+      "cle": "preference",
+      "libelle": "Préférence",
+      "type": "choix",
+      "defaut": "Le plus rapide",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "Le plus rapide",
+        "valeurs": {
+         "transferts": "",
+         "marche": ""
+        }
+       },
+       {
+        "libelle": "Moins de correspondances (1 au plus)",
+        "valeurs": {
+         "transferts": "1",
+         "marche": ""
+        }
+       },
+       {
+        "libelle": "Sans correspondance",
+        "valeurs": {
+         "transferts": "0",
+         "marche": ""
+        }
+       },
+       {
+        "libelle": "Moins de marche (5 min au plus)",
+        "valeurs": {
+         "transferts": "",
+         "marche": "300"
+        }
+       }
+      ]
+     },
+     {
+      "cle": "acces",
+      "libelle": "Pour rejoindre les transports",
+      "type": "choix",
+      "defaut": "À pied",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "À pied",
+        "valeurs": {
+         "premier": "walking",
+         "dernier": "walking"
+        }
+       },
+       {
+        "libelle": "À vélo",
+        "valeurs": {
+         "premier": "bike",
+         "dernier": "walking"
+        }
+       },
+       {
+        "libelle": "En Vélib'",
+        "valeurs": {
+         "premier": "bss",
+         "dernier": "bss"
+        }
+       },
+       {
+        "libelle": "En voiture (parking relais)",
+        "valeurs": {
+         "premier": "car",
+         "dernier": "walking"
+        }
+       }
+      ]
+     },
+     {
+      "cle": "eviter",
+      "libelle": "Éviter",
+      "type": "choix",
+      "defaut": "Rien",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "Rien",
+        "valeur": ""
+       },
+       {
+        "libelle": "Le bus",
+        "valeur": "physical_mode:Bus"
+       },
+       {
+        "libelle": "Le RER",
+        "valeur": "physical_mode:RapidTransit"
+       },
+       {
+        "libelle": "Le tramway",
+        "valeur": "physical_mode:Tramway"
+       },
+       {
+        "libelle": "Le train (Transilien)",
+        "valeur": "physical_mode:LocalTrain"
+       },
+       {
+        "libelle": "Le métro",
+        "valeur": "physical_mode:Metro"
+       }
+      ]
+     },
+     {
+      "cle": "fauteuil",
+      "libelle": "Accessibilité",
+      "type": "choix",
+      "defaut": "Standard",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "Standard",
+        "valeur": ""
+       },
+       {
+        "libelle": "Fauteuil roulant",
+        "valeur": "true"
+       }
+      ]
+     },
+     {
+      "cle": "nombre",
+      "libelle": "Trajets proposés",
+      "type": "choix",
+      "defaut": "5",
+      "obligatoire": true,
+      "valeurs": [
+       "3",
+       "5",
+       "8"
+      ]
+     },
+     {
+      "cle": "depart_id",
+      "libelle": "Départ choisi",
+      "type": "texte",
+      "masquee": true,
+      "defaut_depuis": "pa.places.0.id"
+     },
+     {
+      "cle": "arrivee_id",
+      "libelle": "Arrivée choisie",
+      "type": "texte",
+      "masquee": true,
+      "defaut_depuis": "pb.places.0.id"
+     },
+     {
+      "cle": "via_id",
+      "libelle": "Étape choisie",
+      "type": "texte",
+      "masquee": true,
+      "defaut_depuis": "pv.places.0.id"
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "pa",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/places",
+      "parametres": {
+       "q": "{{depart}}",
+       "count": "1"
+      },
+      "si": {
+       "variable": "depart_id",
+       "rempli": false
+      }
+     },
+     {
+      "cle": "pb",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/places",
+      "parametres": {
+       "q": "{{arrivee}}",
+       "count": "1"
+      },
+      "si": {
+       "variable": "arrivee_id",
+       "rempli": false
+      }
+     },
+     {
+      "cle": "pv",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/places",
+      "parametres": {
+       "q": "{{via}}",
+       "count": "1"
+      },
+      "si": [
+       {
+        "variable": "via",
+        "rempli": true
+       },
+       {
+        "variable": "via_id",
+        "rempli": false
+       }
+      ]
+     },
+     {
+      "cle": "direct",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/journeys",
+      "parametres": {
+       "from": "{{depart_id}}",
+       "to": "{{arrivee_id}}",
+       "count": "{{nombre}}",
+       "datetime": "{{jour}}T{{heure}}",
+       "datetime_represents": "{{quand}}",
+       "max_nb_transfers": "{{preference.transferts}}",
+       "max_walking_duration_to_pt": "{{preference.marche}}",
+       "first_section_mode[]": "{{acces.premier}}",
+       "last_section_mode[]": "{{acces.dernier}}",
+       "forbidden_uris[]": "{{eviter}}",
+       "wheelchair": "{{fauteuil}}",
+       "data_freshness": "realtime"
+      },
+      "si": {
+       "variable": "via",
+       "rempli": false
+      }
+     },
+     {
+      "cle": "etape1",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/journeys",
+      "parametres": {
+       "from": "{{depart_id}}",
+       "to": "{{via_id}}",
+       "count": "{{nombre}}",
+       "datetime": "{{jour}}T{{heure}}",
+       "datetime_represents": "{{quand}}",
+       "max_nb_transfers": "{{preference.transferts}}",
+       "max_walking_duration_to_pt": "{{preference.marche}}",
+       "first_section_mode[]": "{{acces.premier}}",
+       "last_section_mode[]": "{{acces.dernier}}",
+       "forbidden_uris[]": "{{eviter}}",
+       "wheelchair": "{{fauteuil}}",
+       "data_freshness": "realtime"
+      },
+      "si": {
+       "variable": "via",
+       "rempli": true
+      }
+     },
+     {
+      "cle": "etape2",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/journeys",
+      "parametres": {
+       "from": "{{via_id}}",
+       "to": "{{arrivee_id}}",
+       "count": "{{nombre}}",
+       "datetime": "{{etape1.journeys.0.arrival_date_time}}",
+       "datetime_represents": "departure",
+       "max_nb_transfers": "{{preference.transferts}}",
+       "max_walking_duration_to_pt": "{{preference.marche}}",
+       "first_section_mode[]": "{{acces.premier}}",
+       "last_section_mode[]": "{{acces.dernier}}",
+       "forbidden_uris[]": "{{eviter}}",
+       "wheelchair": "{{fauteuil}}",
+       "data_freshness": "realtime"
+      },
+      "si": {
+       "variable": "via",
+       "rempli": true
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "valeurs",
+      "titre": "Meilleur trajet",
+      "requete": "direct",
+      "base": "journeys.0",
+      "champs": [
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "nb_transfers",
+        "libelle": "Correspondances",
+        "format": "nombre"
+       },
+       {
+        "chemin": "durations.walking",
+        "libelle": "Marche",
+        "format": "duree"
+       },
+       {
+        "chemin": "co2_emission.value",
+        "libelle": "CO₂",
+        "unite": "g",
+        "format": "nombre"
+       }
+      ]
+     },
+     {
+      "type": "carte",
+      "titre": "Trajet — cliquez sur la carte pour placer le départ, l'arrivée ou une étape",
+      "requete": "direct",
+      "liste": "journeys.0.sections",
+      "trace": "geojson",
+      "couleur": "display_informations.color",
+      "libelle": "display_informations.label",
+      "hauteur": 420,
+      "pointer": [
+       {
+        "libelle": "Départ",
+        "variable": "depart_id",
+        "texte": "depart"
+       },
+       {
+        "libelle": "Arrivée",
+        "variable": "arrivee_id",
+        "texte": "arrivee"
+       },
+       {
+        "libelle": "Étape",
+        "variable": "via_id",
+        "texte": "via"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Étapes",
+      "requete": "direct",
+      "liste": "journeys.0.sections",
+      "max": 40,
+      "colonnes": [
+       {
+        "chemin": "display_informations.code",
+        "libelle": "Ligne",
+        "couleur": "display_informations.color"
+       },
+       {
+        "chemin": "display_informations.commercial_mode",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "mode",
+        "libelle": "À pied / vélo"
+       },
+       {
+        "chemin": "from.name",
+        "libelle": "De"
+       },
+       {
+        "chemin": "to.name",
+        "libelle": "À"
+       },
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "display_informations.direction",
+        "libelle": "Direction"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Trajets proposés (du plus rapide au plus lent selon la préférence)",
+      "requete": "direct",
+      "liste": "journeys",
+      "max": 8,
+      "colonnes": [
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "nb_transfers",
+        "libelle": "Correspondances",
+        "format": "nombre"
+       },
+       {
+        "chemin": "durations.walking",
+        "libelle": "Marche",
+        "format": "duree"
+       },
+       {
+        "chemin": "type",
+        "libelle": "Profil"
+       },
+       {
+        "chemin": "co2_emission.value",
+        "libelle": "CO₂",
+        "unite": "g",
+        "format": "nombre"
+       }
+      ]
+     },
+     {
+      "type": "valeurs",
+      "titre": "1ʳᵉ partie : départ → étape",
+      "requete": "etape1",
+      "base": "journeys.0",
+      "champs": [
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "nb_transfers",
+        "libelle": "Correspondances",
+        "format": "nombre"
+       },
+       {
+        "chemin": "durations.walking",
+        "libelle": "Marche",
+        "format": "duree"
+       },
+       {
+        "chemin": "co2_emission.value",
+        "libelle": "CO₂",
+        "unite": "g",
+        "format": "nombre"
+       }
+      ]
+     },
+     {
+      "type": "carte",
+      "titre": "Trajet jusqu'à l'étape — cliquez pour déplacer un point",
+      "requete": "etape1",
+      "liste": "journeys.0.sections",
+      "trace": "geojson",
+      "couleur": "display_informations.color",
+      "libelle": "display_informations.label",
+      "hauteur": 420,
+      "pointer": [
+       {
+        "libelle": "Départ",
+        "variable": "depart_id",
+        "texte": "depart"
+       },
+       {
+        "libelle": "Arrivée",
+        "variable": "arrivee_id",
+        "texte": "arrivee"
+       },
+       {
+        "libelle": "Étape",
+        "variable": "via_id",
+        "texte": "via"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Étapes",
+      "requete": "etape1",
+      "liste": "journeys.0.sections",
+      "max": 40,
+      "colonnes": [
+       {
+        "chemin": "display_informations.code",
+        "libelle": "Ligne",
+        "couleur": "display_informations.color"
+       },
+       {
+        "chemin": "display_informations.commercial_mode",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "mode",
+        "libelle": "À pied / vélo"
+       },
+       {
+        "chemin": "from.name",
+        "libelle": "De"
+       },
+       {
+        "chemin": "to.name",
+        "libelle": "À"
+       },
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "display_informations.direction",
+        "libelle": "Direction"
+       }
+      ]
+     },
+     {
+      "type": "valeurs",
+      "titre": "2ᵉ partie : étape → arrivée",
+      "requete": "etape2",
+      "base": "journeys.0",
+      "champs": [
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "nb_transfers",
+        "libelle": "Correspondances",
+        "format": "nombre"
+       },
+       {
+        "chemin": "durations.walking",
+        "libelle": "Marche",
+        "format": "duree"
+       },
+       {
+        "chemin": "co2_emission.value",
+        "libelle": "CO₂",
+        "unite": "g",
+        "format": "nombre"
+       }
+      ]
+     },
+     {
+      "type": "carte",
+      "titre": "",
+      "requete": "etape2",
+      "liste": "journeys.0.sections",
+      "trace": "geojson",
+      "couleur": "display_informations.color",
+      "libelle": "display_informations.label",
+      "hauteur": 420
+     },
+     {
+      "type": "tableau",
+      "titre": "Étapes",
+      "requete": "etape2",
+      "liste": "journeys.0.sections",
+      "max": 40,
+      "colonnes": [
+       {
+        "chemin": "display_informations.code",
+        "libelle": "Ligne",
+        "couleur": "display_informations.color"
+       },
+       {
+        "chemin": "display_informations.commercial_mode",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "mode",
+        "libelle": "À pied / vélo"
+       },
+       {
+        "chemin": "from.name",
+        "libelle": "De"
+       },
+       {
+        "chemin": "to.name",
+        "libelle": "À"
+       },
+       {
+        "chemin": "departure_date_time",
+        "libelle": "Départ",
+        "format": "heure"
+       },
+       {
+        "chemin": "arrival_date_time",
+        "libelle": "Arrivée",
+        "format": "heure"
+       },
+       {
+        "chemin": "duration",
+        "libelle": "Durée",
+        "format": "duree"
+       },
+       {
+        "chemin": "display_informations.direction",
+        "libelle": "Direction"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cle": "passages",
+   "titre": "Prochains passages",
+   "icone": "clock",
+   "roles": [
+    "Admin",
+    "Gestionnaire",
+    "Visionneur",
+    "Demandeur"
+   ],
+   "vue": {
+    "type": "api",
+    "description": "Cherchez une station ou un arrêt, choisissez-le sur la carte : prochains départs en temps réel et perturbations.",
+    "variables": [
+     {
+      "cle": "lieu",
+      "libelle": "Station ou arrêt",
+      "type": "texte",
+      "defaut": "Châtelet",
+      "exemple": "Gare de Lyon, République…",
+      "obligatoire": true
+     },
+     {
+      "cle": "arret",
+      "libelle": "Arrêt choisi",
+      "type": "texte",
+      "masquee": true,
+      "defaut_depuis": "arrets.places.0.id"
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "arrets",
+      "methode": "GET",
+      "chemin": "/v2/navitia/places",
+      "parametres": {
+       "q": "{{lieu}}",
+       "type[]": "stop_area",
+       "count": "20"
+      },
+      "api": "prim"
+     },
+     {
+      "cle": "departs",
+      "methode": "GET",
+      "chemin": "/v2/navitia/stop_areas/{{arret}}/departures",
+      "parametres": {
+       "count": "30",
+       "data_freshness": "realtime",
+       "depth": "1"
+      },
+      "api": "prim"
+     }
+    ],
+    "blocs": [
+     {
+      "type": "carte",
+      "titre": "Arrêts trouvés — cliquez pour voir les départs",
+      "requete": "arrets",
+      "liste": "places",
+      "lat": "stop_area.coord.lat",
+      "lon": "stop_area.coord.lon",
+      "libelle": "name",
+      "info": "stop_area.administrative_regions.0.name",
+      "action": {
+       "variable": "arret",
+       "chemin": "id"
+      },
+      "hauteur": 380,
+      "zoom": 15
+     },
+     {
+      "type": "valeurs",
+      "titre": "",
+      "requete": "departs",
+      "base": "departures.0.stop_point.stop_area",
+      "champs": [
+       {
+        "chemin": "name",
+        "libelle": "Arrêt"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Prochains départs",
+      "requete": "departs",
+      "liste": "departures",
+      "max": 30,
+      "colonnes": [
+       {
+        "chemin": "display_informations.code",
+        "libelle": "Ligne",
+        "couleur": "display_informations.color"
+       },
+       {
+        "chemin": "display_informations.commercial_mode",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "display_informations.direction",
+        "libelle": "Direction"
+       },
+       {
+        "chemin": "stop_date_time.departure_date_time",
+        "libelle": "Départ",
+        "format": "delai"
+       },
+       {
+        "chemin": "stop_date_time.departure_date_time",
+        "libelle": "Heure",
+        "format": "heure"
+       },
+       {
+        "chemin": "stop_point.name",
+        "libelle": "Quai"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Perturbations",
+      "requete": "departs",
+      "liste": "disruptions",
+      "max": 10,
+      "colonnes": [
+       {
+        "chemin": "severity.name",
+        "libelle": "Gravité"
+       },
+       {
+        "chemin": "messages.0.text",
+        "libelle": "Message"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cle": "autour",
+   "titre": "Autour d'une adresse",
+   "icone": "map-pin",
+   "roles": [
+    "Admin",
+    "Gestionnaire",
+    "Visionneur",
+    "Demandeur"
+   ],
+   "vue": {
+    "type": "api",
+    "description": "Les arrêts proches d'une adresse, sur la carte et par distance ; cliquez un arrêt pour ses prochains départs.",
+    "variables": [
+     {
+      "cle": "adresse",
+      "libelle": "Adresse",
+      "type": "texte",
+      "defaut": "Place de la République, Paris",
+      "obligatoire": true
+     },
+     {
+      "cle": "rayon",
+      "libelle": "Rayon",
+      "type": "choix",
+      "defaut": "500 m",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "300 m",
+        "valeur": "300"
+       },
+       {
+        "libelle": "500 m",
+        "valeur": "500"
+       },
+       {
+        "libelle": "1 km",
+        "valeur": "1000"
+       }
+      ]
+     },
+     {
+      "cle": "arret",
+      "libelle": "Arrêt choisi",
+      "type": "texte",
+      "masquee": true,
+      "defaut_depuis": "proches.places_nearby.0.id"
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "geo",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/places",
+      "parametres": {
+       "q": "{{adresse}}",
+       "type[]": "address",
+       "count": "1"
+      }
+     },
+     {
+      "cle": "proches",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/coords/{{geo.places.0.address.coord.lon}};{{geo.places.0.address.coord.lat}}/places_nearby",
+      "parametres": {
+       "type[]": "stop_area",
+       "distance": "{{rayon}}",
+       "count": "40"
+      }
+     },
+     {
+      "cle": "departs",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/stop_areas/{{arret}}/departures",
+      "parametres": {
+       "count": "20",
+       "data_freshness": "realtime",
+       "depth": "1"
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "carte",
+      "titre": "Arrêts à proximité — cliquez pour voir les départs",
+      "requete": "proches",
+      "liste": "places_nearby",
+      "lat": "stop_area.coord.lat",
+      "lon": "stop_area.coord.lon",
+      "libelle": "name",
+      "info": "distance",
+      "action": {
+       "variable": "arret",
+       "chemin": "id"
+      },
+      "hauteur": 380,
+      "zoom": 16
+     },
+     {
+      "type": "tableau",
+      "titre": "Prochains départs",
+      "requete": "departs",
+      "liste": "departures",
+      "max": 20,
+      "colonnes": [
+       {
+        "chemin": "display_informations.code",
+        "libelle": "Ligne",
+        "couleur": "display_informations.color"
+       },
+       {
+        "chemin": "display_informations.commercial_mode",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "display_informations.direction",
+        "libelle": "Direction"
+       },
+       {
+        "chemin": "stop_date_time.departure_date_time",
+        "libelle": "Départ",
+        "format": "delai"
+       },
+       {
+        "chemin": "stop_date_time.departure_date_time",
+        "libelle": "Heure",
+        "format": "heure"
+       },
+       {
+        "chemin": "stop_point.name",
+        "libelle": "Quai"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Arrêts à proximité",
+      "requete": "proches",
+      "liste": "places_nearby",
+      "max": 40,
+      "colonnes": [
+       {
+        "chemin": "name",
+        "libelle": "Arrêt"
+       },
+       {
+        "chemin": "distance",
+        "libelle": "Distance",
+        "unite": "m",
+        "format": "nombre"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cle": "trafic",
+   "titre": "Info trafic",
+   "icone": "siren",
+   "roles": [
+    "Admin",
+    "Gestionnaire",
+    "Visionneur",
+    "Demandeur"
+   ],
+   "vue": {
+    "type": "api",
+    "description": "Perturbations en cours sur le réseau d'Île-de-France : lignes touchées, gravité, causes et messages.",
+    "variables": [
+     {
+      "cle": "mode",
+      "libelle": "Réseau",
+      "type": "choix",
+      "defaut": "Tout le réseau",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "Tout le réseau",
+        "valeur": ""
+       },
+       {
+        "libelle": "Métro",
+        "valeur": "physical_mode:Metro"
+       },
+       {
+        "libelle": "RER",
+        "valeur": "physical_mode:RapidTransit"
+       },
+       {
+        "libelle": "Transilien",
+        "valeur": "physical_mode:LocalTrain"
+       },
+       {
+        "libelle": "Tramway",
+        "valeur": "physical_mode:Tramway"
+       },
+       {
+        "libelle": "Bus",
+        "valeur": "physical_mode:Bus"
+       }
+      ]
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "lr",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/line_reports/line_reports",
+      "parametres": {
+       "count": "200"
+      },
+      "si": {
+       "variable": "mode",
+       "valeurs": [
+        "Tout le réseau"
+       ]
+      }
+     },
+     {
+      "cle": "lrm",
+      "api": "prim",
+      "methode": "GET",
+      "chemin": "/v2/navitia/line_reports/physical_modes/{{mode}}/line_reports",
+      "parametres": {
+       "count": "200"
+      },
+      "si": {
+       "variable": "mode",
+       "valeurs": [
+        "Métro",
+        "RER",
+        "Transilien",
+        "Tramway",
+        "Bus"
+       ]
+      }
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "",
+      "requete": "lr",
+      "liste": "line_reports",
+      "indicateurs": [
+       {
+        "libelle": "Lignes touchées",
+        "agregat": "nombre",
+        "chemin": "",
+        "format": "entier"
+       },
+       {
+        "libelle": "Perturbations",
+        "agregat": "nombre",
+        "chemin": "",
+        "requete": "lr",
+        "liste": "disruptions",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Perturbations par gravité",
+      "requete": "lr",
+      "liste": "disruptions",
+      "forme": "barres_horizontales",
+      "x": "severity.name",
+      "regrouper": true,
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "",
+        "libelle": "Perturbations"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Lignes touchées par mode",
+      "requete": "lr",
+      "liste": "line_reports",
+      "forme": "anneau",
+      "x": "line.commercial_mode.name",
+      "regrouper": true,
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "",
+        "libelle": "Lignes"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Lignes touchées",
+      "requete": "lr",
+      "liste": "line_reports",
+      "max": 200,
+      "colonnes": [
+       {
+        "chemin": "line.code",
+        "libelle": "Ligne",
+        "couleur": "line.color"
+       },
+       {
+        "chemin": "line.commercial_mode.name",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "line.name",
+        "libelle": "Nom"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Messages",
+      "requete": "lr",
+      "liste": "disruptions",
+      "max": 200,
+      "colonnes": [
+       {
+        "chemin": "severity.name",
+        "libelle": "Gravité"
+       },
+       {
+        "chemin": "cause",
+        "libelle": "Cause"
+       },
+       {
+        "chemin": "messages.0.text",
+        "libelle": "Message"
+       },
+       {
+        "chemin": "application_periods.0.end",
+        "libelle": "Jusqu'au",
+        "format": "date"
+       }
+      ]
+     },
+     {
+      "type": "statistiques",
+      "titre": "",
+      "requete": "lrm",
+      "liste": "line_reports",
+      "indicateurs": [
+       {
+        "libelle": "Lignes touchées",
+        "agregat": "nombre",
+        "chemin": "",
+        "format": "entier"
+       },
+       {
+        "libelle": "Perturbations",
+        "agregat": "nombre",
+        "chemin": "",
+        "requete": "lrm",
+        "liste": "disruptions",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Perturbations par gravité",
+      "requete": "lrm",
+      "liste": "disruptions",
+      "forme": "barres_horizontales",
+      "x": "severity.name",
+      "regrouper": true,
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "",
+        "libelle": "Perturbations"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Lignes touchées par mode",
+      "requete": "lrm",
+      "liste": "line_reports",
+      "forme": "anneau",
+      "x": "line.commercial_mode.name",
+      "regrouper": true,
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "",
+        "libelle": "Lignes"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Lignes touchées",
+      "requete": "lrm",
+      "liste": "line_reports",
+      "max": 200,
+      "colonnes": [
+       {
+        "chemin": "line.code",
+        "libelle": "Ligne",
+        "couleur": "line.color"
+       },
+       {
+        "chemin": "line.commercial_mode.name",
+        "libelle": "Mode"
+       },
+       {
+        "chemin": "line.name",
+        "libelle": "Nom"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Messages",
+      "requete": "lrm",
+      "liste": "disruptions",
+      "max": 200,
+      "colonnes": [
+       {
+        "chemin": "severity.name",
+        "libelle": "Gravité"
+       },
+       {
+        "chemin": "cause",
+        "libelle": "Cause"
+       },
+       {
+        "chemin": "messages.0.text",
+        "libelle": "Message"
+       },
+       {
+        "chemin": "application_periods.0.end",
+        "libelle": "Jusqu'au",
+        "format": "date"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cle": "statistiques",
+   "titre": "Statistiques",
+   "icone": "chart-column",
+   "roles": [
+    "Admin",
+    "Gestionnaire",
+    "Visionneur",
+    "Demandeur"
+   ],
+   "vue": {
+    "type": "api",
+    "description": "Entrants directs par station du réseau ferré RATP (métro, RER), une année au choix. Source : data.ratp.fr.",
+    "variables": [
+     {
+      "cle": "annee",
+      "libelle": "Année",
+      "type": "choix",
+      "defaut": "2021",
+      "valeurs": [
+       {
+        "libelle": "2021",
+        "valeur": "trafic-annuel-entrant-par-station-du-reseau-ferre-2021"
+       },
+       {
+        "libelle": "2020",
+        "valeur": "trafic-annuel-entrant-par-station-du-reseau-ferre-2020"
+       },
+       {
+        "libelle": "2019",
+        "valeur": "trafic-annuel-entrant-par-station-du-reseau-ferre-2019"
+       }
+      ]
+     },
+     {
+      "cle": "nombre",
+      "libelle": "Stations",
+      "type": "choix",
+      "defaut": "30",
+      "valeurs": [
+       "10",
+       "30",
+       "100"
+      ]
+     },
+     {
+      "cle": "reseau",
+      "libelle": "Réseau",
+      "type": "choix",
+      "defaut": "Métro et RER",
+      "obligatoire": true,
+      "valeurs": [
+       {
+        "libelle": "Métro et RER",
+        "valeur": ""
+       },
+       {
+        "libelle": "Métro",
+        "valeur": "reseau=\"Métro\""
+       },
+       {
+        "libelle": "RER",
+        "valeur": "reseau=\"RER\""
+       }
+      ]
+     }
+    ],
+    "requetes": [
+     {
+      "cle": "trafic",
+      "methode": "GET",
+      "chemin": "/catalog/datasets/{{annee}}/records",
+      "parametres": {
+       "order_by": "trafic desc",
+       "limit": "{{nombre}}",
+       "where": "{{reseau}}"
+      },
+      "api": "ratp"
+     }
+    ],
+    "blocs": [
+     {
+      "type": "statistiques",
+      "titre": "",
+      "requete": "trafic",
+      "liste": "results",
+      "indicateurs": [
+       {
+        "libelle": "Entrants (stations affichées)",
+        "agregat": "somme",
+        "chemin": "trafic",
+        "format": "entier"
+       },
+       {
+        "libelle": "Moyenne par station",
+        "agregat": "moyenne",
+        "chemin": "trafic",
+        "format": "entier"
+       },
+       {
+        "libelle": "Station la plus fréquentée",
+        "agregat": "max",
+        "chemin": "trafic",
+        "format": "entier"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Stations les plus fréquentées",
+      "requete": "trafic",
+      "liste": "results",
+      "forme": "barres_horizontales",
+      "x": "station",
+      "format": "entier",
+      "max": 100,
+      "series": [
+       {
+        "chemin": "trafic",
+        "libelle": "Entrants"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Entrants par réseau",
+      "requete": "trafic",
+      "liste": "results",
+      "forme": "anneau",
+      "x": "reseau",
+      "regrouper": true,
+      "format": "entier",
+      "series": [
+       {
+        "chemin": "trafic",
+        "libelle": "Entrants"
+       }
+      ]
+     },
+     {
+      "type": "graphique",
+      "titre": "Entrants par ville",
+      "requete": "trafic",
+      "liste": "results",
+      "forme": "barres",
+      "x": "ville",
+      "regrouper": true,
+      "format": "entier",
+      "max": 20,
+      "series": [
+       {
+        "chemin": "trafic",
+        "libelle": "Entrants"
+       }
+      ]
+     },
+     {
+      "type": "tableau",
+      "titre": "Stations",
+      "requete": "trafic",
+      "liste": "results",
+      "max": 100,
+      "colonnes": [
+       {
+        "chemin": "rang",
+        "libelle": "Rang",
+        "format": "nombre"
+       },
+       {
+        "chemin": "station",
+        "libelle": "Station"
+       },
+       {
+        "chemin": "reseau",
+        "libelle": "Réseau"
+       },
+       {
+        "chemin": "trafic",
+        "libelle": "Entrants",
+        "format": "nombre"
+       },
+       {
+        "chemin": "ville",
+        "libelle": "Ville"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1549,17 +1549,38 @@ function cmd_maj(array $o, array $args): int
         }
         $zip = $meilleur;
     }
-    if ($zip === null || !is_file($zip)) {
-        alerte("Archive introuvable. Usage : Larka.cmd maj LARKA_GMAO-x.y.z.zip [--sans-signature] [--reinstaller]");
+    // Lancé depuis la nouvelle version décompressée, avec --cible : on applique CE dossier.
+    $dossier = ($cible !== null && ($args[0] ?? null) === null) ? LK_RACINE : null;
+    if ($dossier === null && ($zip === null || !is_file($zip)) && lk_interactif()) {
+        // Rien trouvé : on demande. Un dossier = l'installation à mettre à jour avec celui-ci.
+        echo "\n  Faites glisser ici l'archive LARKA_GMAO-x.y.z.zip,\n"
+           . "  ou le DOSSIER de l'installation à mettre à jour avec cette version-ci, puis Entrée.\n";
+        $rep = trim(trim(demander('  Chemin :', '')), "\"' ");
+        if ($rep !== '' && is_dir($rep) && is_file($rep . '/api/index.php')) {
+            $cible = realpath($rep) ?: $rep;
+            if ($cible === realpath(LK_RACINE)) { alerte("C'est ce dossier-ci : rien à appliquer."); return 2; }
+            $dossier = LK_RACINE;
+        } elseif ($rep !== '' && is_file($rep)) {
+            $zip = $rep;
+        }
+    }
+    if ($dossier === null && ($zip === null || !is_file($zip))) {
+        alerte("Archive introuvable. Usage : Larka.cmd maj LARKA_GMAO-x.y.z.zip [--sans-signature] [--reinstaller]\n"
+             . "    ou, depuis la nouvelle version décompressée : Larka.cmd maj --cible <dossier de l'installation>");
         return 2;
     }
-    $zip = realpath($zip) ?: $zip;
-    titre('Larka — mise à jour depuis une archive');
-    info('Archive : ' . lk_aff($zip));
+    if ($dossier !== null) {
+        titre('Larka — mise à jour depuis ce dossier');
+        info('Nouvelle version : ' . lk_aff($dossier));
+    } else {
+        $zip = realpath($zip) ?: $zip;
+        titre('Larka — mise à jour depuis une archive');
+        info('Archive : ' . lk_aff($zip));
+    }
     if ($cible) info('Installation : ' . lk_aff($cible));
     $enMarche = $cible ? null : lk_en_marche();
     if ($enMarche) { info('Arrêt de Larka pendant la mise à jour…'); cmd_arreter($o); }
-    $cmd = lk_commande_php(['api/outils/mise-a-jour.php', '--archive', $zip]);
+    $cmd = lk_commande_php($dossier !== null ? ['api/outils/mise-a-jour.php', '--dossier', $dossier] : ['api/outils/mise-a-jour.php', '--archive', $zip]);
     if ($cible) { $cmd[] = '--racine'; $cmd[] = $cible; }
     foreach (['sans-signature', 'reinstaller'] as $opt) if (!empty($o[$opt])) $cmd[] = '--' . $opt;
     if (!empty($o['oui'])) $cmd[] = '--oui';
@@ -1569,6 +1590,13 @@ function cmd_maj(array $o, array $args): int
     else ok('Mise à jour terminée — config.json, .env, data\\ et les réglages des modules sont intacts.');
     if ($enMarche) return cmd_demarrer($o);
     return $code === 0 ? 0 : 1;
+}
+
+/** Arrête puis relance Larka : même adresse (retenue dans config.json), code relu. */
+function cmd_redemarrer(array $o): int
+{
+    if (lk_en_marche()) cmd_arreter($o);
+    return cmd_demarrer($o);
 }
 
 function cmd_raccourci(array $o): int
@@ -1687,7 +1715,9 @@ function cmd_aide(): int
         ['installer',              'prépare la configuration sans démarrer'],
         ['php [archive.zip]',      'installe ou met à jour PHP (archive locale acceptée)'],
         ['maj [LARKA_GMAO-x.y.z.zip]', 'met Larka à jour sans toucher config.json, .env ni data'],
-        ['  --cible <dossier>',    "installation à mettre à jour (défaut : celle-ci)"],
+        ['  --cible <dossier>',    "installation à mettre à jour (défaut : celle-ci) ; sans archive,"],
+        ['  ',                     "  c'est CE dossier (la nouvelle version décompressée) qui est appliqué"],
+        ['redemarrer',             'arrête puis redémarre Larka à la même adresse'],
         ['  --sans-signature',     'archive non signée (provenance sûre)'],
         ['aide',                   'cette aide'],
         ['-y, --oui',              'répond « oui » à tout (accepte aussi la licence)'],
@@ -1716,6 +1746,8 @@ function cmd_menu(array $o): int
         echo "   6  Diagnostic\n";
         echo "   7  Ouvrir le dossier de Larka\n";
         echo "   8  Mettre PHP à jour\n";
+        echo "   9  Mettre Larka à jour (archive .zip, ou cette version vers une autre installation)\n";
+        if ($m) echo "   r  Redémarrer Larka (même adresse)\n";
         echo "   0  Quitter\n\n";
         switch (demander('  Votre choix :', '0')) {
             case '1': return cmd_demarrer(['local' => true] + $o);
@@ -1729,6 +1761,10 @@ function cmd_menu(array $o): int
                 else info(LK_RACINE);
                 break;
             case '8': return LK_SORTIE_MAJ_PHP;
+            case '9': cmd_maj($o, []); break;
+            case 'r': case 'R':
+                if (!$m) { alerte('Larka ne tourne pas.'); break; }
+                return cmd_redemarrer($o);
             case '0': case 'q': return 0;
             default: alerte('Choix inconnu.');
         }
@@ -1761,6 +1797,7 @@ $alias = [
     'démo' => 'demo', 'demonstration' => 'demo', 'install' => 'installer', 'setup' => 'installer',
     'doctor' => 'diagnostic', 'help' => 'aide', 'shortcut' => 'raccourci',
     'update' => 'maj', 'mise-a-jour' => 'maj', 'mettre-a-jour' => 'maj',
+    'restart' => 'redemarrer', 'redémarrer' => 'redemarrer', 'relancer' => 'redemarrer',
     'demo-connect' => 'connect-demo', 'connect-démo' => 'connect-demo',
 ];
 $commande = $alias[$commande] ?? $commande;
@@ -1772,6 +1809,7 @@ exit(match ($commande) {
     'connect-demo' => cmd_connect_demo($options, $arguments),
     'maj'        => cmd_maj($options, $arguments),
     'arreter'    => cmd_arreter($options),
+    'redemarrer' => cmd_redemarrer($options),
     'etat'       => cmd_etat($options),
     'raccourci'  => cmd_raccourci($options),
     'diagnostic' => cmd_diagnostic($options),

@@ -394,8 +394,9 @@ const FacturesApi = {
 const IntervFacturesApi = {
   getAll:  (intervId)       => apiRequest(`interv_factures&interv_id=${intervId}`),
   create:  (intervId, data) => apiRequest(`interv_factures&interv_id=${intervId}`, 'POST', data),
-  update:  (id, data)       => apiRequest('interv_factures', 'PUT', data, id),
-  delete:  (id)             => apiRequest('interv_factures', 'DELETE', null, id),
+  // La ligne est désignée AVEC son intervention : le serveur refuse (404) une ligne d'une autre intervention.
+  update:  (intervId, id, data) => apiRequest(`interv_factures&interv_id=${encodeURIComponent(intervId)}`, 'PUT', data, id),
+  delete:  (intervId, id)       => apiRequest(`interv_factures&interv_id=${encodeURIComponent(intervId)}`, 'DELETE', null, id),
   // Lier une facture à une intervention CHOISIE (body: factureId, interventionId, montantLigne)
   link:    (data)           => apiRequest('facture_link', 'POST', data),
 };

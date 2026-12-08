@@ -1,0 +1,760 @@
+{
+  "identifiant": "larka.meteo",
+  "format": "declaratif/1",
+  "nom": "Météo comparée",
+  "version": "1.1.1",
+  "auteur": "Larka",
+  "description": "Recherche de ville, conditions actuelles et prévisions, avec la comparaison de deux services météo (OpenWeatherMap et Open-Meteo) sur les mêmes graphiques, leur moyenne et leur écart, avec le choix du modèle de prévision d'Open-Meteo. Utilise les API enregistrées dans Configuration → API, sous les noms « meteo open weather » et « Open-Meteo ».",
+  "api_min": "1.5",
+  "apis": {
+    "owm": {
+      "nom": "meteo open weather",
+      "libelle": "OpenWeatherMap"
+    },
+    "om": {
+      "nom": "Open-Meteo",
+      "libelle": "Open-Meteo"
+    }
+  },
+  "pages": [
+    {
+      "cle": "meteo",
+      "titre": "Météo",
+      "icone": "thermometer",
+      "roles": [
+        "Admin",
+        "Gestionnaire",
+        "Visionneur",
+        "Demandeur"
+      ],
+      "vue": {
+        "type": "api",
+        "description": "Saisissez une ville (« Lyon », ou « Paris, FR » pour lever une ambiguïté). OpenWeatherMap la trouve ; Open-Meteo est interrogée à ses coordonnées, avec le modèle choisi. Les deux prévisions sont posées sur le même axe de temps. Vos choix sont gardés pour la prochaine visite.",
+        "variables": [
+          {
+            "cle": "ville",
+            "libelle": "Ville",
+            "type": "texte",
+            "defaut": "Toulouse, FR",
+            "exemple": "Ville, code pays (ex. Lyon, FR)",
+            "obligatoire": true
+          },
+          {
+            "cle": "modele",
+            "libelle": "Modèle Open-Meteo",
+            "type": "choix",
+            "defaut": "Automatique (meilleur modèle)",
+            "valeurs": [
+              {
+                "libelle": "Automatique (meilleur modèle)",
+                "valeur": "best_match"
+              },
+              {
+                "libelle": "Météo-France (AROME / ARPEGE)",
+                "valeur": "meteofrance_seamless"
+              },
+              {
+                "libelle": "ECMWF (européen)",
+                "valeur": "ecmwf_ifs025"
+              },
+              {
+                "libelle": "ICON (DWD, allemand)",
+                "valeur": "icon_seamless"
+              },
+              {
+                "libelle": "GFS (NOAA, américain)",
+                "valeur": "gfs_seamless"
+              }
+            ]
+          },
+          {
+            "cle": "affichage",
+            "libelle": "Courbes",
+            "type": "choix",
+            "defaut": "Les deux services et leur moyenne",
+            "valeurs": [
+              "Les deux services et leur moyenne",
+              "Moyenne seule",
+              "Les deux services"
+            ]
+          },
+          {
+            "cle": "ressenti",
+            "libelle": "Température ressentie",
+            "type": "choix",
+            "defaut": "Masquée",
+            "valeurs": [
+              "Masquée",
+              "Affichée"
+            ]
+          }
+        ],
+        "requetes": [
+          {
+            "cle": "actuel",
+            "api": "owm",
+            "methode": "GET",
+            "chemin": "/weather",
+            "parametres": {
+              "q": "{{ville}}",
+              "units": "metric",
+              "lang": "fr"
+            }
+          },
+          {
+            "cle": "prevision",
+            "api": "owm",
+            "methode": "GET",
+            "chemin": "/forecast",
+            "parametres": {
+              "q": "{{ville}}",
+              "units": "metric",
+              "lang": "fr"
+            }
+          },
+          {
+            "cle": "om",
+            "api": "om",
+            "methode": "GET",
+            "chemin": "/forecast",
+            "parametres": {
+              "latitude": "{{actuel.coord.lat}}",
+              "longitude": "{{actuel.coord.lon}}",
+              "hourly": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m",
+              "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
+              "past_days": "0",
+              "forecast_days": "6",
+              "timezone": "auto",
+              "wind_speed_unit": "ms",
+              "models": "{{modele}}"
+            }
+          }
+        ],
+        "blocs": [
+          {
+            "type": "valeurs",
+            "titre": "Maintenant (OpenWeatherMap)",
+            "requete": "actuel",
+            "base": "",
+            "champs": [
+              {
+                "chemin": "name",
+                "libelle": "Ville"
+              },
+              {
+                "chemin": "sys.country",
+                "libelle": "Pays"
+              },
+              {
+                "chemin": "weather.0.description",
+                "libelle": "Ciel"
+              },
+              {
+                "chemin": "main.temp",
+                "libelle": "Température",
+                "unite": "°C",
+                "format": "nombre"
+              },
+              {
+                "chemin": "main.feels_like",
+                "libelle": "Ressenti",
+                "unite": "°C",
+                "format": "nombre"
+              },
+              {
+                "chemin": "main.humidity",
+                "libelle": "Humidité",
+                "unite": "%",
+                "format": "nombre"
+              },
+              {
+                "chemin": "wind.speed",
+                "libelle": "Vent",
+                "unite": "m/s",
+                "format": "nombre"
+              },
+              {
+                "chemin": "main.pressure",
+                "libelle": "Pression",
+                "unite": "hPa",
+                "format": "nombre"
+              }
+            ]
+          },
+          {
+            "type": "statistiques",
+            "titre": "Température sur les prochains jours",
+            "indicateurs": [
+              {
+                "libelle": "Moyenne OpenWeatherMap",
+                "agregat": "moyenne",
+                "chemin": "main.temp",
+                "unite": "°C",
+                "decimales": 1,
+                "requete": "prevision",
+                "liste": "list"
+              },
+              {
+                "libelle": "Moyenne Open-Meteo",
+                "agregat": "moyenne",
+                "chemin": "",
+                "unite": "°C",
+                "decimales": 1,
+                "requete": "om",
+                "liste": "hourly.temperature_2m"
+              },
+              {
+                "libelle": "Maxi OpenWeatherMap",
+                "agregat": "max",
+                "chemin": "main.temp",
+                "unite": "°C",
+                "decimales": 1,
+                "requete": "prevision",
+                "liste": "list"
+              },
+              {
+                "libelle": "Maxi Open-Meteo",
+                "agregat": "max",
+                "chemin": "",
+                "unite": "°C",
+                "decimales": 1,
+                "requete": "om",
+                "liste": "hourly.temperature_2m"
+              },
+              {
+                "libelle": "Mini OpenWeatherMap",
+                "agregat": "min",
+                "chemin": "main.temp",
+                "unite": "°C",
+                "decimales": 1,
+                "requete": "prevision",
+                "liste": "list"
+              },
+              {
+                "libelle": "Mini Open-Meteo",
+                "agregat": "min",
+                "chemin": "",
+                "unite": "°C",
+                "decimales": 1,
+                "requete": "om",
+                "liste": "hourly.temperature_2m"
+              }
+            ]
+          },
+          {
+            "type": "statistiques",
+            "titre": "Pluie et vent",
+            "indicateurs": [
+              {
+                "libelle": "Pluie OpenWeatherMap",
+                "agregat": "somme",
+                "chemin": "rain.3h",
+                "unite": "mm",
+                "decimales": 1,
+                "requete": "prevision",
+                "liste": "list"
+              },
+              {
+                "libelle": "Pluie Open-Meteo",
+                "agregat": "somme",
+                "chemin": "",
+                "unite": "mm",
+                "decimales": 1,
+                "requete": "om",
+                "liste": "daily.precipitation_sum"
+              },
+              {
+                "libelle": "Vent moyen OpenWeatherMap",
+                "agregat": "moyenne",
+                "chemin": "wind.speed",
+                "unite": "m/s",
+                "decimales": 1,
+                "requete": "prevision",
+                "liste": "list"
+              },
+              {
+                "libelle": "Vent moyen Open-Meteo",
+                "agregat": "moyenne",
+                "chemin": "",
+                "unite": "m/s",
+                "decimales": 1,
+                "requete": "om",
+                "liste": "hourly.wind_speed_10m"
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Température prévue",
+            "forme": "courbe",
+            "format_x": "date_heure",
+            "unite": "°C",
+            "decimales": 1,
+            "series": [
+              {
+                "requete": "prevision",
+                "liste": "list",
+                "x": "dt",
+                "chemin": "main.temp",
+                "libelle": "OpenWeatherMap",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "requete": "om",
+                "liste": "",
+                "x": "hourly.time",
+                "fuseau_x": "local",
+                "chemin": "hourly.temperature_2m",
+                "libelle": "Open-Meteo",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "calcul": "moyenne",
+                "de": [
+                  0,
+                  1
+                ],
+                "libelle": "Moyenne des deux",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Moyenne seule"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Température ressentie",
+            "forme": "courbe",
+            "format_x": "date_heure",
+            "unite": "°C",
+            "decimales": 1,
+            "series": [
+              {
+                "requete": "prevision",
+                "liste": "list",
+                "x": "dt",
+                "chemin": "main.feels_like",
+                "libelle": "OpenWeatherMap",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "requete": "om",
+                "liste": "",
+                "x": "hourly.time",
+                "fuseau_x": "local",
+                "chemin": "hourly.apparent_temperature",
+                "libelle": "Open-Meteo",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "calcul": "moyenne",
+                "de": [
+                  0,
+                  1
+                ],
+                "libelle": "Moyenne des deux",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Moyenne seule"
+                  ]
+                }
+              }
+            ],
+            "si": {
+              "variable": "ressenti",
+              "valeurs": [
+                "Affichée"
+              ]
+            }
+          },
+          {
+            "type": "graphique",
+            "titre": "Écart entre les deux services (OpenWeatherMap − Open-Meteo)",
+            "forme": "barres",
+            "format_x": "date_heure",
+            "unite": "°C",
+            "decimales": 1,
+            "series": [
+              {
+                "requete": "prevision",
+                "liste": "list",
+                "x": "dt",
+                "chemin": "main.temp",
+                "libelle": "OpenWeatherMap",
+                "masquer": true
+              },
+              {
+                "requete": "om",
+                "liste": "",
+                "x": "hourly.time",
+                "fuseau_x": "local",
+                "chemin": "hourly.temperature_2m",
+                "libelle": "Open-Meteo",
+                "masquer": true
+              },
+              {
+                "ecart": [
+                  0,
+                  1
+                ],
+                "libelle": "OpenWeatherMap − Open-Meteo"
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Vent prévu",
+            "forme": "courbe",
+            "format_x": "date_heure",
+            "unite": "m/s",
+            "decimales": 1,
+            "series": [
+              {
+                "requete": "prevision",
+                "liste": "list",
+                "x": "dt",
+                "chemin": "wind.speed",
+                "libelle": "OpenWeatherMap",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "requete": "om",
+                "liste": "",
+                "x": "hourly.time",
+                "fuseau_x": "local",
+                "chemin": "hourly.wind_speed_10m",
+                "libelle": "Open-Meteo",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "calcul": "moyenne",
+                "de": [
+                  0,
+                  1
+                ],
+                "libelle": "Moyenne des deux",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Moyenne seule"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Humidité prévue",
+            "forme": "courbe",
+            "format_x": "date_heure",
+            "unite": "%",
+            "decimales": 0,
+            "series": [
+              {
+                "requete": "prevision",
+                "liste": "list",
+                "x": "dt",
+                "chemin": "main.humidity",
+                "libelle": "OpenWeatherMap",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "requete": "om",
+                "liste": "",
+                "x": "hourly.time",
+                "fuseau_x": "local",
+                "chemin": "hourly.relative_humidity_2m",
+                "libelle": "Open-Meteo",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Les deux services"
+                  ]
+                }
+              },
+              {
+                "calcul": "moyenne",
+                "de": [
+                  0,
+                  1
+                ],
+                "libelle": "Moyenne des deux",
+                "si": {
+                  "variable": "affichage",
+                  "valeurs": [
+                    "Les deux services et leur moyenne",
+                    "Moyenne seule"
+                  ]
+                }
+              }
+            ],
+            "format": "entier"
+          },
+          {
+            "type": "graphique",
+            "titre": "Pluie par tranche de 3 h (OpenWeatherMap)",
+            "requete": "prevision",
+            "forme": "barres",
+            "liste": "list",
+            "x": "dt",
+            "format_x": "date_heure",
+            "unite": "mm",
+            "decimales": 1,
+            "series": [
+              {
+                "chemin": "rain.3h",
+                "libelle": "Pluie"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "cle": "tendance",
+      "titre": "Prévisions longues",
+      "icone": "calendar",
+      "roles": [
+        "Admin",
+        "Gestionnaire",
+        "Visionneur",
+        "Demandeur"
+      ],
+      "vue": {
+        "type": "api",
+        "description": "Open-Meteo, jusqu'à 16 jours, aux coordonnées que donne OpenWeatherMap pour la ville saisie.",
+        "variables": [
+          {
+            "cle": "ville",
+            "libelle": "Ville",
+            "type": "texte",
+            "defaut": "Toulouse, FR",
+            "exemple": "Ville, code pays (ex. Lyon, FR)",
+            "obligatoire": true
+          },
+          {
+            "cle": "jours",
+            "libelle": "Jours",
+            "type": "choix",
+            "valeurs": [
+              "7",
+              "10",
+              "16"
+            ],
+            "defaut": "10"
+          },
+          {
+            "cle": "modele",
+            "libelle": "Modèle Open-Meteo",
+            "type": "choix",
+            "defaut": "Automatique (meilleur modèle)",
+            "valeurs": [
+              {
+                "libelle": "Automatique (meilleur modèle)",
+                "valeur": "best_match"
+              },
+              {
+                "libelle": "Météo-France (AROME / ARPEGE)",
+                "valeur": "meteofrance_seamless"
+              },
+              {
+                "libelle": "ECMWF (européen)",
+                "valeur": "ecmwf_ifs025"
+              },
+              {
+                "libelle": "ICON (DWD, allemand)",
+                "valeur": "icon_seamless"
+              },
+              {
+                "libelle": "GFS (NOAA, américain)",
+                "valeur": "gfs_seamless"
+              }
+            ]
+          }
+        ],
+        "requetes": [
+          {
+            "cle": "actuel",
+            "api": "owm",
+            "methode": "GET",
+            "chemin": "/weather",
+            "parametres": {
+              "q": "{{ville}}",
+              "units": "metric",
+              "lang": "fr"
+            }
+          },
+          {
+            "cle": "om",
+            "api": "om",
+            "methode": "GET",
+            "chemin": "/forecast",
+            "parametres": {
+              "latitude": "{{actuel.coord.lat}}",
+              "longitude": "{{actuel.coord.lon}}",
+              "hourly": "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m",
+              "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
+              "past_days": "0",
+              "forecast_days": "{{jours}}",
+              "timezone": "auto",
+              "wind_speed_unit": "ms",
+              "models": "{{modele}}"
+            }
+          }
+        ],
+        "blocs": [
+          {
+            "type": "statistiques",
+            "titre": "Sur la période",
+            "requete": "om",
+            "liste": "daily.temperature_2m_max",
+            "indicateurs": [
+              {
+                "libelle": "Maximale la plus haute",
+                "agregat": "max",
+                "chemin": "",
+                "unite": "°C",
+                "decimales": 1
+              },
+              {
+                "libelle": "Moyenne des maximales",
+                "agregat": "moyenne",
+                "chemin": "",
+                "unite": "°C",
+                "decimales": 1
+              },
+              {
+                "libelle": "Minimale la plus basse",
+                "agregat": "min",
+                "requete": "om",
+                "liste": "daily.temperature_2m_min",
+                "chemin": "",
+                "unite": "°C",
+                "decimales": 1
+              },
+              {
+                "libelle": "Pluie cumulée",
+                "agregat": "somme",
+                "requete": "om",
+                "liste": "daily.precipitation_sum",
+                "chemin": "",
+                "unite": "mm",
+                "decimales": 1
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Minimales et maximales",
+            "requete": "om",
+            "forme": "courbe",
+            "x": "daily.time",
+            "format_x": "jour",
+            "unite": "°C",
+            "decimales": 1,
+            "series": [
+              {
+                "chemin": "daily.temperature_2m_max",
+                "libelle": "Maximale"
+              },
+              {
+                "chemin": "daily.temperature_2m_min",
+                "libelle": "Minimale"
+              },
+              {
+                "calcul": "moyenne",
+                "de": [
+                  0,
+                  1
+                ],
+                "libelle": "Moyenne"
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Pluie par jour",
+            "requete": "om",
+            "forme": "barres",
+            "x": "daily.time",
+            "format_x": "jour",
+            "unite": "mm",
+            "decimales": 1,
+            "series": [
+              {
+                "chemin": "daily.precipitation_sum",
+                "libelle": "Pluie"
+              }
+            ]
+          },
+          {
+            "type": "graphique",
+            "titre": "Vent maxi par jour",
+            "requete": "om",
+            "forme": "barres",
+            "x": "daily.time",
+            "format_x": "jour",
+            "unite": "m/s",
+            "decimales": 1,
+            "series": [
+              {
+                "chemin": "daily.wind_speed_10m_max",
+                "libelle": "Vent"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

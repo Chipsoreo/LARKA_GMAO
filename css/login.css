@@ -193,3 +193,19 @@
 @media (max-width: 600px) {
   #loginSupport { left: 0; right: 0; text-align: center; bottom: 24px; }
 }
+
+/* App Android proposée par le serveur (js/appareils-mobiles.js, appAndroidBloc). */
+#loginAppAndroid { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.1); text-align: center; }
+.app-android-lien { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px; border-radius: 10px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; }
+.app-android-lien:hover { background: rgba(255,255,255,.14); }
+.app-android-lien small { font-weight: 400; opacity: .65; }
+.app-android-qr-btn { display: block; margin: 8px auto 0; background: none; border: 0; color: rgba(255,255,255,.6); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.app-android-qr { margin: 10px auto 0; }
+.app-android-qr svg { background: #fff; padding: 8px; border-radius: 8px; }
+.app-android-qr p, .app-android-aide { margin: 6px 0 0; font-size: 11px; line-height: 1.4; color: rgba(255,255,255,.45); }
+/* Variante claire (fenêtre « Mes appareils mobiles »). */
+.app-android-clair { margin: 0 0 14px; padding: 12px; border: 1px solid var(--gray-border); border-radius: 10px; background: var(--gray-bg); }
+.app-android-clair .app-android-lien { background: var(--blue); border-color: var(--blue); }
+.app-android-clair .app-android-qr-btn { margin-left: 0; color: var(--blue); }
+.app-android-clair .app-android-qr p, .app-android-clair .app-android-aide { color: var(--gray-text); }

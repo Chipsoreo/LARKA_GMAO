@@ -1,0 +1,33 @@
+{
+  "name": "larka-mobile",
+  "version": "4.0.0",
+  "description": "Larka en application Android, sans serveur : serveur de Larka en JavaScript + SQLite sur l'appareil.",
+  "scripts": {
+    "construire": "node construire.mjs",
+    "synchroniser": "node construire.mjs && node outils/preparer-natif.mjs && cap sync",
+    "android": "npm run synchroniser && cap open android",
+    "apk": "node outils/apk.mjs",
+    "apk-debug": "npm run synchroniser && cd android && ./gradlew assembleDebug",
+    "paquets": "node outils/paquets.mjs",
+    "icones": "node outils/icones.mjs && capacitor-assets generate --android --iconBackgroundColor '#2B7BE6' --iconBackgroundColorDark '#2B7BE6' --splashBackgroundColor '#0a1628' --splashBackgroundColorDark '#0a1628'",
+    "essai": "node construire.mjs && node outils/servir.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
+    "bcryptjs": "^3.0.3",
+    "larka-reseau": "file:natif/larka-reseau"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.0",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module"
+}

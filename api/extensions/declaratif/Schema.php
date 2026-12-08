@@ -821,6 +821,9 @@ final class ExtSchemaDeclaratif
             }
         }
 
+        // ── API de l'organisation utilisées (pages « api ») ───────────────
+        $d['apis'] = self::validerApis($d['apis'] ?? []);
+
         // ── Jeux de données ──────────────────────────────────────────────
         $jeux = $d['donnees'] ?? [];
         // Un module d'HABILLAGE n'a ni données ni écran : il ne fait que
@@ -829,10 +832,10 @@ final class ExtSchemaDeclaratif
         // contrôle — une table inutile créée en base pour rien.
         $habillage = !empty($d['vocabulaire']) || !empty($d['variables'])
                   || !empty($d['langues']);
-        if ((!is_array($jeux) || $jeux === []) && !$habillage) {
+        if ((!is_array($jeux) || $jeux === []) && !$habillage && $d['apis'] === []) {
             throw new RuntimeException('Un module doit décrire au moins un jeu de données '
-                . '(« donnees »), ou habiller l\'application (« interface ») ou traduire '
-                . 'des libellés (« langues »).');
+                . '(« donnees »), ou habiller l\'application (« interface »), traduire '
+                . 'des libellés (« langues ») ou présenter des API de l\'organisation (« apis »).');
         }
         // Un module d'habillage PEUT avoir une page — celle qui présente les
         // thèmes. Elle n'a pas de source de données : on la valide à part,
@@ -840,16 +843,25 @@ final class ExtSchemaDeclaratif
         // l'écran déclaré n'existait nulle part.
         if (!is_array($jeux) || $jeux === []) {
             $pagesHabillage = [];
+            $avecApparence = false;
             foreach ((array)($d['pages'] ?? []) as $pg) {
-                if (($pg['vue']['type'] ?? '') !== 'apparence') {
+                $t = $pg['vue']['type'] ?? '';
+                if ($t !== 'apparence' && !($t === 'api' && $d['apis'] !== [])) {
                     throw new RuntimeException('Un module sans jeu de données ne peut '
-                        . 'déclarer qu\'une page de type « apparence ».');
+                        . 'déclarer que des pages de type « apparence » ou « api ».');
                 }
-                $pagesHabillage[] = self::validerPage($pg, []);
+                if ($t === 'apparence') $avecApparence = true;
+                if (count($pagesHabillage) >= self::MAX_PAGES) throw new RuntimeException('Trop de pages (maximum ' . self::MAX_PAGES . ').');
+                $pagesHabillage[] = self::validerPage($pg, [], $d['apis']);
             }
+            if ($d['apis'] !== [] && !array_filter($pagesHabillage, fn($x) => ($x['vue']['type'] ?? '') === 'api')) {
+                throw new RuntimeException('« apis » déclarées, mais aucune page de type « api » ne les utilise.');
+            }
+            $apis = $d['apis'];
             $d = self::finaliserHabillage($d);
+            $d['apis'] = $apis;
             $d['pages'] = $pagesHabillage;
-            if ($pagesHabillage !== []) $d['_page_apparence'] = true;
+            if ($avecApparence) $d['_page_apparence'] = true;
             return $d;
         }
         if (count($jeux) > self::MAX_JEUX) {
@@ -912,7 +924,7 @@ final class ExtSchemaDeclaratif
             throw new RuntimeException('Trop de pages (maximum ' . self::MAX_PAGES . ').');
         }
         foreach ($pages as $i => $page) {
-            $pages[$i] = self::validerPage($page, $d['donnees']);
+            $pages[$i] = self::validerPage($page, $d['donnees'], $d['apis']);
         }
         $d['pages'] = array_values($pages);
 
@@ -1447,7 +1459,42 @@ final class ExtSchemaDeclaratif
         ];
     }
 
-    private static function validerPage(mixed $page, array $jeux): array
+    /**
+     * API de l'organisation qu'un module présente : un alias (utilisé par ses requêtes) →
+     * le NOM de l'API dans Configuration → API. Le module ne connaît ni l'adresse ni la clé :
+     * Larka les prend dans la configuration de l'organisation qui l'utilise.
+     */
+    private static function validerApis(mixed $apis): array
+    {
+        if ($apis === [] || $apis === null) return [];
+        if (!is_array($apis) || array_is_list($apis)) {
+            throw new RuntimeException('« apis » : objet { "alias": { "nom": "Nom de l\'API dans Configuration → API" } } attendu.');
+        }
+        if (count($apis) > 6) throw new RuntimeException('« apis » : 6 API au plus.');
+        $out = [];
+        foreach ($apis as $alias => $a) {
+            if (!is_string($alias) || !preg_match('/^[a-z][a-z0-9_]{0,19}$/', $alias)) {
+                throw new RuntimeException("« apis » : alias « $alias » invalide (minuscules, chiffres, _).");
+            }
+            if (is_string($a)) $a = ['nom' => $a];
+            $nom = is_array($a) ? trim(preg_replace('/[\x00-\x1f\x7f]/u', '', (string)($a['nom'] ?? ''))) : '';
+            if ($nom === '' || mb_strlen($nom) > 80) {
+                throw new RuntimeException("« apis.$alias.nom » : nom de l'API dans Configuration → API (80 caractères au plus).");
+            }
+            // « catalogue » : identifiant d'une entrée du catalogue vérifié — l'API de l'organisation
+            // ajoutée depuis cette entrée est retrouvée même sous un autre nom.
+            $cat = (string)($a['catalogue'] ?? '');
+            if ($cat !== '' && !preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/', $cat)) {
+                throw new RuntimeException("« apis.$alias.catalogue » : identifiant d'une entrée du catalogue vérifié (minuscules, chiffres, tirets).");
+            }
+            $out[$alias] = ['nom' => $nom,
+                            'libelle' => mb_substr(trim((string)($a['libelle'] ?? $nom)), 0, 60) ?: $nom,
+                            'description' => mb_substr(trim((string)($a['description'] ?? '')), 0, 300)] + ($cat !== '' ? ['catalogue' => $cat] : []);
+        }
+        return $out;
+    }
+
+    private static function validerPage(mixed $page, array $jeux, array $apis = []): array
     {
         if (!is_array($page)) throw new RuntimeException('Page : objet attendu.');
 
@@ -1490,6 +1537,33 @@ final class ExtSchemaDeclaratif
             ];
         }
 
+        // ── Vue « api » : une page d'API (format api-page/1) sur les API déclarées ──
+        //
+        // Les requêtes ne nomment qu'un alias de « apis » ; l'adresse et l'authentification
+        // viennent de la configuration de l'organisation. Leurs paramètres ne peuvent
+        // reprendre que ce que l'utilisateur saisit ou ce qu'une réponse précédente a
+        // renvoyé : aucune donnée de Larka ne part vers l'extérieur par ce chemin.
+        if (is_array($vue) && ($vue['type'] ?? '') === 'api') {
+            if ($apis === []) {
+                throw new RuntimeException("Page « $cle » : une vue « api » utilise les API déclarées dans « apis » — aucune ne l'est.");
+            }
+            require_once __DIR__ . '/../../ApiPage.php';
+            [$pg, $err] = ApiPage::valider(['format' => ApiPage::FORMAT, 'titre' => $titre,
+                'description' => (string)($vue['description'] ?? ''), 'variables' => $vue['variables'] ?? [],
+                'requetes' => $vue['requetes'] ?? [], 'blocs' => $vue['blocs'] ?? []], $apis);
+            if ($pg === null) {
+                throw new RuntimeException("Page « $cle » : " . implode(' · ', array_slice($err, 0, 8)));
+            }
+            return [
+                'cle'   => self::nomTechnique($cle, 'page'),
+                'titre' => $titre,
+                'icone' => preg_replace('/[^a-z0-9\-]/', '', strtolower((string)($page['icone'] ?? 'cloud'))),
+                'roles' => array_values((array)$roles),
+                'vue'   => ['type' => 'api', 'actions' => [], 'description' => $pg['description'],
+                            'variables' => $pg['variables'], 'requetes' => $pg['requetes'], 'blocs' => $pg['blocs']],
+            ];
+        }
+
         /**
          * ── Type de vue ──────────────────────────────────────────────────
          *
@@ -1512,7 +1586,7 @@ final class ExtSchemaDeclaratif
          * d'œil et s'imprime — ce qu'une liste de deux cents lignes ne fait
          * pas, quelle que soit la façon dont on la trie.
          */
-        $TYPES_VUE = ['liste', 'calendrier'];
+        $TYPES_VUE = ['liste', 'calendrier', 'statistiques'];
         if (!is_array($vue) || !in_array($vue['type'] ?? 'liste', $TYPES_VUE, true)) {
             throw new RuntimeException('Page « ' . $cle . ' » : type de vue « '
                 . (is_array($vue) ? (string)($vue['type'] ?? '?') : '?')
@@ -1540,8 +1614,9 @@ final class ExtSchemaDeclaratif
         };
 
         $colonnes = $vue['colonnes'] ?? array_slice(array_keys($champs), 0, 6);
+        // Une page de synthèse ne montre pas de fiches : aucune action, sauf si l'auteur en déclare.
         $actions = array_values(array_intersect(
-            (array)($vue['actions'] ?? ['creer', 'modifier', 'supprimer', 'exporter']),
+            (array)($vue['actions'] ?? (($vue['type'] ?? 'liste') === 'statistiques' ? [] : ['creer', 'modifier', 'supprimer', 'exporter'])),
             ['creer', 'modifier', 'supprimer', 'exporter']));
 
         $tri = [];
@@ -1775,6 +1850,14 @@ final class ExtSchemaDeclaratif
                 'calendrier' => self::validerCalendrier(
                     $vue['calendrier'] ?? [], $champs, $cle,
                     ($vue['type'] ?? 'liste') === 'calendrier'),
+                /**
+                 * Indicateurs, graphiques et tableaux de synthèse, calculés par la base
+                 * sur tout le jeu (filtres de la page compris) : au-dessus de la liste,
+                 * ou seuls quand la vue est de type « statistiques ».
+                 */
+                'statistiques' => self::validerStatistiques(
+                    $vue['statistiques'] ?? null, $champs, $cle,
+                    ($vue['type'] ?? 'liste') === 'statistiques'),
                 /**
                  * Largeur des colonnes du tableau, en pixels.
                  *
@@ -2969,6 +3052,147 @@ final class ExtSchemaDeclaratif
     }
 
     /** Grille d'un calendrier : jour, créneau, ressource — tous en « choix » ou date. */
+    /** Agrégats, formes de graphique et périodes des statistiques d'une page. */
+    public const STAT_AGREGATS = ['nombre', 'somme', 'moyenne', 'min', 'max', 'distincts'];
+    public const STAT_FORMES = ['barres', 'barres_horizontales', 'courbe', 'aire', 'secteurs', 'anneau'];
+    public const STAT_PERIODES = ['jour', 'semaine', 'mois', 'trimestre', 'annee'];
+    public const STAT_FORMATS = ['nombre', 'entier', 'monnaie', 'pourcentage', 'duree'];
+
+    /**
+     * « statistiques » d'une vue :
+     *   indicateurs : [{libelle, agregat, champ?, filtre?, format?, unite?, decimales?, couleur?}]  (12 au plus)
+     *   graphiques  : [{titre, forme, par, periode?, series?, valeur: {agregat, champ?}, filtre?,
+     *                   limite?, tri?, cumul?, format?, unite?, couleur?}]                         (8 au plus)
+     *   tableaux    : [{titre, par, periode?, colonnes: [{libelle, agregat, champ?, format?}], limite?}] (4 au plus)
+     *
+     * Tout est calculé PAR LA BASE (sommes, moyennes, regroupements) : seuls les champs
+     * enregistrés s'y prêtent — pas une formule ni une mesure lue en direct, qui
+     * n'existent qu'à l'affichage. On le dit ici, devant l'auteur.
+     */
+    private static function validerStatistiques(mixed $st, array $champs, string $cle, bool $requis): ?array
+    {
+        if ($st === null || $st === [] ) {
+            if ($requis) throw new RuntimeException("Page « $cle » : une vue « statistiques » décrit au moins un indicateur, un graphique ou un tableau (clé « statistiques »).");
+            return null;
+        }
+        if (!is_array($st)) throw new RuntimeException("Page « $cle » : « statistiques » attend un objet {indicateurs, graphiques, tableaux}.");
+        $tous = $champs + self::CHAMPS_AUDIT;
+        $ou = fn(string $quoi) => "Page « $cle », statistiques.$quoi";
+        $champStocke = function (string $nom, string $quoi) use ($tous, $ou): array {
+            if (!isset($tous[$nom])) {
+                throw new RuntimeException($ou($quoi) . " : champ « $nom » inconnu. Champs : " . implode(', ', array_keys($tous)) . '.');
+            }
+            $t = (string)($tous[$nom]['type'] ?? '');
+            if (in_array($t, ['formule', 'mesure'], true) || !empty($tous[$nom]['calcule'])) {
+                throw new RuntimeException($ou($quoi) . " : « $nom » est calculé à l'affichage (type « $t ») ; "
+                    . 'les statistiques sont calculées par la base, sur les champs enregistrés.');
+            }
+            return $tous[$nom];
+        };
+        $numeriques = ['entier', 'decimal', 'pourcentage', 'note', 'duree'];
+        $groupables = ['texte', 'choix', 'booleen', 'lien', 'date', 'horodatage', 'entier', 'note', 'heure'];
+        $agregat = function (mixed $a, string $quoi, bool $periodeFine = false) use ($champStocke, $numeriques, $ou): array {
+            if (!is_array($a)) $a = ['agregat' => (string)$a];
+            $ag = (string)($a['agregat'] ?? 'nombre');
+            if (!in_array($ag, self::STAT_AGREGATS, true)) {
+                throw new RuntimeException($ou($quoi) . " : agrégat « $ag » inconnu. Agrégats : " . implode(', ', self::STAT_AGREGATS) . '.');
+            }
+            $champ = (string)($a['champ'] ?? '');
+            if ($ag === 'nombre' && $champ === '') return ['agregat' => 'nombre', 'champ' => null];
+            if ($champ === '') throw new RuntimeException($ou($quoi) . " : l'agrégat « $ag » porte sur un champ (« champ »).");
+            $def = $champStocke($champ, $quoi);
+            if (in_array($ag, ['somme', 'moyenne', 'min', 'max'], true) && !in_array($def['type'] ?? '', $numeriques, true)) {
+                throw new RuntimeException($ou($quoi) . " : « $ag » de « $champ » (type « {$def['type']} ») — seuls les nombres se somment ou se moyennent.");
+            }
+            if ($ag === 'distincts' && $periodeFine) {
+                throw new RuntimeException($ou($quoi) . ' : « distincts » ne se regroupe pas par semaine ou trimestre (un même élément compterait deux fois). Choisissez jour, mois ou année.');
+            }
+            return ['agregat' => $ag, 'champ' => $champ];
+        };
+        $filtre = function (mixed $f, string $quoi) use ($champStocke, $ou): array {
+            if ($f === null || $f === []) return [];
+            if (!is_array($f) || count($f) > 5) throw new RuntimeException($ou($quoi) . ' : « filtre » attend au plus 5 égalités {"champ": valeur}.');
+            $out = [];
+            foreach ($f as $c => $v) {
+                $champStocke((string)$c, $quoi);
+                if (!is_scalar($v) && $v !== null) throw new RuntimeException($ou($quoi) . " : filtre sur « $c » : une valeur simple est attendue.");
+                $out[(string)$c] = is_bool($v) ? (int)$v : $v;
+            }
+            return $out;
+        };
+        $groupe = function (mixed $par, mixed $periode, string $quoi) use ($champStocke, $groupables, $ou): array {
+            $par = (string)$par;
+            $def = $champStocke($par, $quoi);
+            $t = (string)($def['type'] ?? '');
+            if (!in_array($t, $groupables, true)) {
+                throw new RuntimeException($ou($quoi) . " : on ne regroupe pas sur « $par » (type « $t »). Types possibles : " . implode(', ', $groupables) . '.');
+            }
+            $periode = $periode === null || $periode === '' ? null : (string)$periode;
+            if ($periode !== null && !in_array($periode, self::STAT_PERIODES, true)) {
+                throw new RuntimeException($ou($quoi) . " : période « $periode » inconnue. Périodes : " . implode(', ', self::STAT_PERIODES) . '.');
+            }
+            if (in_array($t, ['date', 'horodatage'], true)) $periode ??= 'mois';
+            elseif ($periode !== null) throw new RuntimeException($ou($quoi) . " : une période ne s'applique qu'à une date (« $par » est de type « $t »).");
+            return ['par' => $par, 'periode' => $periode];
+        };
+        $format = function (mixed $a, string $quoi) use ($ou): array {
+            $f = (string)($a['format'] ?? 'nombre');
+            if (!in_array($f, self::STAT_FORMATS, true)) throw new RuntimeException($ou($quoi) . " : format « $f » inconnu. Formats : " . implode(', ', self::STAT_FORMATS) . '.');
+            return ['format' => $f, 'unite' => mb_substr(trim((string)($a['unite'] ?? '')), 0, 12),
+                    'decimales' => max(0, min((int)($a['decimales'] ?? ($f === 'entier' ? 0 : 1)), 4))];
+        };
+        $out = ['indicateurs' => [], 'graphiques' => [], 'tableaux' => []];
+        foreach (array_values((array)($st['indicateurs'] ?? [])) as $i => $ind) {
+            $q = 'indicateurs[' . $i . ']';
+            if (!is_array($ind)) throw new RuntimeException($ou($q) . ' : objet attendu.');
+            if ($i >= 12) throw new RuntimeException($ou('indicateurs') . ' : 12 indicateurs au plus.');
+            $out['indicateurs'][] = ['libelle' => mb_substr(trim((string)($ind['libelle'] ?? '')), 0, 60) ?: 'Indicateur ' . ($i + 1)]
+                + $agregat($ind, $q) + ['filtre' => $filtre($ind['filtre'] ?? null, $q)] + $format($ind, $q)
+                + (isset($ind['couleur']) ? ['couleur' => self::couleur($ind['couleur'], $ou($q))] : []);
+        }
+        foreach (array_values((array)($st['graphiques'] ?? [])) as $i => $g) {
+            $q = 'graphiques[' . $i . ']';
+            if (!is_array($g)) throw new RuntimeException($ou($q) . ' : objet attendu.');
+            if ($i >= 8) throw new RuntimeException($ou('graphiques') . ' : 8 graphiques au plus.');
+            $forme = (string)($g['forme'] ?? 'barres');
+            if (!in_array($forme, self::STAT_FORMES, true)) throw new RuntimeException($ou($q) . " : forme « $forme » inconnue. Formes : " . implode(', ', self::STAT_FORMES) . '.');
+            $grp = $groupe($g['par'] ?? '', $g['periode'] ?? null, $q);
+            $series = null;
+            if (!empty($g['series'])) {
+                if (in_array($forme, ['secteurs', 'anneau'], true)) throw new RuntimeException($ou($q) . ' : un graphique en secteurs ne se découpe pas en séries.');
+                $series = $groupe($g['series'], null, $q . '.series')['par'];
+                if ($series === $grp['par']) throw new RuntimeException($ou($q) . ' : « series » et « par » désignent le même champ.');
+            }
+            $tri = (string)($g['tri'] ?? '');
+            if ($tri !== '' && !in_array($tri, ['valeur', 'libelle', 'chronologique'], true)) throw new RuntimeException($ou($q) . " : tri « $tri » inconnu (valeur, libelle, chronologique).");
+            $out['graphiques'][] = ['titre' => mb_substr(trim((string)($g['titre'] ?? '')), 0, 80), 'forme' => $forme] + $grp
+                + ['series' => $series, 'valeur' => $agregat($g['valeur'] ?? 'nombre', $q . '.valeur', in_array($grp['periode'], ['semaine', 'trimestre'], true)),
+                   'filtre' => $filtre($g['filtre'] ?? null, $q), 'limite' => max(1, min((int)($g['limite'] ?? ($grp['periode'] ? 60 : 12)), 100)),
+                   'tri' => $tri !== '' ? $tri : ($grp['periode'] ? 'chronologique' : 'valeur'), 'cumul' => !empty($g['cumul'])]
+                + $format($g, $q) + (isset($g['couleur']) ? ['couleur' => self::couleur($g['couleur'], $ou($q))] : []);
+        }
+        foreach (array_values((array)($st['tableaux'] ?? [])) as $i => $t) {
+            $q = 'tableaux[' . $i . ']';
+            if (!is_array($t)) throw new RuntimeException($ou($q) . ' : objet attendu.');
+            if ($i >= 4) throw new RuntimeException($ou('tableaux') . ' : 4 tableaux au plus.');
+            $grp = $groupe($t['par'] ?? '', $t['periode'] ?? null, $q);
+            $cols = [];
+            foreach (array_values((array)($t['colonnes'] ?? [['agregat' => 'nombre', 'libelle' => 'Nombre']])) as $j => $c) {
+                if ($j >= 6) throw new RuntimeException($ou($q) . ' : 6 colonnes au plus.');
+                $cols[] = ['libelle' => mb_substr(trim((string)($c['libelle'] ?? '')), 0, 40) ?: 'Valeur ' . ($j + 1)]
+                    + $agregat($c, "$q.colonnes[$j]", in_array($grp['periode'], ['semaine', 'trimestre'], true)) + $format($c, "$q.colonnes[$j]");
+            }
+            $out['tableaux'][] = ['titre' => mb_substr(trim((string)($t['titre'] ?? '')), 0, 80)] + $grp
+                + ['colonnes' => $cols, 'filtre' => $filtre($t['filtre'] ?? null, $q), 'limite' => max(1, min((int)($t['limite'] ?? 50), 200)),
+                   'tri' => $grp['periode'] ? 'chronologique' : 'valeur'];
+        }
+        if (!$out['indicateurs'] && !$out['graphiques'] && !$out['tableaux']) {
+            if ($requis) throw new RuntimeException("Page « $cle » : « statistiques » ne décrit ni indicateur, ni graphique, ni tableau.");
+            return null;
+        }
+        return $out;
+    }
+
     private static function validerCalendrier(mixed $c, array $champs, string $cle,
                                               bool $requis): array
     {
@@ -3506,6 +3730,8 @@ final class ExtSchemaDeclaratif
         // Recevoir les alarmes techniques : une capacité à part, pour que
         // l'administrateur voie que Larka écrira dans les tables du module.
         if (!empty($d['alarmes'])) $base[] = 'connect.alarmes';
+        // Appeler les API de l'organisation (pages « api ») : capacité à part, risque élevé.
+        if (!empty($d['apis'])) $base[] = 'api.organisation';
 
         return array_values(array_unique(array_merge($base, $parLien)));
     }

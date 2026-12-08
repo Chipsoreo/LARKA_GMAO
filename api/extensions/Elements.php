@@ -88,7 +88,7 @@ final class ExtElements
      */
     private const INTOUCHABLES = [
         'journal', 'extensions', 'configuration', 'utilisateurs',
-        'superadmin', 'superadmin_branding', 'superadmin_rgpd',
+        'superadmin', 'superadmin_branding', 'superadmin_rgpd', 'superadmin_api',
     ];
 
     public static function existe(string $cle): bool

@@ -61,8 +61,13 @@ final class ExtCapacites
      *        ancrages connect.supervision et connect.point ; capacité
      *        connect.alarmes (registre alimenté par les alarmes techniques).
      *        Larka reste en V3.0.0 : seule la révision de l'API bouge.
+     *   1.5  pages « api » : présenter les API de l'organisation (Configuration → API),
+     *        capacité api.organisation ; graphiques et statistiques.
+     *   1.6  pages « api » : bloc carte (points, tracés, choix d'une variable au clic),
+     *        variables masquées et reprises d'une réponse, requêtes conditionnelles (si),
+     *        regroupements dans les graphiques, formats heure / délai / durée, pastilles.
      */
-    public const VERSION_API = '1.4';
+    public const VERSION_API = '1.6';
 
     public const RISQUE_FAIBLE   = 'faible';
     public const RISQUE_MOYEN    = 'moyen';
@@ -203,6 +208,21 @@ final class ExtCapacites
                        . 'correspondance de champs déclarés. Le module ne peut ni acquitter, '
                        . 'ni modifier une alarme, ni écrire vers un équipement.',
             'risque'  => self::RISQUE_MOYEN,
+        ],
+        /**
+         * Pages « api » d'un module déclaratif : il appelle des API que l'ORGANISATION a
+         * enregistrées (Configuration → API), désignées par leur nom. Adresse et clé restent
+         * dans la configuration ; le module ne les voit pas. Ce que les requêtes envoient ne
+         * vient que de la saisie de l'utilisateur ou des réponses précédentes.
+         */
+        'api.organisation' => [
+            'depuis'  => '1.5',
+            'libelle' => 'Appeler les API enregistrées par l\'organisation',
+            'detail'  => 'Le module affiche des pages qui interrogent des API de Configuration → API '
+                       . '(désignées par leur nom), avec leurs identifiants, sans jamais les voir. '
+                       . 'Il n\'envoie que ce que l\'utilisateur saisit ; les réponses sont affichées, '
+                       . 'pas enregistrées.',
+            'risque'  => self::RISQUE_ELEVE,
         ],
         'donnees.table_privee' => [
             'depuis'  => '1.2',

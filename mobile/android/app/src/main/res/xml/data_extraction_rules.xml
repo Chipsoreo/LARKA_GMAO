@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Larka : aucune donnée de l'app ne quitte le téléphone par les sauvegardes d'Android
+  (Google Drive) ni par le transfert vers un nouveau téléphone. Elles contiennent la base
+  de l'établissement et, si l'appareil est relié, son jeton de synchronisation : restauré
+  ailleurs, il ferait passer un autre téléphone pour celui-ci.
+  Changer de téléphone : relier le nouveau au serveur, ou « Enregistrer une sauvegarde »
+  (menu → Données et serveur central) puis la restaurer.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

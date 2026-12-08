@@ -1,0 +1,2 @@
+Copie des fichiers de l'interface de Larka 4.0.0 dont la construction de l'app a besoin
+(npm run apk les y prend). Ce n'est pas un serveur : le serveur est dans LARKA_GMAO-4.0.0-web.zip.

@@ -1,4 +1,4 @@
-# Larka — protection des fichiers sensibles sous Apache (3.1.0).
+# Larka — protection des fichiers sensibles sous Apache (3.0.3).
 #
 # Larka est prévu pour nginx (deploy/nginx.conf) ou son routeur PHP (router.php),
 # qui appliquent déjà ces règles. Ce fichier ne sert que si le dossier est servi

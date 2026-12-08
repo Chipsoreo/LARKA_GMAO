@@ -9,6 +9,11 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  *  Larka Connect — auto-détection généralisée des équipements
+ *
+ *  Pour chaque adresse parcourue, un diagnostic : « service trouvé »,
+ *  « joignable » (la machine répond, au moins par un refus) ou « silence »
+ *  (rien, pas même un refus : pare-feu ou machine éteinte) — de quoi savoir,
+ *  sans autre outil, s'il faut voir le service informatique.
  * ═══════════════════════════════════════════════════════════════════════════
  *
  *  « Qu'y a-t-il sur ce réseau que Larka sait raccorder ? » Une seule passe,
@@ -18,6 +23,11 @@
  *                 registre, identification de l'équipement — fonction 43) ;
  *    BACnet/IP    Who-Is adressé à chaque machine et diffusé sur chaque
  *                 sous-réseau, I-Am recueillis, puis nom et fabricant lus ;
+ *                 site distant : inscription auprès de son BBMD (« foreign
+ *                 device »), Who-Is diffusé par lui sur tout le site ;
+ *    SNMP         GET de l'identité (sysDescr, sysObjectID, sysName) en v2c et
+ *                 v1, communauté « public » et celles des connexions SNMP
+ *                 existantes : onduleurs, PDU, climatisations reconnus ;
  *    MQTT         CONNECT / CONNACK sur 1883 (et 8883 en TLS) : broker ouvert
  *                 ou protégé par un mot de passe ;
  *    API REST     interface web sur 80, 443, 8080, 8443 : en-têtes, titre,
@@ -40,16 +50,19 @@ final class ConnectDetection
 {
     public const MAX_ADRESSES = 1024;
     /** Protocoles qu'une détection sait trouver, dans l'ordre de l'écran. */
-    public const PROTOCOLES = ['modbus', 'bacnet', 'mqtt', 'rest', 'csv', 'ocpp'];
+    public const PROTOCOLES = ['modbus', 'bacnet', 'snmp', 'mqtt', 'rest', 'csv', 'ocpp'];
     /** Ports sondés par défaut. */
-    public const PORTS = ['modbus' => [502], 'bacnet' => [47808], 'mqtt' => [1883, 8883], 'rest' => [80, 443, 8080, 8443]];
+    public const PORTS = ['modbus' => [502], 'bacnet' => [47808], 'snmp' => [161], 'mqtt' => [1883, 8883], 'rest' => [80, 443, 8080, 8443]];
+    /** Au-delà, pas de diagnostic adresse par adresse (seulement les totaux). */
+    private const MAX_DIAGNOSTIC = 32;
     private const PORTS_TLS = [443, 8443, 8883];
     private const PARALLELE = 192;
 
     /** Indices d'un superviseur technique dans une page ou un en-tête HTTP. */
     private const INDICES_GTB = '/niagara|desigo|sauter|ecostruxure|struxureware|schneider|trend|distech|wago|siemens|honeywell|metasys|'
         . 'johnson controls|delta controls|loytec|beckhoff|webvision|neuron|chirpstack|thingsboard|node-red|home assistant|lorawan|'
-        . 'ocpp|supervis|gtb|gtc|bms|scada|hvac|cvc|chauffage|energy|énergie|compteur|meter/i';
+        . 'ocpp|supervis|gtb|gtc|bms|scada|hvac|cvc|chauffage|energy|énergie|compteur|meter|'
+        . 'pxc|climatix|net ?vision|socomec|onduleur|\bups\b|eaton|network-m2|\bapc\b|network management card|riello|vertiv|liebert|legrand|\bpdu\b/i';
 
     /**
      * Empreinte d'une machine : ports qui trahissent ce qu'elle est. Sondés
@@ -81,7 +94,13 @@ final class ConnectDetection
     private float $fin;
     private float $delaiTcp;
     private float $delaiReponse;
-    private array $stats = ['adresses' => 0, 'sondes_tcp' => 0, 'ports_ouverts' => 0, 'whois' => 0];
+    private array $stats = ['adresses' => 0, 'sondes_tcp' => 0, 'ports_ouverts' => 0, 'whois' => 0, 'snmp' => 0, 'joignables' => 0];
+    /** Adresses qui ont répondu quelque chose (ouverture, refus, datagramme). */
+    private array $repondu = [];
+    /** Communautés SNMP essayées en plus de « public » : [['communaute' => …, 'nom' => connexion]]. */
+    private array $communautes = [];
+    /** BBMD d'un site distant : [ip, port], ou null. */
+    private ?array $bbmd = null;
 
     public function __construct(float $budget = 90.0, float $delaiTcp = 1.0, float $delaiReponse = 1.5)
     {
@@ -93,6 +112,50 @@ final class ConnectDetection
     public function statistiques(): array
     {
         return $this->stats;
+    }
+
+    /**
+     * Options : « communautes » (celles des connexions SNMP de l'organisation : un équipement
+     * déjà raccordé en a souvent des sœurs), « bbmd » (« 10.20.0.5 » ou « 10.20.0.5:47808 »).
+     * @return ?string une erreur lisible, ou null
+     */
+    public function options(array $o): ?string
+    {
+        foreach (array_slice((array)($o['communautes'] ?? []), 0, 8) as $c) {
+            $v = (string)($c['communaute'] ?? '');
+            if ($v !== '' && $v !== 'public' && strlen($v) <= 64) $this->communautes[$v] = ['communaute' => $v, 'nom' => mb_substr((string)($c['nom'] ?? ''), 0, 80)];
+        }
+        $this->communautes = array_values($this->communautes);
+        $b = trim((string)($o['bbmd'] ?? ''));
+        if ($b !== '') {
+            if (!preg_match('/^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/', $b, $m) || !filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                return 'BBMD : indiquez une adresse IPv4, éventuellement suivie du port (10.20.0.5:47808).';
+            }
+            if (!self::interne($m[1])) return 'BBMD : seule une adresse du réseau interne est acceptée.';
+            $org = class_exists('Connect') ? Connect::organisationCourante() : 'default';
+            if (class_exists('ConnectReseau') && ($r = ConnectReseau::refusDetection($m[1], $org)) !== null) return 'BBMD : ' . $r;
+            $port = isset($m[2]) && $m[2] !== '' ? (int)$m[2] : 47808;
+            if ($port < 1 || $port > 65535) return 'BBMD : port invalide.';
+            $this->bbmd = [$m[1], $port];
+            $this->stats['bbmd'] = 'non essayé';
+        }
+        return null;
+    }
+
+    /**
+     * Diagnostic adresse par adresse (petites plages seulement) : « service » (quelque chose de
+     * reconnu), « joignable » (la machine répond, au moins par un refus), « silence ».
+     */
+    public function diagnostic(array $ips, array $trouves): array
+    {
+        if (count($ips) > self::MAX_DIAGNOSTIC) return [];
+        $avec = [];
+        foreach ($trouves as $t) if (!empty($t['hote'])) $avec[(string)$t['hote']] = true;
+        $out = [];
+        foreach ($ips as $ip) {
+            $out[] = ['ip' => $ip, 'etat' => isset($avec[$ip]) ? 'service' : (isset($this->repondu[$ip]) ? 'joignable' : 'silence')];
+        }
+        return $out;
     }
 
     // ══ Plages ═════════════════════════════════════════════════════════════
@@ -125,8 +188,8 @@ final class ConnectDetection
                 return false;
             }
             // ⚠️ SÉCURITÉ : une détection est un balayage du réseau VU DU SERVEUR. Elle ne
-            // vise que le réseau interne (api/connect/Reseau.php) : jamais le lien local
-            // (métadonnées), ni la boucle locale sans connect.autoriser_boucle_locale.
+            // vise que les plages de la liste blanche de l'organisation (api/connect/Reseau.php) :
+            // jamais la boucle locale, le lien local (métadonnées) ni le réseau d'un autre client.
             if (($refus = ConnectReseau::refusDetection($ip, $org)) !== null) {
                 $refusees++;
                 $premierRefus ??= "« $saisie » : $refus.";
@@ -226,6 +289,10 @@ final class ConnectDetection
             foreach ($this->bacnet($ips, $ports['bacnet']) as $t) $trouves[] = $t;
         }
 
+        if (in_array('snmp', $protocoles, true) && $ips) {
+            foreach ($this->snmp($ips, $ports['snmp'] ?? [161]) as $t) $trouves[] = $t;
+        }
+
         // TCP : toutes les machines × tous les ports, en parallèle.
         $cibles = []; $protoDe = [];
         foreach (['modbus', 'mqtt', 'rest'] as $p) {
@@ -255,6 +322,7 @@ final class ConnectDetection
         foreach ($trouves as &$t) self::qualifier($t, $machines[$t['hote'] ?? ''] ?? []);
         unset($t);
 
+        $this->stats['joignables'] = count(array_intersect_key($this->repondu, array_flip($ips)));
         if (in_array('csv', $protocoles, true)) foreach (self::dossiersCsv() as $t) $trouves[] = $t;
         if (in_array('ocpp', $protocoles, true)) foreach (self::bornesInconnues() as $t) $trouves[] = $t;
 
@@ -357,7 +425,7 @@ final class ConnectDetection
                 [$ip, $port] = $cibles[$i++];
                 $this->stats['sondes_tcp']++;
                 $s = @stream_socket_client('tcp://' . self::hp($ip, $port), $en, $es, 0, STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT);
-                if (!$s) continue;                                         // refus immédiat (machine locale)
+                if (!$s) { if ((int)$en === 111) $this->repondu[$ip] = true; continue; }   // refus immédiat (machine locale)
                 stream_set_blocking($s, false);
                 $actifs[(int)$s] = ['s' => $s, 'ip' => $ip, 'port' => $port, 't' => microtime(true)];
             }
@@ -372,17 +440,36 @@ final class ConnectDetection
                 foreach ($w as $s) {
                     $k = (int)$s;
                     if (!isset($actifs[$k])) continue;
-                    if (empty($echecs[$k]) && @stream_socket_get_name($s, true) !== false) $ouverts[] = [$actifs[$k]['ip'], $actifs[$k]['port']];
+                    if (empty($echecs[$k]) && @stream_socket_get_name($s, true) !== false) {
+                        $ouverts[] = [$actifs[$k]['ip'], $actifs[$k]['port']];
+                        $this->repondu[$actifs[$k]['ip']] = true;
+                    } elseif (self::refuse($s)) {
+                        $this->repondu[$actifs[$k]['ip']] = true;            // « connexion refusée » : la machine est là
+                    }
                     @fclose($s);
                     unset($actifs[$k]);
                 }
-                foreach (array_keys($echecs) as $k) if (isset($actifs[$k])) { @fclose($actifs[$k]['s']); unset($actifs[$k]); }
+                foreach (array_keys($echecs) as $k) if (isset($actifs[$k])) { if (self::refuse($actifs[$k]['s'])) $this->repondu[$actifs[$k]['ip']] = true; @fclose($actifs[$k]['s']); unset($actifs[$k]); }
             }
             $t = microtime(true);
             foreach ($actifs as $k => $a) if ($t - $a['t'] > $this->delaiTcp) { @fclose($a['s']); unset($actifs[$k]); }
         }
         foreach ($actifs as $a) @fclose($a['s']);
         return $ouverts;
+    }
+
+    /**
+     * La connexion a-t-elle été REFUSÉE (la machine répond « port fermé ») ? Un « réseau ou hôte
+     * injoignable » n'en est pas un : c'est un routeur ou un pare-feu qui parle. Sans l'extension
+     * sockets, on ne sait pas lire l'erreur : prudence, non.
+     */
+    private static function refuse($s): bool
+    {
+        if (!function_exists('socket_import_stream')) return false;
+        $sock = @socket_import_stream($s);
+        if (!$sock) return false;
+        $e = @socket_get_option($sock, SOL_SOCKET, SO_ERROR);
+        return in_array((int)$e, [111, 10061], true);           // ECONNREFUSED (Linux), WSAECONNREFUSED (Windows)
     }
 
     /** Ouverture bloquante, avec délai court (sondes de confirmation). */
@@ -560,9 +647,26 @@ final class ConnectDetection
         $quiEstDiffuse = ConnectPiloteBacnet::trameWhoIs(true);
         $reponses = [];                                                        // "ip:port" → n° d'automate
 
-        $noter = function (string $dg, string $ip, int $port) use (&$reponses, $voulues): void {
+        $bbmd = $this->bbmd;
+        $noter = function (string $dg, string $ip, int $port) use (&$reponses, $voulues, $bbmd, $org): void {
+            $this->repondu[$ip] = true;
+            // Réponse du BBMD à l'inscription (BVLC-Result) : 0 accepté, 0x30 refusé.
+            if ($bbmd && $ip === $bbmd[0] && strlen($dg) >= 6 && ord($dg[0]) === 0x81 && ord($dg[1]) === 0x00) {
+                $this->stats['bbmd'] = unpack('n', substr($dg, 4, 2))[1] === 0 ? 'inscrit' : 'refusé';
+                return;
+            }
             $num = ConnectPiloteBacnet::iAm($dg);
-            if ($num !== null && isset($voulues[$ip])) $reponses["$ip|$port"] = [$ip, $port, $num];
+            if ($num === null) return;
+            // Relayé par un BBMD (Forwarded-NPDU) : l'adresse d'origine est dans la trame.
+            if (strlen($dg) >= 10 && ord($dg[1]) === 0x04) {
+                $ip = implode('.', array_map('ord', str_split(substr($dg, 4, 4))));
+                $port = unpack('n', substr($dg, 8, 2))[1];
+            }
+            // Venu d'un routeur BACnet (réseau MS/TP derrière l'automate) : lisible seulement par lui.
+            $route = strlen($dg) > 6 && (ord($dg[ord($dg[1]) === 0x04 ? 11 : 5] ?? "\0") & 0x08) !== 0;
+            $deBbmd = $bbmd && !isset($voulues[$ip]) && self::interne($ip)
+                      && (!class_exists('ConnectReseau') || ConnectReseau::refusDetection($ip, $org) === null);
+            if (isset($voulues[$ip]) || $deBbmd) $reponses["$ip|$port|$num"] = [$ip, $port, $num, $route];
         };
 
         if (function_exists('socket_create')) {
@@ -588,7 +692,20 @@ final class ConnectDetection
                     if (++$k % 64 === 0) { usleep(2000); $lire(); }
                 }
             }
-            $fin = min($this->fin, microtime(true) + 2.0);
+            if ($bbmd) {
+                // Site distant : s'inscrire comme « foreign device » (2 minutes), puis faire diffuser
+                // le Who-Is par le BBMD sur tout le site (Distribute-Broadcast-To-Network).
+                $this->stats['bbmd'] = 'silence';
+                $ins = "\x81\x05\x00\x06" . pack('n', 120);
+                @socket_sendto($s, $ins, strlen($ins), 0, $bbmd[0], $bbmd[1]);
+                $att = min($this->fin, microtime(true) + 1.5);
+                while (microtime(true) < $att && $this->stats['bbmd'] === 'silence') { $lire(); usleep(30000); }
+                $npdu = substr($quiEstDiffuse, 4);
+                $dist = "\x81\x09" . pack('n', 4 + strlen($npdu)) . $npdu;
+                @socket_sendto($s, $dist, strlen($dist), 0, $bbmd[0], $bbmd[1]);
+                $this->stats['whois']++;
+            }
+            $fin = min($this->fin, microtime(true) + ($bbmd ? 4.0 : 2.0));
             while (microtime(true) < $fin) { $lire(); usleep(50000); }
             socket_close($s);
         } else {
@@ -603,14 +720,30 @@ final class ConnectDetection
                 }
             };
             foreach ($ports as $port) foreach ($ips as $ip) { @stream_socket_sendto($s, $quiEst, 0, self::hp($ip, $port)); $this->stats['whois']++; }
-            $fin = min($this->fin, microtime(true) + 2.0);
+            if ($bbmd) {
+                $this->stats['bbmd'] = 'silence';
+                @stream_socket_sendto($s, "\x81\x05\x00\x06" . pack('n', 120), 0, self::hp($bbmd[0], $bbmd[1]));
+                $att = min($this->fin, microtime(true) + 1.5);
+                while (microtime(true) < $att && $this->stats['bbmd'] === 'silence') { $lire(); usleep(30000); }
+                $npdu = substr($quiEstDiffuse, 4);
+                @stream_socket_sendto($s, "\x81\x09" . pack('n', 4 + strlen($npdu)) . $npdu, 0, self::hp($bbmd[0], $bbmd[1]));
+                $this->stats['whois']++;
+            }
+            $fin = min($this->fin, microtime(true) + ($bbmd ? 4.0 : 2.0));
             while (microtime(true) < $fin) { $lire(); usleep(50000); }
             fclose($s);
         }
 
         $out = [];
-        foreach ($reponses as [$ip, $port, $num]) {
+        foreach ($reponses as [$ip, $port, $num, $route]) {
             $id = ['nom' => '', 'fabricant' => '', 'modele' => '', 'emplacement' => ''];
+            if ($route) {
+                // Derrière un routeur BACnet : Larka ne lit que les automates joignables en BACnet/IP.
+                $out[] = self::equipement('bacnet', $ip, $port, "Automate BACnet n° $num (derrière le routeur $ip)",
+                    "Automate n° $num annoncé par le routeur BACnet $ip (réseau MS/TP ou autre) : Larka lit les automates BACnet/IP ; "
+                    . "lisez ses valeurs par le superviseur ou un automate BACnet/IP qui les reprend.", 'possible', [], (string)$num, ['route' => true]);
+                continue;
+            }
             if (microtime(true) < $this->fin) {
                 try {
                     $p = new ConnectPiloteBacnet(['Id' => 0, 'Nom' => 'détection', 'Protocole' => 'bacnet', 'Hote' => $ip, 'Port' => $port,
@@ -625,6 +758,96 @@ final class ConnectDetection
             $out[] = self::equipement('bacnet', $ip, $port, "$nom — $ip", "Automate BACnet/IP n° $num" . ($fab !== '' ? " — $fab" : '') . '.'
                                       . ($empl !== '' ? " Emplacement : $empl." : ''),
                                       'sure', [], (string)$num, ['fabricant' => $id['fabricant'] ?? '', 'modele' => $id['modele'] ?? '', 'emplacement' => $empl]);
+        }
+        return $out;
+    }
+
+    // ── SNMP ───────────────────────────────────────────────────────────────
+
+    /**
+     * Identité SNMP de chaque adresse : une socket UDP, un GET par adresse × version
+     * (v2c puis v1) × communauté (« public », puis celles des connexions existantes).
+     * Un équipement ignore une communauté fausse sans rien dire : ne trouver rien
+     * ne prouve pas qu'il n'y a pas de SNMP, d'où les communautés déjà connues.
+     */
+    private function snmp(array $ips, array $ports): array
+    {
+        require_once __DIR__ . '/pilotes/Snmp.php';
+        $s = @stream_socket_server('udp://0.0.0.0:0', $en, $es, STREAM_SERVER_BIND);
+        if (!$s) return [];
+        stream_set_blocking($s, false);
+        $communautes = array_merge([['communaute' => 'public', 'nom' => '']], $this->communautes);
+        $envois = []; $id = random_int(1000, 100000); $vus = []; $k = 0; $v3 = [];
+        $lire = function () use ($s, &$envois, &$vus, &$v3): void {
+            while (($dg = @stream_socket_recvfrom($s, 65535, 0, $de)) !== false && $dg !== '') {
+                $p = strrpos((string)$de, ':');
+                $ip = trim(substr((string)$de, 0, (int)$p), '[]');
+                $this->repondu[$ip] = true;
+                $rep = ConnectPiloteSnmp::decoderReponse($dg);
+                if ($rep === null) {
+                    // Rapport SNMPv3 à la découverte : l'équipement parle v3 (identifiants v3 nécessaires).
+                    $m = ConnectPiloteSnmp::lireV3($dg);
+                    if ($m !== null && $m['engineId'] !== '' && isset($envois[$m['msgId']])) $v3[$ip . '|' . $envois[$m['msgId']][1]] = bin2hex($m['engineId']);
+                    continue;
+                }
+                if (!isset($envois[$rep['id']])) continue;
+                [$ipE, $port, $ci, $ver] = $envois[$rep['id']];
+                if ($ipE !== $ip || isset($vus["$ip|$port"])) continue;      // la première réponse suffit (v2c d'abord)
+                $vus["$ip|$port"] = ['ip' => $ip, 'port' => $port, 'communaute' => $ci, 'version' => $ver,
+                                     'identite' => ConnectPiloteSnmp::identiteLue($rep), 'erreur' => (int)$rep['erreur']];
+            }
+        };
+        foreach ($ports as $port) {
+            foreach ($communautes as $ci => $c) {
+                foreach (['v2c', 'v1'] as $ver) {
+                    foreach ($ips as $ip) {
+                        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || isset($vus["$ip|$port"])) continue;
+                        $id++;
+                        $envois[$id] = [$ip, (int)$port, $ci, $ver];
+                        @stream_socket_sendto($s, ConnectPiloteSnmp::trameIdentite((string)$c['communaute'], $ver, $id), 0, self::hp($ip, (int)$port));
+                        $this->stats['snmp']++;
+                        if (++$k % 64 === 0) { usleep(2000); $lire(); }
+                        if (microtime(true) > $this->fin) break 4;
+                    }
+                }
+            }
+        }
+        // SNMPv3 : une découverte par adresse (sans identifiants : l'agent répond par un rapport).
+        foreach ($ports as $port) foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || microtime(true) > $this->fin) continue;
+            $id++;
+            $envois[$id] = [$ip, (int)$port, -1, 'v3'];
+            @stream_socket_sendto($s, ConnectPiloteSnmp::trameDecouverteV3($id), 0, self::hp($ip, (int)$port));
+            $this->stats['snmp']++;
+            if (++$k % 64 === 0) { usleep(2000); $lire(); }
+        }
+        $fin = min($this->fin, microtime(true) + 2.0);
+        while (microtime(true) < $fin) { $lire(); usleep(50000); }
+        fclose($s);
+
+        $out = [];
+        foreach ($v3 as $cle => $moteur) {
+            if (isset($vus[$cle])) continue;                                   // déjà identifié en v1/v2c
+            [$ip, $port] = explode('|', $cle);
+            $out[] = self::equipement('snmp', $ip, (int)$port, "Équipement SNMPv3 — $ip",
+                "Répond en SNMPv3 (moteur $moteur), pas en v1/v2c avec les communautés essayées : créez la connexion en v3 "
+                . "avec l'utilisateur et les mots de passe configurés sur l'équipement.", 'probable',
+                ['version' => 'v3', 'modele' => 'auto', 'delai_secondes' => 3, 'v3_securite' => 'authPriv'], $moteur);
+        }
+        foreach ($vus as $v) {
+            $idt = $v['identite'];
+            $cle = class_exists('ConnectModeles') ? ConnectModeles::reconnaitre(trim($idt['oid'] . ' ' . $idt['descr']), 'snmp') : null;
+            $modele = $cle !== null ? (ConnectModeles::modele($cle)['libelle'] ?? $cle) : '';
+            $c = $communautes[$v['communaute']];
+            $quelle = $v['communaute'] === 0 ? 'communauté « public »'
+                    : 'communauté de la connexion « ' . ($c['nom'] !== '' ? $c['nom'] : 'SNMP existante') . ' » (à ressaisir dans la nouvelle connexion)';
+            $descr = mb_substr(preg_replace('/\s+/u', ' ', $idt['descr']) ?? '', 0, 120);
+            $nom = ($idt['nom'] !== '' ? $idt['nom'] : ($modele !== '' ? $modele : ($descr !== '' ? mb_substr($descr, 0, 60) : 'Équipement SNMP'))) . ' — ' . $v['ip'];
+            $out[] = self::equipement('snmp', $v['ip'], $v['port'], $nom,
+                "SNMP {$v['version']}, $quelle" . ($descr !== '' ? " — « $descr »" : '') . ($modele !== '' ? " — modèle reconnu : $modele" : '') . '.',
+                $cle !== null ? 'sure' : 'probable',
+                ['version' => $v['version'], 'modele' => $cle ?? 'auto', 'delai_secondes' => 3],
+                '', ['_signature' => $idt['descr']]);
         }
         return $out;
     }

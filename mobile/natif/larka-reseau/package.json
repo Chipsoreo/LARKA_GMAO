@@ -1,0 +1,16 @@
+{
+  "name": "larka-reseau",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Larka mobile — sockets TCP (TLS) et UDP du téléphone Android pour Larka Connect (greffon Capacitor local).",
+  "license": "UNLICENSED",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
+  "files": [
+    "android/src/main/",
+    "android/build.gradle"
+  ]
+}

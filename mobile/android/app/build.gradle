@@ -1,0 +1,72 @@
+apply plugin: 'com.android.application'
+
+// Signature et version passées par « npm run apk » (outils/apk.mjs) :
+//   -PlarkaSignature=<fichier signature.properties> -PlarkaVersionCode=<n> -PlarkaVersionName=<texte>
+// Sans elles (Android Studio, « npm run apk-debug ») : version 1, signature de débogage.
+def larkaSignature = project.findProperty('larkaSignature')
+def larkaProps = new Properties()
+if (larkaSignature) file(larkaSignature).withInputStream { larkaProps.load(it) }
+
+android {
+    namespace = "app.larka.gmao"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.larka.gmao"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode = Integer.parseInt((project.findProperty('larkaVersionCode') ?: '1').toString())
+        versionName = (project.findProperty('larkaVersionName') ?: '1.0').toString()
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (larkaSignature) {
+                storeFile file(larkaProps['storeFile'])
+                storePassword larkaProps['storePassword']
+                keyAlias larkaProps['keyAlias']
+                keyPassword larkaProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (larkaSignature) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

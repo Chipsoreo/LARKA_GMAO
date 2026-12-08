@@ -595,7 +595,24 @@ if (str_starts_with($action, 'connect_')) {
         $budget = (float)Connect::reglage('detection_budget_secondes', 90);
         if ($parBatiments) $budget = min(180.0, max($budget, $budget * count($ips) / ConnectDetection::MAX_ADRESSES));
         $det = new ConnectDetection($budget);
+        // SNMP : les communautés des connexions SNMP existantes (un équipement déjà raccordé a souvent
+        // des sœurs) ; BACnet : le BBMD d'un site distant, s'il est indiqué.
+        $communautes = [];
+        if (in_array('snmp', $protocoles, true)) {
+            foreach ($pas as $pa) {
+                if (($pa['Protocole'] ?? '') !== 'snmp') continue;
+                try {
+                    $cx = $cxDepot->connexionPilote($pa, $cxOrg);
+                    $com = (string)($cx['secret']['communaute'] ?? '');
+                    if ($com !== '') $communautes[] = ['communaute' => $com, 'nom' => (string)($pa['Nom'] ?? '')];
+                } catch (\Throwable $e) { /* secret illisible : tant pis */ }
+            }
+        }
+        if (($errOpt = $det->options(['communautes' => $communautes, 'bbmd' => in_array('bacnet', $protocoles, true) ? (string)($b['bbmd'] ?? '') : ''])) !== null) {
+            json_error($errOpt, 422);
+        }
         $trouves = $det->detecter($ips, $protocoles, is_array($b['ports'] ?? null) ? $b['ports'] : []);
+        $diagnostic = $det->diagnostic($ips, $trouves);
         $trouves = ConnectDetection::rapprocher($trouves, $pas, $batiments, $cible);
         // Appareils et machines ignorés : renvoyés à part, pour que l'écran les montre repliés.
         $ignores = [];
@@ -607,7 +624,7 @@ if (str_starts_with($action, 'connect_')) {
         Connect::journal('info', "Détection par {$user['Login']} : " . count($ips) . ' adresse(s), ' . implode(', ', $protocoles) . ' — '
             . count($trouves) . ' équipement(s) trouvé(s)', ['plage' => mb_substr((string)($b['plage'] ?? ''), 0, 200)]);
         json_ok(['equipements' => $trouves, 'duree' => round(microtime(true) - $t0, 1), 'incomplet' => $det->tempsEcoule(),
-                 'plage' => (string)($b['plage'] ?? ''), 'adresses_exclues' => $exclues] + $det->statistiques());
+                 'plage' => (string)($b['plage'] ?? ''), 'adresses_exclues' => $exclues, 'diagnostic' => $diagnostic] + $det->statistiques());
     }
 
     /**
@@ -887,9 +904,11 @@ if (str_starts_with($action, 'connect_')) {
             [$v, $err] = $cxDepot->normaliserPoint([
                 'passerelleId' => $pid, 'nom' => $p['nom'] ?? '', 'code' => $p['code'] ?? '', 'nature' => $p['nature'] ?? 'mesure',
                 'unite' => $p['unite'] ?? '', 'adresse' => is_array($p['adresse'] ?? null) ? $p['adresse'] : [], 'ordre' => $i,
+                'coefficient' => $p['coefficient'] ?? 1, 'decimales' => $p['decimales'] ?? 2,
             ]);
             if ($err) { $erreurs[] = ($p['nom'] ?? '?') . ' : ' . implode(' ', $err); continue; }
-            $cxDepot->creerPoint($v, (string)$user['Login']);
+            $nouveau = $cxDepot->creerPoint($v, (string)$user['Login']);
+            $cxDepot->reglesDuModele($nouveau, $pid, (string)$v['Code'], (string)$user['Login']);
             $crees++;
         }
         json_ok(['crees' => $crees, 'erreurs' => $erreurs]);
@@ -910,6 +929,11 @@ if (str_starts_with($action, 'connect_')) {
     //   GET  &id=                            ce que le PC a trouvé, réglages et points proposés
     //   POST {op: demander, id}              à regarder au prochain passage du PC
     //   POST {op: appliquer, id, reglages, supprimerPoints, points: […]}
+    $cxReconReponse = fn(array $pa, ?array $rapport, $date, $demandee): array => [
+        'date' => $date, 'demandee' => $demandee, 'protocole' => $pa['Protocole'], 'quand' => $rapport['quand'] ?? null,
+        'version' => $rapport['version'] ?? null, 'source' => $rapport['source'] ?? 'releveur', 'fichier' => $rapport['fichier'] ?? null,
+        'hotspot' => ConnectDepot::enHotspot($cxDepot->db()->fetchOne("SELECT * FROM ConnectPasserelles WHERE Id = :id", ['id' => (int)$pa['Id']]) ?: []),
+        'releveurs' => ConnectReleveur::releveursDe($cxDepot->db(), (int)$pa['Id']), 'version_collecteur' => ConnectReleveur::versionCollecteur()];
     if ($action === 'connect_reconnaissance') {
         $user = require_auth(); $cxExigerActif();
         if ($method === 'GET') {
@@ -917,24 +941,47 @@ if (str_starts_with($action, 'connect_')) {
             $pa = $id ? $cxDepot->passerelle($id) : null;
             if (!$pa) json_error('Connexion introuvable.', 404);
             [$rapport, $date, $demandee] = $cxDepot->reconLire($id);
-            $an = ConnectReconnaissance::analyser($rapport, $cxDepot->points($id), $pa);
-            json_ok(['date' => $date, 'demandee' => $demandee, 'protocole' => $pa['Protocole'], 'quand' => $rapport['quand'] ?? null,
-                     'version' => $rapport['version'] ?? null, 'releveurs' => ConnectReleveur::releveursDe($cxDepot->db(), $id),
-                     'version_collecteur' => ConnectReleveur::versionCollecteur()] + $an);
+            $an = ConnectReconnaissance::analyser($rapport, $cxDepot->points($id), $pa, (string)($_GET['option'] ?? ''));
+            json_ok($cxReconReponse($pa, $rapport, $date, $demandee) + $an);
         }
         require_role($user, $cxEcriture);
         $b = $cxCorps();
         $pid = (int)($b['id'] ?? 0);
         $pa = $pid ? $cxDepot->passerelle($pid) : null;
         if (!$pa) json_error('Connexion introuvable.', 404);
-        if (!ConnectDepot::enHotspot($cxDepot->db()->fetchOne("SELECT * FROM ConnectPasserelles WHERE Id = :id", ['id' => $pid]) ?: [])) {
-            json_error('La détection par le PC releveur concerne les appareils hors réseau (hotspot ou câble direct).', 422);
-        }
         $op = (string)($b['op'] ?? '');
-        if ($op === 'demander') { $cxDepot->reconDemander($pid); json_ok('OK'); }
+        if ($op === 'demander') {
+            if (!ConnectDepot::enHotspot($cxDepot->db()->fetchOne("SELECT * FROM ConnectPasserelles WHERE Id = :id", ['id' => $pid]) ?: [])) {
+                json_error('La détection par le PC releveur concerne les appareils hors réseau (hotspot ou câble direct).', 422);
+            }
+            $cxDepot->reconDemander($pid); json_ok('OK');
+        }
+        // Appareil du réseau : exploré depuis le serveur (mêmes sondes que le PC releveur), dans les
+        // limites de la liste blanche réseau de l'organisation. Lecture seule.
+        if ($op === 'explorer') {
+            if (ConnectDepot::enHotspot($cxDepot->db()->fetchOne("SELECT * FROM ConnectPasserelles WHERE Id = :id", ['id' => $pid]) ?: [])) {
+                json_error('Appareil hors réseau : la détection passe par le PC releveur (« Demander une détection »).', 422);
+            }
+            check_rate_limit('connect_explorer', 10, 600);
+            [$rapport, $journal, $err] = ConnectReconnaissance::explorerDepuisServeur($cxDepot, $pid, $cxOrg);
+            if ($err !== null) json_error($err, 422);
+            $cxDepot->reconEnregistrer($pid, $rapport);
+            [$rapport, $date, $demandee] = $cxDepot->reconLire($pid);
+            json_ok($cxReconReponse($pa, $rapport, $date, $demandee) + ['journal' => $journal]
+                    + ConnectReconnaissance::analyser($rapport, $cxDepot->points($pid), $pa));
+        }
+        // Capture du navigateur (.har) : analysée comme une détection, pour tout appareil (réseau ou hotspot).
+        if ($op === 'har') {
+            check_rate_limit('connect_har', 20, 600);
+            [$rapport, $err] = ConnectHar::versRapport((string)($b['har'] ?? ''), (string)($b['fichier'] ?? ''));
+            if ($err !== null) json_error($err, 422);
+            $cxDepot->reconEnregistrer($pid, $rapport);
+            [$rapport, $date, $demandee] = $cxDepot->reconLire($pid);
+            json_ok($cxReconReponse($pa, $rapport, $date, $demandee) + ConnectReconnaissance::analyser($rapport, $cxDepot->points($pid), $pa));
+        }
         if ($op !== 'appliquer') json_error('Opération inconnue.', 400);
         [$rapport] = $cxDepot->reconLire($pid);
-        $an = ConnectReconnaissance::analyser($rapport, $cxDepot->points($pid), $pa);
+        $an = ConnectReconnaissance::analyser($rapport, $cxDepot->points($pid), $pa, (string)($b['option'] ?? ''));
         if (!empty($b['reglages'])) {
             if (!$an['suggestion']) json_error('Aucun réglage à appliquer : le PC n\'a rien trouvé d\'exploitable.', 422);
             [$ok, $err] = $cxDepot->reconAppliquer($pid, $an['suggestion'], !empty($b['supprimerPoints']), (string)$user['Login']);
@@ -950,10 +997,11 @@ if (str_starts_with($action, 'connect_')) {
             [$v, $err] = $cxDepot->normaliserPoint([
                 'passerelleId' => $pid, 'nom' => trim((string)($c['nom'] ?? '')) ?: $p['nom'], 'code' => $p['code'],
                 'nature' => (string)($c['nature'] ?? $p['nature']), 'unite' => (string)($c['unite'] ?? $p['unite']),
-                'adresse' => $p['adresse'], 'coefficient' => $p['coefficient'] ?? 1, 'ordre' => $i,
+                'adresse' => $p['adresse'], 'coefficient' => $p['coefficient'] ?? 1, 'decimales' => $p['decimales'] ?? 2, 'ordre' => $i,
             ]);
             if ($err) { $erreurs[] = $p['nom'] . ' : ' . implode(' ', $err); continue; }
-            $cxDepot->creerPoint($v, (string)$user['Login']);
+            $nouveau = $cxDepot->creerPoint($v, (string)$user['Login']);
+            $cxDepot->reglesDuModele($nouveau, $pid, (string)$v['Code'], (string)$user['Login']);
             $crees++;
         }
         json_ok(['crees' => $crees, 'erreurs' => $erreurs, 'protocole' => ($cxDepot->passerelle($pid)['Protocole'] ?? '')]);
